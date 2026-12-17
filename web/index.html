@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Clackcast</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="stylesheet" href="/settings.css">
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <span class="mark" aria-hidden="true"><span></span></span>
+      <h1>Clackcast</h1>
+      <span class="version" id="version"></span>
+    </div>
+    <div class="pills">
+      <span class="pill" id="pill-conn" data-state="wait">Connecting…</span>
+      <span class="pill" id="pill-kb" data-state="wait">Keyboard</span>
+      <span class="pill" id="pill-pads" data-state="wait">Controllers</span>
+    </div>
+  </header>
+
+  <div class="banner" id="perm-banner" hidden>
+    <strong>Keyboard needs permission.</strong>
+    macOS asked for <em>Input Monitoring</em>. Turn it on for Clackcast in
+    System Settings → Privacy &amp; Security → Input Monitoring. Keys start showing up right after.
+  </div>
+
+  <main>
+    <section class="overlays">
+      <div class="section-head">
+        <h2>Overlays</h2>
+        <p>Copy a link into an OBS <strong>Browser Source</strong>. Closing this page is fine: Clackcast keeps running in the tray.</p>
+      </div>
+      <div class="cards" id="cards"></div>
+    </section>
+
+    <aside class="side">
+      <section class="panel">
+        <h2>Live input</h2>
+        <p class="hint">Press anything: keys, mouse, controller, guitar, drums.</p>
+        <div class="log" id="log"><span class="empty">Nothing yet</span></div>
+      </section>
+
+      <section class="panel">
+        <h2>Controllers</h2>
+        <ul class="devices" id="devices"><li class="empty">None plugged in</li></ul>
+      </section>
+
+      <section class="panel">
+        <h2>Add to OBS</h2>
+        <ol class="steps">
+          <li>In OBS, click <strong>+</strong> under Sources and pick <strong>Browser</strong>.</li>
+          <li>Paste an overlay link into <strong>URL</strong>.</li>
+          <li>Set <strong>Width</strong> and <strong>Height</strong> to the size shown on the card.</li>
+          <li>Add <code>&amp;scale=1.5</code> to the link to make it bigger.</li>
+        </ol>
+        <p class="hint" id="layouts-dir"></p>
+      </section>
+    </aside>
+  </main>
+
+  <script src="/settings.js"></script>
+</body>
+</html>

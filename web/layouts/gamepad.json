@@ -1,0 +1,30 @@
+{
+  "name": "Controller",
+  "description": "Xbox, PlayStation, Switch or generic gamepad. Button labels and colors follow the controller you use.",
+  "order": 4,
+  "unit": 52,
+  "items": [
+    { "type": "bar", "axis": "axis:lefttrigger",  "label": { "xbox": "LT", "ps": "L2", "switch": "ZL" }, "x": 0, "y": 0, "w": 2.2, "h": 0.55 },
+    { "type": "bar", "axis": "axis:righttrigger", "label": { "xbox": "RT", "ps": "R2", "switch": "ZR" }, "x": 7.8, "y": 0, "w": 2.2, "h": 0.55 },
+    { "label": { "xbox": "LB", "ps": "L1", "switch": "L" }, "bind": "pad:leftshoulder",  "x": 0,   "y": 0.6, "w": 2.2, "h": 0.65 },
+    { "label": { "xbox": "RB", "ps": "R1", "switch": "R" }, "bind": "pad:rightshoulder", "x": 7.8, "y": 0.6, "w": 2.2, "h": 0.65 },
+
+    { "type": "stick", "axes": ["axis:leftx", "axis:lefty"], "bind": "pad:leftstick", "x": 0.4, "y": 1.55, "w": 1.7, "h": 1.7 },
+
+    { "label": "▲", "bind": "pad:dpup",    "x": 2.75, "y": 2.75, "w": 0.85, "h": 0.85, "small": true },
+    { "label": "◀", "bind": "pad:dpleft",  "x": 1.9,  "y": 3.6,  "w": 0.85, "h": 0.85, "small": true },
+    { "label": "▶", "bind": "pad:dpright", "x": 3.6,  "y": 3.6,  "w": 0.85, "h": 0.85, "small": true },
+    { "label": "▼", "bind": "pad:dpdown",  "x": 2.75, "y": 4.45, "w": 0.85, "h": 0.85, "small": true },
+
+    { "label": { "xbox": "View", "ps": "Share", "switch": "−" }, "bind": "pad:back",  "x": 3.55, "y": 1.75, "w": 1, "h": 0.55, "small": true },
+    { "label": "●", "bind": "pad:guide", "x": 4.6, "y": 1.6, "w": 0.85, "h": 0.85, "shape": "round", "small": true },
+    { "label": { "xbox": "Menu", "ps": "Options", "switch": "+" }, "bind": "pad:start", "x": 5.5, "y": 1.75, "w": 1, "h": 0.55, "small": true },
+
+    { "type": "stick", "axes": ["axis:rightx", "axis:righty"], "bind": "pad:rightstick", "x": 5.5, "y": 3.15, "w": 1.7, "h": 1.7 },
+
+    { "label": { "xbox": "Y", "ps": "△", "switch": "X" }, "color": { "xbox": "#f5c542", "ps": "#3fd3a0", "default": "#f5c542" }, "bind": "pad:north", "x": 8.15, "y": 1.55, "w": 0.9, "h": 0.9, "shape": "round" },
+    { "label": { "xbox": "X", "ps": "□", "switch": "Y" }, "color": { "xbox": "#4aa3ff", "ps": "#f08ad8", "default": "#4aa3ff" }, "bind": "pad:west",  "x": 7.25, "y": 2.45, "w": 0.9, "h": 0.9, "shape": "round" },
+    { "label": { "xbox": "B", "ps": "○", "switch": "A" }, "color": { "xbox": "#ff5a5a", "ps": "#ff5a5a", "default": "#ff5a5a" }, "bind": "pad:east",  "x": 9.05, "y": 2.45, "w": 0.9, "h": 0.9, "shape": "round" },
+    { "label": { "xbox": "A", "ps": "✕", "switch": "B" }, "color": { "xbox": "#4cd964", "ps": "#6fa8ff", "default": "#4cd964" }, "bind": "pad:south", "x": 8.15, "y": 3.35, "w": 0.9, "h": 0.9, "shape": "round" }
+  ]
+}

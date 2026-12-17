@@ -1,0 +1,126 @@
+/* Clackcast overlay. Transparent background so OBS shows only the keys.
+   Override any variable from a layout's "theme" block or the URL (?accent=ff4fa3). */
+:root {
+  --accent: #ff4fa3;
+  --cap: rgba(20, 18, 28, 0.78);
+  --cap-edge: rgba(255, 255, 255, 0.14);
+  --text: #f6f3ff;
+  --muted: rgba(246, 243, 255, 0.55);
+  --radius: 14px;
+  --font: "Segoe UI", system-ui, -apple-system, sans-serif;
+}
+
+html, body {
+  margin: 0;
+  background: transparent;
+  overflow: hidden;
+  font-family: var(--font);
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+}
+
+.board {
+  position: relative;
+  transform-origin: top left;
+}
+
+.item {
+  position: absolute;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius);
+  background: var(--cap);
+  border: 2px solid var(--cap-edge);
+  border-bottom-width: 5px;
+  color: var(--text);
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  transition: transform 70ms ease-out, background-color 70ms ease-out,
+              border-color 70ms ease-out, box-shadow 120ms ease-out;
+}
+
+.item .label {
+  font-size: calc(var(--u) * 0.34);
+  line-height: 1;
+  white-space: nowrap;
+}
+.item.small .label { font-size: calc(var(--u) * 0.24); }
+.item .count {
+  margin-top: 4px;
+  font-size: calc(var(--u) * 0.17);
+  font-weight: 600;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.item.round { border-radius: 999px; }
+
+.item.on {
+  background: var(--c, var(--accent));
+  border-color: color-mix(in srgb, var(--c, var(--accent)) 60%, white);
+  border-bottom-width: 2px;
+  transform: translateY(2px) scale(0.97);
+  box-shadow: 0 0 18px color-mix(in srgb, var(--c, var(--accent)) 70%, transparent);
+  color: #fff;
+}
+.item.on .count { color: rgba(255, 255, 255, 0.85); }
+
+/* Colored buttons (frets, drum pads, face buttons) keep a hint of their color at rest. */
+.item.tinted {
+  border-color: color-mix(in srgb, var(--c) 70%, transparent);
+  color: color-mix(in srgb, var(--c) 75%, white);
+}
+.item.tinted.on { color: #fff; }
+
+/* Meters: triggers, whammy */
+.item.bar { overflow: hidden; border-bottom-width: 2px; }
+.item.bar .fill {
+  position: absolute;
+  inset: 0;
+  background: var(--c, var(--accent));
+  opacity: 0.85;
+  transform-origin: left center;
+  transform: scaleX(0);
+  transition: transform 40ms linear;
+}
+.item.bar.vertical .fill { transform-origin: center bottom; transform: scaleY(0); }
+.item.bar .label { position: relative; }
+
+/* Analog sticks */
+.item.stick { border-radius: 999px; border-bottom-width: 2px; }
+.item.stick .dot {
+  position: absolute;
+  width: 42%;
+  height: 42%;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  transition: transform 30ms linear, background-color 70ms;
+}
+.item.stick.on { transform: none; }
+.item.stick.on .dot { background: var(--accent); border-color: white; }
+
+/* Counters */
+.item.stat {
+  flex-direction: row;
+  gap: 0.4em;
+  border-bottom-width: 2px;
+  font-variant-numeric: tabular-nums;
+}
+.item.stat .value { font-size: calc(var(--u) * 0.3); }
+.item.stat .label { font-size: calc(var(--u) * 0.2); color: var(--muted); }
+
+/* Shown in the overlay only when the app isn't running. */
+.offline {
+  position: fixed;
+  top: 4px;
+  right: 6px;
+  font: 600 11px var(--font);
+  color: rgba(255, 255, 255, 0.6);
+  background: rgba(0, 0, 0, 0.45);
+  padding: 2px 6px;
+  border-radius: 6px;
+}

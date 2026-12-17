@@ -1,0 +1,18 @@
+{
+  "name": "Drums",
+  "description": "Four pads, cymbal and kick pedal. Default mapping matches Xbox 360 style drum kits.",
+  "order": 6,
+  "unit": 72,
+  "items": [
+    { "label": "", "bind": "pad:east",  "color": "#ff3b3b", "x": 0,   "y": 0.45, "shape": "round" },
+    { "label": "", "bind": "pad:north", "color": "#ffd32a", "x": 1.1, "y": 0,    "shape": "round" },
+    { "label": "", "bind": "pad:west",  "color": "#2f8cff", "x": 2.2, "y": 0,    "shape": "round" },
+    { "label": "", "bind": "pad:south", "color": "#2fd35a", "x": 3.3, "y": 0.45, "shape": "round" },
+    { "label": "CYM", "bind": "pad:rightshoulder", "color": "#ff8a1f", "x": 4.4, "y": 0, "shape": "round", "small": true },
+
+    { "label": "KICK", "bind": "pad:leftshoulder", "color": "#ff8a1f", "x": 0.6, "y": 1.6, "w": 3.2, "h": 0.6 },
+
+    { "type": "kps", "label": "HITS/S", "x": 0, "y": 2.3, "w": 2.7, "h": 0.5 },
+    { "type": "total", "label": "HITS", "x": 2.7, "y": 2.3, "w": 2.7, "h": 0.5 }
+  ]
+}

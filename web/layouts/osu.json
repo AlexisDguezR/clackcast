@@ -1,0 +1,15 @@
+{
+  "name": "osu!",
+  "description": "Two tap keys plus mouse buttons, with keys-per-second and per-key counts.",
+  "order": 1,
+  "unit": 72,
+  "counts": true,
+  "items": [
+    { "label": "Z",  "bind": "key:KeyZ",    "x": 0, "y": 0 },
+    { "label": "X",  "bind": "key:KeyX",    "x": 1, "y": 0 },
+    { "label": "M1", "bind": "mouse:left",  "x": 2, "y": 0, "color": "#8b7bff" },
+    { "label": "M2", "bind": "mouse:right", "x": 3, "y": 0, "color": "#8b7bff" },
+    { "type": "kps",   "x": 0, "y": 1.1, "w": 2, "h": 0.6 },
+    { "type": "total", "x": 2, "y": 1.1, "w": 2, "h": 0.6 }
+  ]
+}

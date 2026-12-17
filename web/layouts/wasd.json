@@ -1,0 +1,23 @@
+{
+  "name": "WASD + mouse",
+  "description": "Classic PC game keys: WASD, jump, crouch, sprint and both mouse buttons.",
+  "order": 3,
+  "unit": 56,
+  "items": [
+    { "label": "Q", "bind": "key:KeyQ", "x": 1, "y": 0 },
+    { "label": "W", "bind": "key:KeyW", "x": 2, "y": 0 },
+    { "label": "E", "bind": "key:KeyE", "x": 3, "y": 0 },
+    { "label": "R", "bind": "key:KeyR", "x": 4, "y": 0 },
+    { "label": "Shift", "bind": "key:ShiftLeft", "x": 0, "y": 1, "w": 1.25, "small": true },
+    { "label": "A", "bind": "key:KeyA", "x": 1.25, "y": 1 },
+    { "label": "S", "bind": "key:KeyS", "x": 2.25, "y": 1 },
+    { "label": "D", "bind": "key:KeyD", "x": 3.25, "y": 1 },
+    { "label": "F", "bind": "key:KeyF", "x": 4.25, "y": 1 },
+    { "label": "Ctrl", "bind": "key:ControlLeft", "x": 0, "y": 2, "w": 1.25, "small": true },
+    { "label": "Space", "bind": "key:Space", "x": 1.25, "y": 2, "w": 4, "small": true },
+    { "label": "M1", "bind": "mouse:left",  "x": 5.75, "y": 0, "h": 1.5, "color": "#8b7bff" },
+    { "label": "M2", "bind": "mouse:right", "x": 6.75, "y": 0, "h": 1.5, "color": "#8b7bff" },
+    { "label": "▲", "bind": "mouse:wheelup",   "x": 5.75, "y": 1.6, "w": 1, "h": 0.7, "small": true },
+    { "label": "▼", "bind": "mouse:wheeldown", "x": 6.75, "y": 1.6, "w": 1, "h": 0.7, "small": true }
+  ]
+}

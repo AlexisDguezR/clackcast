@@ -1,0 +1,20 @@
+{
+  "name": "Silksong / platformer",
+  "description": "Arrow keys to move, plus Z X C A S D F for actions. Edit the labels to name your moves.",
+  "order": 2,
+  "unit": 60,
+  "items": [
+    { "label": "↑", "bind": "key:ArrowUp",    "x": 1, "y": 0 },
+    { "label": "←", "bind": "key:ArrowLeft",  "x": 0, "y": 1 },
+    { "label": "↓", "bind": "key:ArrowDown",  "x": 1, "y": 1 },
+    { "label": "→", "bind": "key:ArrowRight", "x": 2, "y": 1 },
+
+    { "label": "A", "bind": "key:KeyA", "x": 3.5,  "y": 0 },
+    { "label": "S", "bind": "key:KeyS", "x": 4.5,  "y": 0 },
+    { "label": "D", "bind": "key:KeyD", "x": 5.5,  "y": 0 },
+    { "label": "F", "bind": "key:KeyF", "x": 6.5,  "y": 0 },
+    { "label": "Z", "bind": "key:KeyZ", "x": 3.75, "y": 1 },
+    { "label": "X", "bind": "key:KeyX", "x": 4.75, "y": 1 },
+    { "label": "C", "bind": "key:KeyC", "x": 5.75, "y": 1 }
+  ]
+}
