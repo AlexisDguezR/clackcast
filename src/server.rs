@@ -65,6 +65,10 @@ pub async fn serve(
             "/api/show",
             post(|State(state): State<AppState>| async move {
                 (state.show)();
+                state.hub.send(json!({
+                    "t": "notice",
+                    "message": "Clackcast is already running"
+                }));
                 StatusCode::NO_CONTENT
             }),
         )

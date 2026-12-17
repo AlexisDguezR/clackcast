@@ -33,7 +33,7 @@ src/app.rs             Tauri: setup starts server thread + inputs, builds tray (
 tauri.conf.json, build.rs, icons/   Tauri config at the repo root (no src-tauri/). icons/source.png = user's WASD logo on a dark
                        rounded plate; regenerate sizes with `npx @tauri-apps/cli@2 icon icons/source.png -o icons` (then delete android/ ios/ Square*).
                        icons/tray-64.png = Windows tray (color logo); macOS tray = WASD template glyph drawn in app.rs.
-tools/controllers.py   Generates the picture layouts web/layouts/pad-{xbox,ps5,ps4,guitar}.json + web/art/pad-*.svg from one
+tools/controllers.py   Generates the picture layouts web/layouts/pad-{xbox,ps5,ps4,guitar,guitar-lp,drums}.json + web/art/pad-*.svg from one
                        description (art units, 100 = 1 layout unit). Edit there, never the generated files, and rerun it.
 src/input/controllers.rs  SDL3 via raw sdl3-sys FFI (statically built from source, needs CMake). Own thread, polls 1 ms with devices, 250 ms without.
                        Mapped gamepads emit pad/axis; unmapped devices emit jbtn/jaxis/jhat. Detects kind (guitar/drums/...) and brand (xbox/ps/switch).
@@ -61,8 +61,18 @@ Key repeat is filtered in the backends (only the first down is sent).
 bar: `axis`, `range`. stick: `axes:[x,y]`. `stat:false` excludes from KPS/total.
 Picture layouts add `skin:"pad"` (controller-plastic styling), `art:{src:"/art/x.svg",x,y,w,h}` (SVG inlined behind the items,
 counted in the bounds; only `/art/*.svg` is loaded), `brand` (fixes labels, e.g. ps), item `shape` (dpad-*, trigger, bumper,
-touchpad, pill, fret, strum, whammy → class shape-*), `glyph:"guide"`, `lightbar`. SVG colors come from overlay.css (.art .body
-uses --body = "Controller color"). Art is our own drawing: no console-maker logos (Xbox/PS/Gibson are trademarks). Overlay URL params: `o` (user overlay: fits the
+touchpad, pill, fret, strum, whammy → class shape-*), `angle` (degrees, turns around the item's left end) and `swing`
+(extra degrees at full axis, bars only: the guitar's whammy arm), `glyph:"guide"`, `lightbar`. SVG colors come from overlay.css (.art .body
+uses --body = "Controller color"). Art is our own drawing: no console-maker logos (Xbox/PS/Gibson are trademarks).
+Never paste path data from downloaded SVGs (no license to ship them, e.g. seeklogo, Wikimedia). Use them only as a reference:
+measure the outline into a point list (left half) and draw it with `mirror_path()` in tools/controllers.py, as PS5/PS4 do.
+PS5 is two-tone: theme `part` (button color) and `panel` (dark center, clipped to the body with a clipPath).
+Button sizes/centers come from measuring each enclosed shape in the reference (a thick outline rim counts as part of the
+button). Stick items carry `thumb` (cap size / ring size: Xbox 0.54, PlayStation 0.62); overlay.js sizes the cap and
+lets it travel to the ring's edge. References used (in ~/Downloads, not in the repo): Xbox One "Dimensions Guide" icon,
+seeklogo PS5, Wikimedia DualShock 4 layout, a Noun Project Les Paul silhouette icon (single-cut; drawn
+diagonally, straightened by the neck's angle before tracing), a stock vector Strat-style guitar (EPS; render with
+`gs -dSAFER -dEPSCrop -sDEVICE=png16m`). Non-mirrored outlines (guitar) use `smooth_path(points)`. Overlay URL params: `o` (user overlay: fits the
 window, centered, live), `edit`, or the old `layout, scale, accent, counts, brand, nobadge`.
 
 ### Overlay config (overlays.json)
@@ -105,9 +115,6 @@ Not yet verified: any controller, anything on Windows.
 Git: private repo https://github.com/AlexisDguezR/clackcast (`origin`, branch `main`), first push 2026-12-17.
 Ask before committing or pushing.
 
-## Roadmap (agreed with user)
+## Roadmap
 
-1. ✅ Core app + overlays
-2. "Press each button" setup for guitars/drums/unknown controllers (PS3, RB4, Wii adapters map differently); saves a mapping.
-3. Auto-switch layout per game (watch the foreground process, e.g. `osu!.exe`) + "learn mode" (play 30 s, build layout from keys used).
-4. Visual layout editor, skins, Windows app icon/version info, start-with-Windows option, optional transparent always-on-top window.
+See `ROADMAP.md` (written 2026-12-17). Keep it updated when items ship or the user reprioritizes.

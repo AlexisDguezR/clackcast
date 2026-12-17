@@ -374,3 +374,26 @@ select {
 @media (prefers-reduced-motion: reduce) {
   .chip { animation: none; }
 }
+
+.notice-toast {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  padding: 9px 14px;
+  border-radius: 10px;
+  background: rgba(24, 22, 34, 0.94);
+  border: 1px solid rgba(194, 107, 255, 0.45);
+  color: #f6f3ff;
+  font-size: 13px;
+  font-weight: 600;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  opacity: 0;
+  transform: translateY(8px);
+  pointer-events: none;
+  transition: opacity 150ms ease, transform 150ms ease;
+  z-index: 100;
+}
+.notice-toast.show {
+  opacity: 1;
+  transform: translateY(0);
+}

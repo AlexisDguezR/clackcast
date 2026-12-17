@@ -145,10 +145,16 @@ html, body {
 .art svg { display: block; width: 100%; height: 100%; overflow: visible; }
 .art .body { fill: var(--body); stroke: rgba(255, 255, 255, 0.07); stroke-width: 3; }
 .art .panel { fill: color-mix(in srgb, var(--body) 86%, white); }
+.art .seam { fill: none; stroke: rgba(255, 255, 255, 0.09); stroke-width: 3; }
+.art .dpad-center { fill: var(--part, color-mix(in srgb, var(--body) 78%, #44444f)); }
 .art .well { fill: color-mix(in srgb, var(--body) 65%, black); stroke: rgba(255, 255, 255, 0.05); stroke-width: 2; }
 .art .detail { fill: rgba(255, 255, 255, 0.6); }
 .art .detail.dim, .art .dim .detail, .art .dim circle { fill: rgba(255, 255, 255, 0.16); }
 .art .lightbar { fill: var(--accent); }
+.art .lightbar-line { stroke: var(--accent); stroke-width: 5; stroke-linecap: round; fill: none; }
+/* Two-tone controllers (PS5): dark center section over the colored body. */
+.art .panel-dark { fill: var(--panel, #111114); }
+.art .rim { fill: var(--panel, #111114); stroke: var(--panel, #111114); stroke-width: 7; }
 .art .guard { fill: #eee8da; }
 .art .neck { fill: #17161b; }
 .art .binding { stroke: #efe6d0; stroke-width: 7; }
@@ -158,7 +164,7 @@ html, body {
 
 .skin-pad .item {
   border: 0;
-  background: color-mix(in srgb, var(--body) 78%, #44444f);
+  background: var(--part, color-mix(in srgb, var(--body) 78%, #44444f));
   color: rgba(255, 255, 255, 0.78);
   box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
@@ -171,19 +177,45 @@ html, body {
 }
 .skin-pad .item .label { font-size: calc(var(--u) * 0.36); }
 .skin-pad .item.small .label { font-size: calc(var(--u) * 0.22); letter-spacing: 0.06em; }
+.skin-pad .item .count { margin-top: 2px; font-size: calc(var(--u) * 0.15); }
 
 .shape-dpad-up { border-radius: 7px 7px 3px 3px; }
 .shape-dpad-down { border-radius: 3px 3px 7px 7px; }
 .shape-dpad-left { border-radius: 7px 3px 3px 7px; }
 .shape-dpad-right { border-radius: 3px 7px 7px 3px; }
-.shape-pill, .shape-strum { border-radius: 999px; }
+.shape-xbox-dpad-up { border-radius: 7px 7px 0 0; }
+.shape-xbox-dpad-down { border-radius: 0 0 7px 7px; }
+.shape-xbox-dpad-left { border-radius: 7px 0 0 7px; }
+.shape-xbox-dpad-right { border-radius: 0 7px 7px 0; }
+.shape-ps-dpad-up { clip-path: polygon(16% 0%, 84% 0%, 96% 16%, 96% 54%, 50% 100%, 4% 54%, 4% 16%); border-radius: 0; box-shadow: none !important; }
+.shape-ps-dpad-down { clip-path: polygon(50% 0%, 96% 46%, 96% 84%, 84% 100%, 16% 100%, 4% 84%, 4% 46%); border-radius: 0; box-shadow: none !important; }
+.shape-ps-dpad-left { clip-path: polygon(0% 16%, 16% 4%, 54% 4%, 100% 50%, 54% 96%, 16% 96%, 0% 84%); border-radius: 0; box-shadow: none !important; }
+.shape-ps-dpad-right { clip-path: polygon(0% 50%, 46% 4%, 84% 4%, 100% 16%, 100% 84%, 84% 96%, 46% 96%); border-radius: 0; box-shadow: none !important; }
+.shape-pill { border-radius: 999px; }
 .shape-bumper { border-radius: 999px 999px 10px 10px; }
+.shape-xbox-bumper-l { border-radius: 90% 14px 8px 20px / 85% 30% 20% 45%; }
+.shape-xbox-bumper-r { border-radius: 14px 90% 20px 8px / 30% 85% 45% 20%; }
+.shape-ps-bumper-l { border-radius: 22px 14px 8px 10px; }
+.shape-ps-bumper-r { border-radius: 14px 22px 10px 8px; }
 .shape-trigger { border-radius: 46% 46% 16% 16% / 34% 34% 12% 12%; }
-.shape-touchpad {
-  border-radius: 16px 16px 44px 44px / 16px 16px 30px 30px;
+.shape-xbox-trigger-l { border-radius: 64% 36% 14px 14px / 44% 28% 12px 12px; }
+.shape-xbox-trigger-r { border-radius: 36% 64% 14px 14px / 28% 44% 12px 12px; }
+.shape-ps-trigger-l { border-radius: 56% 44% 14px 14px / 40% 28% 12px 12px; }
+.shape-ps-trigger-r { border-radius: 44% 56% 14px 14px / 28% 40% 12px 12px; }
+.shape-touchpad,
+.shape-ps4-touchpad {
+  border-radius: 10px 10px 24px 24px;
   background: color-mix(in srgb, var(--body) 88%, white) !important;
 }
-.skin-pad .item.shape-touchpad.on { background: var(--press) !important; }
+.shape-ps5-touchpad {
+  /* Measured: 390 wide at the top, 288 at the bottom. */
+  clip-path: polygon(0% 0%, 100% 0%, 86.7% 100%, 13.3% 100%);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--body) 93%, #000) !important;
+}
+.skin-pad .item.shape-touchpad.on,
+.skin-pad .item.shape-ps4-touchpad.on,
+.skin-pad .item.shape-ps5-touchpad.on { background: var(--press) !important; }
 .lightbar::before {
   content: "";
   position: absolute;
@@ -206,11 +238,12 @@ html, body {
 /* Sticks: a dark ring with a cap that moves with the stick. */
 .skin-pad .item.stick { background: color-mix(in srgb, var(--body) 55%, black); }
 .skin-pad .item.stick .dot {
-  width: 74%;
-  height: 74%;
+  /* Measured on real controllers: the thumb cap is ~62% of the ring. */
+  width: 62%;
+  height: 62%;
   background: radial-gradient(circle at 50% 40%, #44444e, #26262d 70%);
   border: 3px solid #50505c;
-  --travel: 20;
+  --travel: 28; /* reaches the ring's edge at full tilt */
 }
 .skin-pad .item.stick.on { transform: none; background: color-mix(in srgb, var(--body) 55%, black); }
 .skin-pad .item.stick.on .dot { border-color: var(--accent); background: radial-gradient(circle at 50% 40%, #55556a, #2c2c36 70%); }
@@ -220,11 +253,71 @@ html, body {
 
 /* Guitar */
 .shape-fret {
-  border-radius: 7px 7px 48% 48% / 7px 7px 36% 36%;
+  border-radius: 7px;
   background: #121216 !important;
   box-shadow: inset 0 0 0 4px var(--c) !important;
 }
 .skin-pad .item.shape-fret.on { background: var(--c) !important; }
-.shape-strum { background: #0d0d10 !important; }
-.shape-whammy { background: #c9c9d2 !important; }
-.skin-pad .item.shape-whammy .label { color: #1a1a20; }
+.shape-strum {
+  border-radius: 7px;
+  background: #14141a !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), inset 0 -3px 0 rgba(0, 0, 0, 0.55) !important;
+}
+.skin-pad .item.shape-strum.on { background: var(--c, var(--press)) !important; }
+.shape-square { border-radius: 10px; }
+/* Whammy: a metal arm with a black tip, tilted by the layout's angle; it swings when pushed. */
+.item.bar.shape-whammy { overflow: visible; }
+.shape-whammy {
+  border-radius: 999px;
+  background: linear-gradient(180deg, #ececf2, #8e8e9a) !important;
+  box-shadow: 0 3px 6px rgba(0, 0, 0, 0.45) !important;
+  transition: rotate 40ms linear, transform 70ms ease-out;
+}
+.shape-whammy .fill { border-radius: inherit; }
+.shape-whammy::after {
+  content: "";
+  position: absolute;
+  right: -4%; top: -40%;
+  width: 24%; height: 180%;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #34343c, #0e0e12);
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.5);
+}
+.shape-whammy.on::after { background: var(--c, var(--accent)); }
+.shape-whammy .label { display: none; }
+.skin-pad .item.shape-whammy.on { transform: none; }
+
+/* Drums */
+.shape-drum-pad {
+  border-radius: 999px;
+  background: radial-gradient(circle at 50% 42%, #24242e, #14141a 72%) !important;
+  border-width: 4px !important;
+  border-color: var(--c) !important;
+  box-shadow: inset 0 0 0 3px rgba(0, 0, 0, 0.45) !important;
+}
+.skin-pad .item.shape-drum-pad {
+  border: 0 !important;
+  box-shadow: inset 0 0 0 6px var(--c), inset 0 0 12px rgba(0, 0, 0, 0.6) !important;
+}
+.item.shape-drum-pad.on { background: var(--c) !important; }
+
+.shape-cymbal {
+  border-radius: 999px;
+  background: radial-gradient(circle at 50% 50%, color-mix(in srgb, var(--c) 55%, #fff) 0 16%, #1c1a18 18% 68%, color-mix(in srgb, var(--c) 25%, #181614) 100%) !important;
+  border-width: 3px !important;
+  border-color: var(--c) !important;
+}
+.skin-pad .item.shape-cymbal {
+  border: 0 !important;
+  box-shadow: inset 0 0 0 4px var(--c) !important;
+}
+.item.shape-cymbal.on { background: var(--c) !important; }
+
+.shape-pedal {
+  clip-path: polygon(12% 0%, 88% 0%, 100% 88%, 88% 100%, 12% 100%, 0% 88%);
+  border-radius: 0;
+  background: linear-gradient(180deg, #2a2a34, #17171e) !important;
+  border: 0 !important;
+  box-shadow: inset 0 0 0 3px var(--c) !important;
+}
+.item.shape-pedal.on { background: var(--c) !important; }

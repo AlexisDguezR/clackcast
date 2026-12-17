@@ -543,6 +543,9 @@
       case "status":
         setStatus(e.name, e.value);
         break;
+      case "notice":
+        showNotice(e.message);
+        break;
       case "device":
         if (e.connected) devices.set(e.id, e);
         else devices.delete(e.id);
@@ -564,6 +567,21 @@
         if (e.v) addChip(`hat ${e.hat}:${e.v}`, "pad");
         break;
     }
+  }
+
+  function showNotice(text) {
+    if (!text) return;
+    let el = document.getElementById("notice-toast");
+    if (!el) {
+      el = document.createElement("div");
+      el.id = "notice-toast";
+      el.className = "notice-toast";
+      document.body.appendChild(el);
+    }
+    el.textContent = text;
+    el.classList.add("show");
+    clearTimeout(el._timer);
+    el._timer = setTimeout(() => el.classList.remove("show"), 3000);
   }
 
   function connect(delay = 500) {

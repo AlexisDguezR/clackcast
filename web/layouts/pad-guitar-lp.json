@@ -1,0 +1,22 @@
+{
+  "name": "Guitar (single-cut)",
+  "description": "A picture of a Les Paul style Guitar Hero guitar: frets, strum and whammy light up as you play.",
+  "order": 8,
+  "unit": 50,
+  "gap": 0,
+  "skin": "pad",
+  "theme": {"body": "#2a4fd6"},
+  "art": {"src": "/art/pad-guitar-lp.svg", "x": 0, "y": 0, "w": 18.7, "h": 7.0},
+  "items": [
+    {"label": "", "bind": "pad:leftshoulder", "color": "#ff8a1f", "shape": "fret", "x": 12.45, "y": 3.2, "w": 0.46, "h": 0.6},
+    {"label": "", "bind": "pad:west", "color": "#2f8cff", "shape": "fret", "x": 12.98, "y": 3.2, "w": 0.46, "h": 0.6},
+    {"label": "", "bind": "pad:north", "color": "#ffd32a", "shape": "fret", "x": 13.54, "y": 3.2, "w": 0.46, "h": 0.6},
+    {"label": "", "bind": "pad:east", "color": "#ff3b3b", "shape": "fret", "x": 14.13, "y": 3.2, "w": 0.46, "h": 0.6},
+    {"label": "", "bind": "pad:south", "color": "#2fd35a", "shape": "fret", "x": 14.77, "y": 3.2, "w": 0.46, "h": 0.6},
+    {"label": "STRUM", "bind": ["pad:dpup", "pad:dpdown"], "shape": "strum", "small": true, "x": 4.79, "y": 3.24, "w": 1.24, "h": 0.52},
+    {"label": "WHAMMY", "type": "bar", "axis": "axis:rightx", "range": [-1, 1], "color": "#a77bff", "shape": "whammy", "angle": 32, "swing": -14, "x": 3.82, "y": 4.28, "w": 2.2, "h": 0.2},
+    {"label": "★", "bind": ["pad:back", "axis:righty>0.7", "axis:righty<-0.7"], "color": "#5ee7ff", "shape": "square", "stat": false, "x": 3.05, "y": 1.83, "w": 0.62, "h": 0.62},
+    {"label": "NPS", "type": "kps", "x": 10.55, "y": 5.28, "w": 2.5, "h": 0.64},
+    {"label": "NOTES", "type": "total", "x": 13.25, "y": 5.28, "w": 2.5, "h": 0.64}
+  ]
+}

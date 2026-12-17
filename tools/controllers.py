@@ -35,6 +35,49 @@ def dpad(cx, cy, cell, gap=4):
     ]
 
 
+def xbox_dpad(cx, cy, arm_w=34, arm_l=40):
+    """Connected + cross D-pad."""
+    off = (arm_w + arm_l) / 2
+    return [
+        item("pad:dpup", cx, cy - off, arm_w, arm_l, shape="xbox-dpad-up"),
+        item("pad:dpdown", cx, cy + off, arm_w, arm_l, shape="xbox-dpad-down"),
+        item("pad:dpleft", cx - off, cy, arm_l, arm_w, shape="xbox-dpad-left"),
+        item("pad:dpright", cx + off, cy, arm_l, arm_w, shape="xbox-dpad-right"),
+    ]
+
+
+def ps_dpad(cx, cy, size=50, gap=10):
+    """Four PlayStation-style inward-pointing arrow buttons."""
+    off = gap + size / 2
+    w = round(size * 0.92)
+    return [
+        item("pad:dpup", cx, cy - off, w, size, shape="ps-dpad-up"),
+        item("pad:dpdown", cx, cy + off, w, size, shape="ps-dpad-down"),
+        item("pad:dpleft", cx - off, cy, size, w, shape="ps-dpad-left"),
+        item("pad:dpright", cx + off, cy, size, w, shape="ps-dpad-right"),
+    ]
+
+
+def mirror_path(left, dy=0):
+    """Smooth closed outline from its left half. `left` runs from the top
+    center down the left side to the bottom center; the right side is its
+    mirror image (x -> 1000 - x)."""
+    right = [(1000 - x, y) for x, y in reversed(left[1:-1])]
+    return smooth_path([(x, y + dy) for x, y in left + right])
+
+
+def smooth_path(pts):
+    """Smooth closed outline (Catmull-Rom through the points, as beziers)."""
+    n = len(pts)
+    out = [f"M{pts[0][0]:.0f} {pts[0][1]:.0f}"]
+    for i in range(n):
+        p0, p1, p2, p3 = pts[i - 1], pts[i], pts[(i + 1) % n], pts[(i + 2) % n]
+        c1 = (p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6)
+        c2 = (p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6)
+        out.append(f"C{c1[0]:.0f} {c1[1]:.0f} {c2[0]:.0f} {c2[1]:.0f} {p2[0]:.0f} {p2[1]:.0f}")
+    return " ".join(out) + " Z"
+
+
 def face(cx, cy, spread, size, labels, colors, binds=("north", "west", "east", "south")):
     pos = [(0, -spread), (-spread, 0), (spread, 0), (0, spread)]
     return [
@@ -43,159 +86,339 @@ def face(cx, cy, spread, size, labels, colors, binds=("north", "west", "east", "
     ]
 
 
-def stick(side, cx, cy, size):
+def stick(side, cx, cy, size, thumb=0.62):
+    """thumb: the thumb cap's size as a share of the ring (measured per controller)."""
     return {"type": "stick", "axes": [f"axis:{side}x", f"axis:{side}y"], "bind": f"pad:{side}stick",
-            "cx": cx, "cy": cy, "w": size, "h": size, "label": ""}
+            "cx": cx, "cy": cy, "w": size, "h": size, "label": "", "thumb": thumb}
 
 
-def trigger(side, label, cx, cy, w, h):
+def trigger(side, label, cx, cy, w, h, shape="trigger"):
     return {"type": "bar", "axis": f"axis:{side}trigger", "label": label, "vertical": True,
-            "cx": cx, "cy": cy, "w": w, "h": h, "shape": "trigger", "small": True}
+            "cx": cx, "cy": cy, "w": w, "h": h, "shape": shape, "small": True}
 
 
 # ---------------------------------------------------------------- Xbox style
-XBOX_BODY = """M330 200 L670 200 C745 188 805 205 842 250 C888 308 940 465 968 610
-C992 735 962 818 885 818 C825 818 768 748 708 690 C676 660 646 650 606 650 L394 650
-C354 650 324 660 292 690 C232 748 175 818 115 818 C38 818 8 735 32 610
-C60 465 112 308 158 250 C195 205 255 188 330 200 Z"""
+# Outline and parts measured from a detailed reference drawing of an Xbox One
+# controller (left half, mirrored), drawn as our own curves.
+XBOX_TOP = 110  # room above the body for LT/RT
+XBOX_BODY_LEFT = [(500, 131), (374, 132), (351, 130), (313, 111), (292, 110), (242, 121), (210, 131),
+                  (176, 147), (155, 161), (143, 175), (133, 198), (113, 222), (93, 263), (70, 325),
+                  (44, 416), (17, 532), (5, 601), (0, 651), (3, 702), (14, 732), (31, 751), (58, 766),
+                  (88, 772), (116, 772), (145, 765), (169, 753), (194, 736), (284, 654), (321, 628),
+                  (361, 614), (435, 607), (500, 607)]
+# The recessed top panel around the home button, as a line.
+XBOX_PANEL = "M150 172 C220 150 300 142 352 160 C380 172 392 232 430 244 L570 244 C608 232 620 172 648 160 C700 142 780 150 850 172"
 
 xbox = {
     "id": "pad-xbox", "name": "Xbox controller", "order": 4, "brand": "xbox",
-    "description": "A picture of an Xbox-style controller. Every button lights up as you press it.",
-    "size": (1000, 830),
+    "description": "A picture of an Xbox controller. Every button lights up as you press it.",
+    "size": (1000, 780),
     "art": f"""
-  <path class="body" d="{XBOX_BODY}"/>
-  <path class="panel" d="M352 212 L648 212 L620 312 L380 312 Z"/>
-  <circle class="well" cx="245" cy="380" r="92"/>
-  <circle class="well" cx="368" cy="528" r="82"/>
-  <circle class="well" cx="622" cy="528" r="92"/>
-  <rect class="detail" x="478" y="358" width="14" height="14" rx="2"/>
-  <rect class="detail dim" x="500" y="358" width="14" height="14" rx="2"/>
-  <rect class="detail dim" x="478" y="380" width="14" height="14" rx="2"/>
-  <rect class="detail dim" x="500" y="380" width="14" height="14" rx="2"/>""",
+  <path class="body" d="{mirror_path(XBOX_BODY_LEFT)}"/>
+  <path class="seam" d="{XBOX_PANEL}"/>
+  <rect class="detail dim" x="364" y="138" width="272" height="10" rx="5"/>
+  <circle class="well" cx="371" cy="483" r="80"/>
+  <rect class="dpad-center" x="342" y="454" width="58" height="58"/>""",
     "items": [
-        trigger("left", "LT", 262, 82, 108, 150),
-        trigger("right", "RT", 738, 82, 108, 150),
-        item("pad:leftshoulder", 245, 218, 210, 40, "LB", shape="bumper", small=True),
-        item("pad:rightshoulder", 755, 218, 210, 40, "RB", shape="bumper", small=True),
-        item("pad:guide", 500, 262, 76, label="", shape="round", glyph="guide"),
-        item("pad:back", 424, 376, 46, label="⧉", shape="round", small=True),
-        item("pad:start", 566, 376, 46, label="≡", shape="round", small=True),
-        stick("left", 245, 380, 118),
-        *dpad(368, 528, 44),
-        stick("right", 622, 528, 118),
-        *face(742, 372, 66, 62, ["Y", "X", "B", "A"], FACE_XBOX),
+        trigger("left", "LT", 250, 58, 118, 92, shape="xbox-trigger-l"),
+        trigger("right", "RT", 750, 58, 118, 92, shape="xbox-trigger-r"),
+        item("pad:leftshoulder", 268, 138, 172, 32, "LB", shape="xbox-bumper-l", small=True),
+        item("pad:rightshoulder", 732, 138, 172, 32, "RB", shape="xbox-bumper-r", small=True),
+        item("pad:guide", 499, 210, 64, label="", shape="round", glyph="guide"),
+        item("pad:back", 426, 315, 46, label="⧉", shape="round", small=True),
+        item("pad:start", 573, 315, 46, label="≡", shape="round", small=True),
+        stick("left", 246, 316, 160, thumb=0.54),
+        *xbox_dpad(371, 483, 57, 49),
+        stick("right", 628, 471, 160, thumb=0.54),
+        *face(772, 316, 71, 70, ["Y", "X", "B", "A"], FACE_XBOX),
     ],
 }
 
 # ---------------------------------------------------------------- PS5 style
-PS5_BODY = """M300 170 L700 170 C785 148 865 160 905 212 C955 280 988 455 992 570
-C996 690 942 760 872 760 C812 760 772 705 732 645 C702 600 662 582 612 582 L388 582
-C338 582 298 600 268 645 C228 705 188 760 128 760 C58 760 4 690 8 570
-C12 455 45 280 95 212 C135 160 215 148 300 170 Z"""
+# Proportions measured from a reference picture of a real DualSense (outline,
+# center section, button centers), then drawn as our own smooth curves.
+# Two-tone like the real one: "Controller color" sets the wings, the center
+# section stays dark.
+PS5_TOP = 70  # room above the body for L2/R2
+
+PS5_BODY_LEFT = [(500, 10), (375, 15), (262, 26), (190, 34), (122, 52), (93, 75), (68, 127), (52, 170),
+                 (33, 232), (15, 313), (7, 359), (0, 441), (0, 504), (6, 562), (15, 595), (29, 628),
+                 (50, 652), (72, 662), (104, 668), (140, 670), (155, 658), (163, 640), (212, 514),
+                 (241, 452), (271, 435), (329, 435), (500, 435)]
+PS5_PANEL_LEFT = [(500, 243), (388, 243), (352, 245), (326, 254), (300, 266), (260, 295),
+                  (224, 336), (205, 365), (171, 431), (143, 498), (120, 570), (102, 631), (96, 652),
+                  (118, 668), (175, 705), (230, 560), (262, 492), (300, 462), (500, 462)]
+# The inner edge above runs past the body on purpose: the panel is clipped to
+# the body, so the black always meets the inside of the grips exactly.
 
 ps5 = {
     "id": "pad-ps5", "name": "PS5 controller", "order": 5, "brand": "ps",
-    "description": "A picture of a PS5-style controller with touchpad. Every button lights up as you press it.",
-    "size": (1000, 770),
+    "theme": {"body": "#ececf0", "part": "#26262d", "panel": "#111114"},
+    "description": "A picture of a PS5 controller with touchpad. Every button lights up as you press it.",
+    "size": (1000, 670 + PS5_TOP),
     "art": f"""
-  <path class="body" d="{PS5_BODY}"/>
-  <path class="lightbar" d="M296 178 C300 230 308 300 318 352 L326 352 C316 300 308 230 306 176 Z"/>
-  <path class="lightbar" d="M704 178 C700 230 692 300 682 352 L674 352 C684 300 692 230 694 176 Z"/>
-  <g class="detail dim">{''.join(f'<circle cx="{460 + 16 * i}" cy="{392 + (8 if i % 2 else 0)}" r="5"/>' for i in range(6))}</g>""",
+  <defs><clipPath id="ps5-body"><path d="{mirror_path(PS5_BODY_LEFT, PS5_TOP)}"/></clipPath></defs>
+  <path class="body" d="{mirror_path(PS5_BODY_LEFT, PS5_TOP)}"/>
+  <path class="panel-dark" clip-path="url(#ps5-body)" d="{mirror_path(PS5_PANEL_LEFT, PS5_TOP)}"/>
+  <path class="rim" d="M302 {PS5_TOP + 17} L697 {PS5_TOP + 17} L648 {PS5_TOP + 229} L351 {PS5_TOP + 229} Z" stroke-linejoin="round"/>
+  <path class="lightbar-line" d="M296 {PS5_TOP + 22} L346 {PS5_TOP + 226}"/>
+  <path class="lightbar-line" d="M704 {PS5_TOP + 22} L654 {PS5_TOP + 226}"/>
+  <g class="detail dim">{''.join(f'<circle cx="{466 + 17 * i}" cy="{PS5_TOP + 260}" r="4.5"/>' for i in range(5))}{''.join(f'<circle cx="{474 + 17 * i}" cy="{PS5_TOP + 274}" r="4.5"/>' for i in range(4))}</g>""",
     "items": [
-        trigger("left", "L2", 185, 58, 128, 110),
-        trigger("right", "R2", 815, 58, 128, 110),
-        item("pad:leftshoulder", 190, 172, 150, 34, "L1", shape="bumper", small=True),
-        item("pad:rightshoulder", 810, 172, 150, 34, "R1", shape="bumper", small=True),
-        item("pad:touchpad", 500, 268, 360, 170, "", shape="touchpad"),
-        item("pad:back", 268, 222, 24, 50, "", shape="pill"),
-        item("pad:start", 732, 222, 24, 50, "", shape="pill"),
-        *dpad(185, 310, 46),
-        *face(812, 310, 72, 58, ["△", "□", "○", "✕"], FACE_PS),
-        stick("left", 362, 452, 112),
-        stick("right", 638, 452, 112),
-        item("pad:guide", 500, 470, 46, label="", shape="round", glyph="guide"),
-        item("pad:misc1", 500, 530, 52, 16, "", shape="pill"),
+        trigger("left", "L2", 193, 34, 120, 56, shape="ps-trigger-l"),
+        trigger("right", "R2", 807, 34, 120, 56, shape="ps-trigger-r"),
+        item("pad:leftshoulder", 193, PS5_TOP + 20, 137, 40, "L1", shape="ps-bumper-l", small=True),
+        item("pad:rightshoulder", 807, PS5_TOP + 20, 137, 40, "R1", shape="ps-bumper-r", small=True),
+        item("pad:touchpad", 499, PS5_TOP + 120, 390, 209, "", shape="ps5-touchpad"),
+        item("pad:back", 267, PS5_TOP + 87, 22, 40, "", shape="pill"),
+        item("pad:start", 733, PS5_TOP + 87, 22, 40, "", shape="pill"),
+        item("pad:dpup", 187, 217, 55, 70, shape="ps-dpad-up"),
+        item("pad:dpdown", 187, 309, 55, 70, shape="ps-dpad-down"),
+        item("pad:dpleft", 140, 263, 70, 55, shape="ps-dpad-left"),
+        item("pad:dpright", 235, 263, 70, 55, shape="ps-dpad-right"),
+        *face(815, 263, 73, 68, ["△", "□", "○", "✕"], FACE_PS),
+        stick("left", 338, 399, 120),
+        stick("right", 658, 399, 120),
+        item("pad:guide", 500, 398, 46, label="", shape="round", glyph="guide"),
+        item("pad:misc1", 500, PS5_TOP + 384, 50, 13, "", shape="pill"),
     ],
 }
 
 # ---------------------------------------------------------------- PS4 style
-PS4_BODY = """M300 150 L700 150 C790 145 880 155 925 190 C975 235 990 350 993 470
-C996 600 985 720 935 765 C895 800 835 790 805 740 C775 690 745 640 700 620 L300 620
-C255 640 225 690 195 740 C165 790 105 800 65 765 C15 720 4 600 7 470
-C10 350 25 235 75 190 C120 155 210 145 300 150 Z"""
+# Outline measured from a reference drawing of a real DualShock 4 and drawn
+# as our own smooth curve (left half, mirrored).
+PS4_BODY_LEFT = [(500, 142), (299, 142), (281, 135), (279, 123), (265, 118), (212, 113), (165, 128),
+                 (163, 137), (153, 142), (123, 188), (103, 233), (74, 348), (52, 472), (42, 596),
+                 (55, 633), (85, 665), (129, 682), (159, 682), (194, 670), (216, 651), (232, 630),
+                 (280, 491), (290, 482), (316, 476), (500, 475)]
 
 ps4 = {
     "id": "pad-ps4", "name": "PS4 controller", "order": 6, "brand": "ps",
     "description": "A picture of a PS4-style controller with touchpad and light bar. Every button lights up as you press it.",
-    "size": (1000, 810),
+    "size": (1000, 700),
     "art": f"""
-  <path class="body" d="{PS4_BODY}"/>
-  <circle class="well" cx="200" cy="320" r="118"/>
-  <circle class="well" cx="800" cy="320" r="118"/>
-  <circle class="well" cx="372" cy="480" r="96"/>
-  <circle class="well" cx="628" cy="480" r="96"/>
-  <g class="detail dim">{''.join(f'<circle cx="{464 + 18 * i}" cy="{405 + (9 if i % 2 else 0)}" r="6"/>' for i in range(5))}</g>""",
+  <path class="body" d="{mirror_path(PS4_BODY_LEFT)}"/>
+  <circle class="well" cx="213" cy="273" r="104"/>
+  <circle class="well" cx="786" cy="273" r="104"/>
+  <circle class="body" cx="353" cy="398" r="88"/>
+  <circle class="body" cx="647" cy="398" r="88"/>
+  <circle class="well" cx="353" cy="398" r="82"/>
+  <circle class="well" cx="647" cy="398" r="82"/>
+  <g class="detail dim">{''.join(f'<circle cx="{465 + 17 * i}" cy="{350 + (8 if i % 2 else 0)}" r="4.5"/>' for i in range(5))}</g>""",
     "items": [
-        trigger("left", "L2", 200, 50, 120, 90),
-        trigger("right", "R2", 800, 50, 120, 90),
-        item("pad:leftshoulder", 200, 128, 170, 42, "L1", shape="bumper", small=True),
-        item("pad:rightshoulder", 800, 128, 170, 42, "R1", shape="bumper", small=True),
-        item("pad:touchpad", 500, 248, 320, 180, "", shape="touchpad", lightbar=True),
-        item("pad:back", 312, 210, 26, 52, "", shape="pill"),
-        item("pad:start", 688, 210, 26, 52, "", shape="pill"),
-        *dpad(200, 320, 54),
-        *face(800, 320, 74, 64, ["△", "□", "○", "✕"], FACE_PS),
-        stick("left", 372, 480, 128),
-        stick("right", 628, 480, 128),
-        item("pad:guide", 500, 480, 48, label="", shape="round", glyph="guide"),
+        trigger("left", "L2", 221, 88, 92, 34, shape="ps-trigger-l"),
+        trigger("right", "R2", 779, 88, 92, 34, shape="ps-trigger-r"),
+        item("pad:leftshoulder", 221, 124, 114, 26, "L1", shape="ps-bumper-l", small=True),
+        item("pad:rightshoulder", 779, 124, 114, 26, "R1", shape="ps-bumper-r", small=True),
+        item("pad:touchpad", 501, 223, 304, 166, "", shape="ps4-touchpad", lightbar=True),
+        item("pad:back", 314, 184, 25, 48, "", shape="pill"),
+        item("pad:start", 688, 184, 25, 48, "", shape="pill"),
+        item("pad:dpup", 213, 230, 50, 60, shape="ps-dpad-up"),
+        item("pad:dpdown", 213, 316, 50, 60, shape="ps-dpad-down"),
+        item("pad:dpleft", 168, 273, 60, 50, shape="ps-dpad-left"),
+        item("pad:dpright", 257, 273, 60, 50, shape="ps-dpad-right"),
+        *face(786, 272, 67, 56, ["△", "□", "○", "✕"], FACE_PS),
+        stick("left", 353, 398, 156),
+        stick("right", 647, 398, 156),
+        item("pad:guide", 499, 403, 46, label="", shape="round", glyph="guide"),
     ],
 }
 
 
 # ---------------------------------------------------------------- Guitar
-# Single-cutaway guitar (like the user's Guitar Hero Les Paul), lying down
-# with the neck to the right so it fits along the bottom of a stream.
-GUITAR_BODY = """M330 160 C190 160 108 265 108 410 C108 555 190 660 330 660
-C420 660 455 615 530 612 C610 610 690 600 742 548 C770 520 772 490 748 478
-C735 470 750 458 772 452 L772 368 C760 290 715 232 640 222
-C590 215 560 222 520 212 C470 195 420 160 330 160 Z"""
-# Body to headstock: orange, blue, yellow, red, green (green is the first fret).
+# Stratocaster-style guitar lying down, neck to the right, so it fits along
+# the bottom of a stream. Proportions measured from a stock vector guitar
+# (body, horns, pickguard, neck taper, in-line headstock, part spots), then
+# redrawn here as our own point lists. No brand headstock shape or logo.
+GUITAR_BODY = smooth_path([
+    # butt end, then the top (longer) horn
+    (30, 396), (30, 300), (37, 216), (55, 158), (86, 110), (135, 72), (201, 52), (262, 55),
+    (324, 67), (372, 84), (455, 123), (515, 142), (548, 142), (624, 127), (691, 107),
+    (735, 100), (785, 100), (823, 110), (853, 127), (868, 150), (862, 170), (842, 181),
+    (799, 186), (768, 198), (742, 224), (729, 250), (730, 280), (750, 300),
+    # neck pocket, then the shorter bottom horn
+    (760, 307), (760, 393), (668, 400), (650, 420), (642, 452), (646, 482), (662, 503),
+    (690, 519), (738, 533), (753, 550), (749, 574), (726, 591), (690, 599), (645, 598),
+    (600, 587), (556, 571), (505, 576), (440, 590), (335, 610), (262, 630), (205, 636),
+    (160, 632), (118, 614), (84, 586), (58, 548), (42, 505), (33, 455),
+])
+GUITAR_GUARD = smooth_path([
+    (354, 213), (440, 224), (523, 255), (601, 258), (662, 241), (684, 246), (690, 265),
+    (681, 300), (700, 310), (700, 390), (640, 397), (617, 425), (614, 462), (628, 504),
+    (656, 530), (722, 554), (692, 571), (640, 571), (590, 554), (536, 530), (490, 524),
+    (440, 535), (360, 573), (290, 600), (248, 606), (226, 593), (230, 566), (282, 496),
+    (306, 455), (310, 300), (318, 242),
+])
+GUITAR_HEAD = smooth_path([
+    (1478, 304), (1498, 286), (1530, 290), (1735, 356), (1758, 374), (1771, 400),
+    (1768, 428), (1745, 447), (1718, 449), (1696, 436), (1678, 413), (1640, 420),
+    (1579, 432), (1528, 436), (1505, 412), (1478, 396),
+])
+NUT, HEEL = 1481, 632  # the neck runs into the body up to the neck pickup
+# Real fret spacing from the nut: scale length = nut to the bridge saddles.
+FRET_X = [NUT - (NUT - 290) * (1 - 2 ** (-n / 12)) for n in range(1, 22)]
+# Fret buttons sit between frets 1-5. Body to headstock: orange, blue,
+# yellow, red, green (green is the first fret, next to the headstock).
 FRETS = [("pad:leftshoulder", "#ff8a1f"), ("pad:west", "#2f8cff"), ("pad:north", "#ffd32a"),
          ("pad:east", "#ff3b3b"), ("pad:south", "#2fd35a")]
+FRET_SLOT = [NUT] + FRET_X[:5]
+FRET_CX = [round((FRET_SLOT[i] + FRET_SLOT[i + 1]) / 2) for i in range(5)][::-1]
+INLAYS = [3, 5, 7, 9, 15, 17, 19, 21]
+PICKUPS = (345, 600)       # bridge and neck pickups
+WHAMMY = (300, 440)        # where the arm leaves the bridge
 
 guitar = {
-    "id": "pad-guitar", "name": "Guitar", "order": 7, "theme": {"body": "#2443c4"},
+    "id": "pad-guitar", "name": "Guitar (double-cut)", "order": 7, "theme": {"body": "#2443c4"},
     "description": "A picture of a Guitar Hero style guitar: frets, strum and whammy light up as you play.",
-    "size": (1800, 720),
+    "size": (1800, 690),
     "art": f"""
   <defs>
-    <radialGradient id="burst" cx="0.45" cy="0.5" r="0.62">
-      <stop offset="0.35" stop-color="#fff" stop-opacity="0.16"/>
-      <stop offset="0.75" stop-color="#000" stop-opacity="0.1"/>
-      <stop offset="1" stop-color="#000" stop-opacity="0.75"/>
+    <radialGradient id="burst" cx="0.38" cy="0.55" r="0.62">
+      <stop offset="0.3" stop-color="#fff" stop-opacity="0.14"/>
+      <stop offset="0.72" stop-color="#000" stop-opacity="0.08"/>
+      <stop offset="1" stop-color="#000" stop-opacity="0.7"/>
     </radialGradient>
   </defs>
-  <path class="body binding" d="{GUITAR_BODY}"/>
+  <path class="body" d="{GUITAR_BODY}"/>
   <path d="{GUITAR_BODY}" fill="url(#burst)"/>
-  <rect class="neck" x="760" y="368" width="770" height="84" rx="6"/>
-  {''.join(f'<rect class="detail dim" x="{x}" y="372" width="3" height="76"/>' for x in range(830, 1220, 64))}
-  <path class="neck" d="M1520 366 L1700 346 C1716 352 1724 372 1714 392 L1700 410 L1714 428 C1724 448 1716 468 1700 474 L1520 454 Z"/>
-  {''.join(f'<circle class="peg" cx="{x}" cy="{y}" r="9"/>' for x, y in [(1580, 372), (1630, 366), (1680, 360), (1580, 448), (1630, 454), (1680, 460)])}
-  <rect class="guard" x="292" y="352" width="44" height="116" rx="8"/>
-  <rect class="guard" x="640" y="352" width="44" height="116" rx="8"/>
-  <rect class="metal" x="236" y="372" width="22" height="76" rx="4"/>
-  {''.join(f'<circle class="knob" cx="{x}" cy="{y}" r="22"/>' for x, y in [(210, 560), (290, 610), (180, 480)])}""",
+  <path class="guard" d="{GUITAR_GUARD}"/>
+  {''.join(f'<rect class="neck" x="{x - 17}" y="290" width="34" height="120" rx="9"/>' for x in PICKUPS)}
+  {''.join(f'<circle class="detail dim" cx="{x}" cy="{303 + 18.8 * i:.0f}" r="4"/>' for x in PICKUPS for i in range(6))}
+  <rect class="metal" x="236" y="276" width="60" height="168" rx="6"/>
+  {''.join(f'<rect class="detail dim" x="246" y="{288 + 29 * i}" width="40" height="8" rx="3"/>' for i in range(6))}
+  <path class="body" d="M{HEEL} 304 L{NUT} 310 L{NUT} 390 L{HEEL} 396 Z" style="fill:#6b3f1d"/>
+  <path class="neck" d="M{HEEL} 308 L{NUT} 313 L{NUT} 387 L{HEEL} 392 Z"/>
+  {''.join(f'<rect class="detail dim" x="{x - 1.5:.0f}" y="312" width="3" height="76"/>' for x in FRET_X)}
+  {''.join(f'<circle class="detail dim" cx="{(FRET_X[n - 2] + FRET_X[n - 1]) / 2:.0f}" cy="350" r="6"/>' for n in INLAYS if n > 6)}
+  <circle class="detail dim" cx="{(FRET_X[10] + FRET_X[11]) / 2:.0f}" cy="330" r="6"/>
+  <circle class="detail dim" cx="{(FRET_X[10] + FRET_X[11]) / 2:.0f}" cy="370" r="6"/>
+  <path class="neck" d="{GUITAR_HEAD}"/>
+  <rect x="{NUT - 4}" y="310" width="8" height="80" fill="#efe6d0"/>
+  {''.join(f'<circle class="peg" cx="{1532 + 43 * i}" cy="{283 + 13.5 * i}" r="12"/>' for i in range(6))}
+  {''.join(f'<circle class="metal" cx="{1532 + 43 * i}" cy="{318 + 13.5 * i}" r="6"/>' for i in range(6))}
+  <ellipse class="metal" cx="180" cy="512" rx="26" ry="16" opacity="0.8"/>
+  <circle class="metal" cx="{WHAMMY[0]}" cy="{WHAMMY[1]}" r="15"/>
+  {''.join(f'<circle class="knob" cx="{x}" cy="{y}" r="22"/>' for x, y in [(359, 462), (324, 516), (276, 568)])}""",
     "items": [
-        *[item(b, 1250 + 56 * i, 410, 44, 60, "", color=c, shape="fret") for i, (b, c) in enumerate(FRETS)],
-        item(["pad:dpup", "pad:dpdown"], 488, 410, 240, 54, "STRUM", shape="strum", small=True),
+        *[item(b, FRET_CX[i], 350, 46, 60, "", color=c, shape="fret") for i, (b, c) in enumerate(FRETS)],
+        # Strum lies along the strings between the two pickups, like on the real guitars.
+        item(["pad:dpup", "pad:dpdown"], (PICKUPS[0] + PICKUPS[1]) / 2, 350, 196, 50, "STRUM",
+             shape="strum", small=True),
+        # Whammy: an arm from the bridge (it turns around its left end and swings when pushed).
         {"type": "bar", "label": "WHAMMY", "axis": "axis:rightx", "range": [-1, 1], "color": "#a77bff",
-         "cx": 420, "cy": 566, "w": 220, "h": 30, "shape": "whammy", "small": True},
-        item(["pad:back", "axis:righty>0.7", "axis:righty<-0.7"], 470, 262, 190, 44, "STAR POWER",
-             color="#5ee7ff", shape="pill", small=True, stat=False),
-        {"type": "kps", "label": "NPS", "cx": 1170, "cy": 600, "w": 250, "h": 64},
-        {"type": "total", "label": "NOTES", "cx": 1440, "cy": 600, "w": 250, "h": 64},
+         "cx": WHAMMY[0] + 105, "cy": WHAMMY[1], "w": 210, "h": 20, "shape": "whammy",
+         "angle": 38, "swing": -14},
+        # Star power: a square button next to the bridge.
+        item(["pad:back", "axis:righty>0.7", "axis:righty<-0.7"], 266, 226, 62, 62, "★",
+             color="#5ee7ff", shape="square", stat=False),
+        {"type": "kps", "label": "NPS", "cx": 1150, "cy": 560, "w": 250, "h": 64},
+        {"type": "total", "label": "NOTES", "cx": 1420, "cy": 560, "w": 250, "h": 64},
+    ],
+}
+
+# ---------------------------------------------------------------- Guitar (single-cut)
+# Single-cutaway guitar (Les Paul style), neck to the right. Outline and part
+# spots measured from a Les Paul silhouette icon (Noun Project, used only as a
+# reference: straightened, traced, scaled to a 24.75" scale = 1156 units) and
+# redrawn here as our own point lists. CRKD-style controls: strum between the
+# pickups, whammy and star power at the bridge. Plain headstock (not the
+# trademarked open-book shape), no logo.
+LP_NUT, LP_BRIDGE = 1532, 376
+LP_BODY = smooth_path([
+    # top (bass) side from the lower bout to the round upper bout at the neck
+    (268, 53), (329, 56), (387, 74), (444, 109), (524, 177), (546, 186), (580, 186), (664, 150),
+    (708, 141), (756, 151), (796, 181), (816, 214), (829, 256), (832, 299),
+    # under the neck, then the cutaway and the horn
+    (812, 301), (770, 398), (762, 401), (723, 419), (708, 437), (700, 460), (706, 501),
+    (716, 517), (748, 543), (747, 554), (722, 564), (689, 563), (587, 522), (545, 519),
+    (515, 533), (442, 594), (403, 620), (346, 643), (292, 652), (246, 650), (195, 637),
+    (148, 611), (109, 576), (85, 545), (63, 505), (44, 437), (40, 325), (56, 229), (88, 160),
+    (140, 103), (201, 67),
+])
+LP_GUARD = smooth_path([
+    (402, 404), (723, 404), (707, 421), (687, 453), (673, 461), (539, 507), (438, 549),
+    (411, 550), (401, 538), (406, 470),
+])
+LP_HEAD = smooth_path([
+    (1528, 311), (1570, 302), (1700, 288), (1800, 280), (1836, 288), (1848, 320), (1850, 350),
+    (1848, 380), (1836, 412), (1800, 420), (1700, 412), (1570, 398), (1528, 389),
+])
+LP_HEEL = 672                     # the fretboard ends just past the neck pickup
+LP_FRET_X = [LP_NUT - (LP_NUT - LP_BRIDGE) * (1 - 2 ** (-n / 12)) for n in range(1, 23)]
+LP_SLOT = [LP_NUT] + LP_FRET_X[:5]
+LP_FRET_CX = [round((LP_SLOT[i] + LP_SLOT[i + 1]) / 2) for i in range(5)][::-1]
+LP_PICKUPS = (446, 636)           # bridge and neck pickups
+LP_WHAMMY = (382, 438)            # the arm leaves the bridge's treble end
+LP_KNOBS = [(182, 480), (287, 483), (226, 558), (332, 566)]
+LP_PEGS = [1636, 1700, 1763]      # tuners: buttons stick out past the headstock edges
+
+guitar_lp = {
+    "id": "pad-guitar-lp", "name": "Guitar (single-cut)", "order": 8, "theme": {"body": "#2a4fd6"},
+    "description": "A picture of a Les Paul style Guitar Hero guitar: frets, strum and whammy light up as you play.",
+    "size": (1870, 700),
+    "art": f"""
+  <defs>
+    <radialGradient id="burst-lp" cx="0.3" cy="0.55" r="0.62">
+      <stop offset="0.25" stop-color="#fff" stop-opacity="0.16"/>
+      <stop offset="0.7" stop-color="#000" stop-opacity="0.06"/>
+      <stop offset="1" stop-color="#000" stop-opacity="0.72"/>
+    </radialGradient>
+  </defs>
+  <path class="body binding" d="{LP_BODY}"/>
+  <path d="{LP_BODY}" fill="url(#burst-lp)"/>
+  <path class="guard" d="{LP_GUARD}"/>
+  <path d="M{LP_HEEL} 301 L{LP_NUT} 310 L{LP_NUT} 390 L{LP_HEEL} 399 Z" fill="#efe6d0"/>
+  <path class="neck" d="M{LP_HEEL} 306 L{LP_NUT} 313 L{LP_NUT} 387 L{LP_HEEL} 394 Z"/>
+  {''.join(f'<rect class="detail dim" x="{x - 1.5:.0f}" y="312" width="3" height="76"/>' for x in LP_FRET_X)}
+  {''.join(f'<rect class="detail dim" x="{(LP_FRET_X[n - 2] + LP_FRET_X[n - 1]) / 2 - 9:.0f}" y="328" width="18" height="44" rx="2"/>' for n in (7, 9, 12, 15, 17, 19, 21))}
+  {''.join(f'<rect class="peg" x="{x - 4}" y="{y - 4}" width="8" height="{352 - y}"/><rect class="peg" x="{x - 12}" y="{y - 30}" width="24" height="28" rx="7"/><rect class="peg" x="{x - 4}" y="348" width="8" height="{352 - y}"/><rect class="peg" x="{x - 12}" y="{702 - y}" width="24" height="28" rx="7"/>' for x, y in zip(LP_PEGS, (296, 290, 284)))}
+  <path class="neck" d="{LP_HEAD}"/>
+  <rect x="{LP_NUT - 4}" y="310" width="8" height="80" fill="#efe6d0"/>
+  {''.join(f'<circle class="metal" cx="{x}" cy="315" r="7"/><circle class="metal" cx="{x}" cy="385" r="7"/>' for x in LP_PEGS)}
+  {''.join(f'<rect class="guard" x="{x - 32}" y="286" width="64" height="128" rx="10" stroke="#00000033" stroke-width="3"/>' for x in LP_PICKUPS)}
+  {''.join(f'<circle cx="{x}" cy="{300 + 20 * i}" r="4.5" fill="#b9b2a2"/>' for x in LP_PICKUPS for i in range(6))}
+  <rect class="metal" x="{LP_BRIDGE - 12}" y="270" width="24" height="160" rx="6"/>
+  {''.join(f'<rect class="detail dim" x="{LP_BRIDGE - 8}" y="{294 + 21 * i}" width="16" height="10" rx="2"/>' for i in range(6))}
+  <rect class="metal" x="291" y="262" width="32" height="176" rx="14"/>
+  <circle class="metal" cx="{LP_WHAMMY[0]}" cy="{LP_WHAMMY[1]}" r="15"/>
+  <circle class="well" cx="726" cy="213" r="31"/>
+  <circle class="knob" cx="726" cy="213" r="13"/>
+  {''.join(f'<circle class="knob" cx="{x}" cy="{y}" r="23"/>' for x, y in LP_KNOBS)}""",
+    "items": [
+        *[item(b, LP_FRET_CX[i], 350, 46, 60, "", color=c, shape="fret") for i, (b, c) in enumerate(FRETS)],
+        item(["pad:dpup", "pad:dpdown"], sum(LP_PICKUPS) / 2, 350, 124, 52, "STRUM", shape="strum", small=True),
+        {"type": "bar", "label": "WHAMMY", "axis": "axis:rightx", "range": [-1, 1], "color": "#a77bff",
+         "cx": LP_WHAMMY[0] + 110, "cy": LP_WHAMMY[1], "w": 220, "h": 20, "shape": "whammy",
+         "angle": 32, "swing": -14},
+        item(["pad:back", "axis:righty>0.7", "axis:righty<-0.7"], 336, 214, 62, 62, "★",
+             color="#5ee7ff", shape="square", stat=False),
+        {"type": "kps", "label": "NPS", "cx": 1180, "cy": 560, "w": 250, "h": 64},
+        {"type": "total", "label": "NOTES", "cx": 1450, "cy": 560, "w": 250, "h": 64},
+    ],
+}
+
+# ---------------------------------------------------------------- Drums
+drums = {
+    "id": "pad-drums", "name": "Drum kit (picture)", "order": 9,
+    "description": "A picture of a drum kit: four pads, cymbal and foot kick pedal light up as you play.",
+    "size": (1040, 720),
+    "art": """
+  <path fill="none" stroke="#2c2c36" stroke-width="18" stroke-linecap="round"
+        d="M130 620 L130 290 C130 210 260 150 520 150 C780 150 910 210 910 290 L910 620"/>
+  <path fill="none" stroke="#3c3c48" stroke-width="8" stroke-linecap="round"
+        d="M130 620 L130 290 C130 210 260 150 520 150 C780 150 910 210 910 290 L910 620"/>
+  <circle class="well" cx="520" cy="495" r="145"/>
+  <circle class="body" cx="520" cy="495" r="118"/>
+  <line x1="720" y1="215" x2="845" y2="145" stroke="#4a4a58" stroke-width="12" stroke-linecap="round"/>""",
+    "items": [
+        item("pad:east", 170, 295, 176, label="", color="#ff3b3b", shape="drum-pad"),
+        item("pad:north", 365, 210, 172, label="", color="#ffd32a", shape="drum-pad"),
+        item("pad:west", 575, 210, 172, label="", color="#2f8cff", shape="drum-pad"),
+        item("pad:south", 770, 295, 176, label="", color="#2fd35a", shape="drum-pad"),
+        item("pad:rightshoulder", 885, 145, 176, 136, "CYM", color="#ff8a1f", shape="cymbal", small=True),
+        item("pad:leftshoulder", 520, 540, 136, 200, "KICK", color="#ff8a1f", shape="pedal", small=True),
+        {"type": "kps", "label": "HITS/S", "cx": 270, "cy": 610, "w": 240, "h": 64},
+        {"type": "total", "label": "HITS", "cx": 770, "cy": 610, "w": 240, "h": 64},
     ],
 }
 
@@ -233,6 +456,6 @@ def build(c):
         f.write(svg)
 
 
-for c in (xbox, ps5, ps4, guitar):
+for c in (xbox, ps5, ps4, guitar, guitar_lp, drums):
     build(c)
 print("ok")

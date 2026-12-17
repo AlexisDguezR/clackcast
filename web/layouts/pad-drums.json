@@ -1,0 +1,19 @@
+{
+  "name": "Drum kit (picture)",
+  "description": "A picture of a drum kit: four pads, cymbal and foot kick pedal light up as you play.",
+  "order": 9,
+  "unit": 50,
+  "gap": 0,
+  "skin": "pad",
+  "art": {"src": "/art/pad-drums.svg", "x": 0, "y": 0, "w": 10.4, "h": 7.2},
+  "items": [
+    {"label": "", "bind": "pad:east", "color": "#ff3b3b", "shape": "drum-pad", "x": 0.82, "y": 2.07, "w": 1.76, "h": 1.76},
+    {"label": "", "bind": "pad:north", "color": "#ffd32a", "shape": "drum-pad", "x": 2.79, "y": 1.24, "w": 1.72, "h": 1.72},
+    {"label": "", "bind": "pad:west", "color": "#2f8cff", "shape": "drum-pad", "x": 4.89, "y": 1.24, "w": 1.72, "h": 1.72},
+    {"label": "", "bind": "pad:south", "color": "#2fd35a", "shape": "drum-pad", "x": 6.82, "y": 2.07, "w": 1.76, "h": 1.76},
+    {"label": "CYM", "bind": "pad:rightshoulder", "color": "#ff8a1f", "shape": "cymbal", "small": true, "x": 7.97, "y": 0.77, "w": 1.76, "h": 1.36},
+    {"label": "KICK", "bind": "pad:leftshoulder", "color": "#ff8a1f", "shape": "pedal", "small": true, "x": 4.52, "y": 4.4, "w": 1.36, "h": 2.0},
+    {"label": "HITS/S", "type": "kps", "x": 1.5, "y": 5.78, "w": 2.4, "h": 0.64},
+    {"label": "HITS", "type": "total", "x": 6.5, "y": 5.78, "w": 2.4, "h": 0.64}
+  ]
+}

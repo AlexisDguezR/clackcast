@@ -27,7 +27,8 @@ fn main() {
     let listener = match TcpListener::bind(("127.0.0.1", port)) {
         Ok(l) => l,
         Err(e) if e.kind() == std::io::ErrorKind::AddrInUse => {
-            log::info!("Clackcast is already running, showing its window");
+            log::info!("Clackcast is already running on {url}; showing the existing window");
+            eprintln!("Clackcast is already running ({url}).");
             if !ask_running_copy_to_show(port) {
                 let _ = open::that(&url);
             }

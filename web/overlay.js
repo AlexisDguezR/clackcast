@@ -24,6 +24,7 @@
   let config = null;            // the user's overlay (?o=), null for plain layouts
   let selected = -1;            // item picked in the settings preview
   let boardW = 0, boardH = 0;
+  let themeKeys = [];            // CSS variables the current theme set
 
   const MIN_LIT_MS = 70;   // keep very quick taps visible for a few frames
   const PAD = 8;           // px around the layout
@@ -96,8 +97,10 @@
     if (st.body) theme.body = st.body;
     // The default press color is the brand gradient; a chosen color replaces it.
     if (theme.accent) theme.press = theme.accent;
-    for (const k of ["accent", "text", "cap", "body", "press"]) root.removeProperty("--" + k);
-    for (const [k, v] of Object.entries(theme)) if (v) root.setProperty("--" + k, v);
+    // Clear what the previous layout set (e.g. a PS5's --part) before applying.
+    for (const k of themeKeys) root.removeProperty("--" + k);
+    themeKeys = Object.keys(theme).filter((k) => theme[k]);
+    for (const k of themeKeys) root.setProperty("--" + k, theme[k]);
     document.body.style.background = st.bg ? hexToRgba(st.bg, st.bgAlpha ?? 1) : "transparent";
   }
 
@@ -177,6 +180,11 @@
       if (item.lightbar) el.classList.add("lightbar");
       if (item.small || h < 0.75) el.classList.add("small");
       if (item.vertical) el.classList.add("vertical");
+      // Tilted items (a whammy arm) turn around their left end.
+      if (item.angle || item.swing) {
+        el.style.transformOrigin = "0 50%";
+        el.style.rotate = (item.angle || 0) + "deg";
+      }
       if (hidden) el.classList.add("ghost");
       if (editing) {
         el.classList.add("pickable");
@@ -192,6 +200,11 @@
       if (type === "stick") {
         view.dot = document.createElement("div");
         view.dot.className = "dot";
+        // Thumb cap size as a share of the ring; it can travel to the ring's edge.
+        if (item.thumb > 0 && item.thumb < 1) {
+          view.dot.style.width = view.dot.style.height = item.thumb * 100 + "%";
+          view.travel = ((1 - item.thumb) / 2 / item.thumb) * 100;
+        }
         el.appendChild(view.dot);
         if (!hidden) {
           view.axisX = item.axes?.[0];
@@ -289,6 +302,8 @@
       const v = axes.get(view.axis) ?? lo;
       const t = Math.min(1, Math.max(0, (v - lo) / (hi - lo)));
       view.fill.style.transform = view.item.vertical ? `scaleY(${t})` : `scaleX(${t})`;
+      // A whammy arm also swings as it is pushed.
+      if (view.item.swing) view.el.style.rotate = (view.item.angle || 0) + t * view.item.swing + "deg";
     }
     if (view.type === "stick") {
       const x = axes.get(view.axisX) ?? 0;

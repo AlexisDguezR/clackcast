@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 720" preserveAspectRatio="none">
+  <path fill="none" stroke="#2c2c36" stroke-width="18" stroke-linecap="round"
+        d="M130 620 L130 290 C130 210 260 150 520 150 C780 150 910 210 910 290 L910 620"/>
+  <path fill="none" stroke="#3c3c48" stroke-width="8" stroke-linecap="round"
+        d="M130 620 L130 290 C130 210 260 150 520 150 C780 150 910 210 910 290 L910 620"/>
+  <circle class="well" cx="520" cy="495" r="145"/>
+  <circle class="body" cx="520" cy="495" r="118"/>
+  <line x1="720" y1="215" x2="845" y2="145" stroke="#4a4a58" stroke-width="12" stroke-linecap="round"/>
+</svg>
