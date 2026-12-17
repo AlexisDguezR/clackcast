@@ -1,4 +1,4 @@
-# Builds Clackcast on every push: a Windows installer (and the plain .exe)
+# Builds Clackcast on every push to main (not develop): a Windows installer (and the plain .exe)
 # and a macOS .dmg. Download them from the run's "Artifacts" section, or push
 # a tag like v0.1.0 to publish them as a GitHub Release.
 name: build

@@ -112,7 +112,9 @@ Cargo.toml. Stub `src/input/controllers.rs` with `pub fn run(_h: std::sync::Arc<
 Done: project scaffold, tray, server, macOS + Windows keyboard/mouse, SDL3 controllers, 6 layouts, settings page, CI workflow, README.
 Verified on Mac: builds, endpoints, security guard, WebSocket hello, settings page renders. Verified on Mac 2026-12-17: real key + mouse presses reach the settings page and overlays (osu! counts work).
 Not yet verified: any controller, anything on Windows.
-Git: private repo https://github.com/AlexisDguezR/clackcast (`origin`, branch `main`), first push 2026-12-17.
+Git: private repo https://github.com/AlexisDguezR/clackcast (`origin`), first push 2026-12-17.
+Day-to-day work goes on `develop` (no CI build). Merging/pushing to `main` builds the Windows installer + macOS app;
+a `v*` tag also publishes a Release. `[skip ci]` in a commit message skips a build.
 Ask before committing or pushing.
 
 ## Roadmap
