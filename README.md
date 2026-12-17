@@ -6,8 +6,9 @@ guitar or drum presses live on stream through an OBS Browser Source.
 - **Light:** one small app, about 10 MB of RAM, ~0% CPU while you play.
 - **Lag-free:** it only reads a copy of your input (Windows Raw Input, macOS
   listen-only event tap). It never sits between your keyboard and the game.
-- **Lives in the tray:** close the settings page and it keeps running. Quit
-  from the tray menu.
+- **A real app:** its own window, installer and tray icon. Close the window
+  and it keeps running in the tray (the window's memory is freed). Quit from
+  the tray menu.
 - **Private:** only reachable from your own computer, and other websites are
   blocked from reading your input.
 
@@ -24,7 +25,7 @@ guitar or drum presses live on stream through an OBS Browser Source.
 
 ## Using it
 
-1. Run `clackcast.exe`. The settings page opens and a pink keycap icon shows up in the tray.
+1. Install with `Clackcast_x.y.z_x64-setup.exe` and open Clackcast. Its window opens and a pink keycap icon shows up in the tray (click it to bring the window back).
 2. Click **Copy** on a layout.
 3. In OBS: **Sources → + → Browser**, paste the link, and set the width and height shown on the card.
 
@@ -50,14 +51,15 @@ Each item has a position (`x`, `y`, `w`, `h` in key units), a `label`, and a
 
 ## Building
 
-Needs Rust and CMake (SDL3 is compiled in).
+Built with [Tauri 2](https://tauri.app). Needs Rust, CMake (SDL3 is compiled in) and Node (for the Tauri CLI).
 
 ```sh
-cargo run              # debug build, opens the settings page
-cargo build --release  # target/release/clackcast(.exe)
+cargo run                                          # debug build, opens the window
+npx --yes @tauri-apps/cli@2 build --bundles nsis   # Windows installer
+npx --yes @tauri-apps/cli@2 build --bundles app    # macOS app
 ```
 
-Every push to GitHub builds `clackcast.exe` automatically (Actions → latest run → Artifacts).
+Every push to GitHub builds the Windows installer automatically (Actions → latest run → Artifacts).
 
 On macOS the app needs **Input Monitoring** permission (System Settings → Privacy & Security).
 When run from a terminal, the permission goes to the terminal app.

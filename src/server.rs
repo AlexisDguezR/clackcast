@@ -10,7 +10,7 @@ use axum::extract::{Path, Request, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
-use axum::routing::get;
+use axum::routing::{get, post};
 use axum::serve::ListenerExt;
 use rust_embed::RustEmbed;
 use serde_json::{Value, json};
@@ -26,9 +26,16 @@ struct Assets;
 struct AppState {
     hub: Arc<Hub>,
     port: u16,
+    /// Opens (or brings to the front) the settings window.
+    show: Arc<dyn Fn() + Send + Sync>,
 }
 
-pub async fn serve(listener: std::net::TcpListener, hub: Arc<Hub>, port: u16) {
+pub async fn serve(
+    listener: std::net::TcpListener,
+    hub: Arc<Hub>,
+    port: u16,
+    show: Arc<dyn Fn() + Send + Sync>,
+) {
     listener.set_nonblocking(true).expect("nonblocking listener");
     let listener = tokio::net::TcpListener::from_std(listener)
         .expect("tokio listener")
@@ -37,7 +44,7 @@ pub async fn serve(listener: std::net::TcpListener, hub: Arc<Hub>, port: u16) {
             let _ = tcp.set_nodelay(true);
         });
 
-    let state = AppState { hub, port };
+    let state = AppState { hub, port, show };
     let app = Router::new()
         .route("/", get(|| async { asset("index.html") }))
         .route("/overlay", get(|| async { asset("overlay.html") }))
@@ -45,6 +52,14 @@ pub async fn serve(listener: std::net::TcpListener, hub: Arc<Hub>, port: u16) {
         .route("/api/info", get(info))
         .route("/api/layouts", get(list_layouts))
         .route("/api/layouts/{id}", get(get_layout))
+        // A second copy of Clackcast calls this, then exits.
+        .route(
+            "/api/show",
+            post(|State(state): State<AppState>| async move {
+                (state.show)();
+                StatusCode::NO_CONTENT
+            }),
+        )
         .route("/{*path}", get(|Path(path): Path<String>| async move { asset(&path) }))
         .layer(middleware::from_fn_with_state(state.clone(), local_only))
         .with_state(state);

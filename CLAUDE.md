@@ -1,13 +1,13 @@
 # Clackcast
 
-Lightweight input overlay for streamers. A tray app reads keyboard, mouse,
+Lightweight input overlay for streamers. A Tauri 2 tray app (like the user's CutStream) reads keyboard, mouse,
 controller, guitar and drum input. It streams that input over a localhost
 WebSocket to HTML overlays, which the user adds to OBS as a Browser Source.
 
 ## Who it's for / how the user works
 
 - The user develops on a **Mac** (this repo). The real target is their **Windows gaming PC**, where they only test and never program.
-- The Windows `.exe` is built by GitHub Actions (`.github/workflows/build.yml`). The user downloads it from the Actions artifacts or a release.
+- The Windows installer (`Clackcast_x.y.z_x64-setup.exe`, NSIS, per-user) and plain `.exe` are built by GitHub Actions (`.github/workflows/build.yml`). The user downloads them from the Actions artifacts or a release.
 - Guitar/drum hardware can only be tested by the user on Windows. Ask them what models they own when mapping work comes up.
 - Hard requirement: **light on resources and no input lag while gaming.** Measured: ~11 MB RAM, 0% CPU idle (debug build).
 - Friendly, casual tone. Explain in plain words and avoid jargon.
@@ -15,13 +15,17 @@ WebSocket to HTML overlays, which the user adds to OBS as a Browser Source.
 ## Architecture
 
 ```
-src/main.rs            entry: binds 127.0.0.1:47311 (CLACKCAST_PORT), starts server thread + inputs, then tray on main thread.
-                       Port already in use = already running, so it opens the settings page and exits. `--quiet` skips opening the browser.
+src/main.rs            entry: binds 127.0.0.1:47311 (CLACKCAST_PORT), then app::run on the main thread.
+                       Port already in use = already running: POSTs /api/show to that copy (browser fallback) and exits. `--quiet` = no window.
 src/hub.rs             Hub: tokio broadcast of pre-serialized JSON events + current devices/status (sent as "hello" on connect).
-src/server.rs          axum: / (settings), /overlay, /ws, /api/info, /api/layouts, /api/layouts/{id}, static files embedded from web/ (rust-embed).
+src/server.rs          axum: / (settings), /overlay, /ws, /api/info, /api/layouts, /api/layouts/{id}, POST /api/show, static files embedded from web/ (rust-embed).
                        `local_only` middleware: Host must be 127.0.0.1/localhost:port and Origin absent or same; blocks websites/DNS rebinding.
-src/tray.rs            tao event loop + tray-icon menu (Open settings, Open custom layouts folder, Quit). Icon drawn in code.
-                       macOS: Accessory policy (no Dock icon), templated icon. Windows: double-click opens settings.
+src/app.rs             Tauri: setup starts server thread + inputs, builds tray (Open Clackcast, Open custom layouts folder, Quit; icon drawn in code).
+                       Settings window "settings" loads http://127.0.0.1:port/ (WebviewUrl::External, no Tauri IPC). Created on open and
+                       destroyed on close (frees the web view while gaming); ExitRequested{code:None} is prevented so the tray keeps running.
+                       Create windows off the main thread (show_settings spawns a thread). macOS: Accessory policy, Regular while the window
+                       is open. Windows: left click on tray opens the window, right click = menu.
+tauri.conf.json, build.rs, icons/   Tauri config at the repo root (no src-tauri/). icons/source.png drawn by a script; `npx @tauri-apps/cli@2 icon`.
 src/input/controllers.rs  SDL3 via raw sdl3-sys FFI (statically built from source, needs CMake). Own thread, polls 1 ms with devices, 250 ms without.
                        Mapped gamepads emit pad/axis; unmapped devices emit jbtn/jaxis/jhat. Detects kind (guitar/drums/...) and brand (xbox/ps/switch).
 src/input/keyboard_macos.rs    CGEventTap, listen-only. Needs Input Monitoring permission (asks, then waits for it).
@@ -48,9 +52,9 @@ The settings page computes the OBS size with the same formula as the overlay (PA
 ## Commands
 
 ```sh
-cargo run                      # debug; opens settings page at http://127.0.0.1:47311/
-cargo run -- --quiet           # no browser
-cargo build --release          # LTO + strip
+cargo run                                        # debug; opens the settings window
+cargo run -- --quiet                             # tray only
+npx --yes @tauri-apps/cli@2 build --bundles app  # Clackcast.app (CI: --bundles nsis on Windows, app,dmg on macOS)
 ```
 
 Check the Windows code from the Mac (SDL can't cross-compile): copy the project to the scratchpad and delete the `sdl3-sys` line in
@@ -59,11 +63,11 @@ Cargo.toml. Stub `src/input/controllers.rs` with `pub fn run(_h: std::sync::Arc<
 
 ## Gotchas learned
 
-- The running app on macOS ignores SIGTERM (tao/NSApp). Stop a background run with TaskStop, or use the tray menu → Quit.
+- The running app on macOS ignores SIGTERM (NSApp). Stop a background run with TaskStop, or use the tray menu → Quit.
 - Headless Chromium `--screenshot` never exits on these pages because the WebSocket stays open. Take the shot, then kill it gently.
   Use Playwright's Chromium (`~/Library/Caches/ms-playwright/chromium-1140`) with a scratchpad `--user-data-dir`. Never use the installed Chrome.
 - Preview iframes need `color-scheme: normal`, or Chrome paints them white inside the dark settings page.
-- `with_icon_templated` exists only on macOS, so gate it with `#[cfg]`.
+- Tray icon: `TrayIconBuilder::icon_templated` (template on macOS, plain elsewhere); `icon_as_template` is deprecated.
 - When run from a terminal, macOS gives the Input Monitoring permission to the terminal app (VS Code).
 - Fonts: system stack only (no Inter or other web fonts). The app works offline.
 - Windows release depends on the VC++ runtime (normal on gaming PCs). `crt-static` was skipped because SDL's CMake build uses /MD.
@@ -73,8 +77,8 @@ Cargo.toml. Stub `src/input/controllers.rs` with `pub fn run(_h: std::sync::Arc<
 Done: project scaffold, tray, server, macOS + Windows keyboard/mouse, SDL3 controllers, 6 layouts, settings page, CI workflow, README.
 Verified on Mac: builds, endpoints, security guard, WebSocket hello, settings page renders. Verified on Mac 2026-12-17: real key + mouse presses reach the settings page and overlays (osu! counts work).
 Not yet verified: any controller, anything on Windows.
-Git: repo initialized on `main`, **nothing committed and no remote yet**. Ask before committing, pushing or creating the GitHub repo
-(user's GitHub: AlexisDguezR, `gh` is logged in). Plan is a private repo.
+Git: private repo https://github.com/AlexisDguezR/clackcast (`origin`, branch `main`), first push 2026-12-17.
+Ask before committing or pushing.
 
 ## Roadmap (agreed with user)
 

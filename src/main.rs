@@ -1,10 +1,10 @@
-// Hide the console window on Windows release builds: Clackcast lives in the tray.
+// Hide the console window on Windows release builds.
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
+mod app;
 mod hub;
 mod input;
 mod server;
-mod tray;
 
 use std::net::TcpListener;
 
@@ -26,8 +26,10 @@ fn main() {
     let listener = match TcpListener::bind(("127.0.0.1", port)) {
         Ok(l) => l,
         Err(e) if e.kind() == std::io::ErrorKind::AddrInUse => {
-            log::info!("Clackcast is already running, opening settings");
-            let _ = open::that(&url);
+            log::info!("Clackcast is already running, showing its window");
+            if !ask_running_copy_to_show(port) {
+                let _ = open::that(&url);
+            }
             return;
         }
         Err(e) => {
@@ -36,29 +38,25 @@ fn main() {
         }
     };
 
-    let hub = hub::Hub::new();
+    // The app owns the main thread (required on macOS) and runs until Quit.
+    app::run(listener, hub::Hub::new(), port, url, quiet);
+}
 
-    {
-        let hub = hub.clone();
-        std::thread::Builder::new()
-            .name("server".into())
-            .spawn(move || {
-                let rt = tokio::runtime::Builder::new_current_thread()
-                    .enable_all()
-                    .build()
-                    .expect("tokio runtime");
-                rt.block_on(server::serve(listener, hub, port));
-            })
-            .expect("server thread");
-    }
-
-    input::spawn_all(hub);
-    log::info!("Clackcast running at {url}");
-
-    if !quiet {
-        let _ = open::that(&url);
-    }
-
-    // The tray owns the main thread (required on macOS) and runs until Quit.
-    tray::run(url);
+/// Asks the copy of Clackcast already running on `port` to show its window.
+fn ask_running_copy_to_show(port: u16) -> bool {
+    use std::io::{Read, Write};
+    use std::time::Duration;
+    let Ok(mut s) = std::net::TcpStream::connect_timeout(
+        &(std::net::Ipv4Addr::LOCALHOST, port).into(),
+        Duration::from_secs(2),
+    ) else {
+        return false;
+    };
+    let _ = s.set_read_timeout(Some(Duration::from_secs(2)));
+    let req = format!(
+        "POST /api/show HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+    );
+    let mut reply = [0u8; 16];
+    s.write_all(req.as_bytes()).is_ok()
+        && s.read(&mut reply).is_ok_and(|n| reply[..n].starts_with(b"HTTP/1.1 204"))
 }
