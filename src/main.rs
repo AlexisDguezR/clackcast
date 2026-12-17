@@ -4,6 +4,7 @@
 mod app;
 mod hub;
 mod input;
+mod overlays;
 mod server;
 
 use std::net::TcpListener;

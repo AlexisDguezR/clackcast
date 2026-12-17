@@ -27,38 +27,74 @@
   </div>
 
   <main>
-    <section class="overlays">
-      <div class="section-head">
-        <h2>Overlays</h2>
-        <p>Copy a link into an OBS <strong>Browser Source</strong>. Closing this page is fine: Clackcast keeps running in the tray.</p>
+    <section class="editor">
+      <nav class="tabs" id="tabs" aria-label="Your overlays"></nav>
+
+      <div class="ov-head">
+        <input id="ov-name" class="name-input" maxlength="60" aria-label="Overlay name" spellcheck="false">
+        <div class="url-row">
+          <input id="ov-url" readonly aria-label="Overlay link for OBS">
+          <button type="button" id="ov-copy">Copy link</button>
+        </div>
+        <button type="button" id="ov-delete" class="quiet">Delete</button>
       </div>
-      <div class="cards" id="cards"></div>
+
+      <div class="stage" id="stage">
+        <iframe id="preview" title="Overlay preview"></iframe>
+      </div>
+      <p class="stage-hint">Click a key to edit it. Keys light up as you press them. <span id="obs-size"></span></p>
+
+      <div class="below">
+        <section class="panel">
+          <h2>Live input</h2>
+          <p class="hint">Press anything: keys, mouse, controller, guitar, drums.</p>
+          <div class="log" id="log"><span class="empty">Nothing yet</span></div>
+        </section>
+        <section class="panel">
+          <h2>Controllers</h2>
+          <ul class="devices" id="devices"><li class="empty">None plugged in</li></ul>
+        </section>
+        <section class="panel">
+          <h2>Add to OBS</h2>
+          <ol class="steps">
+            <li>In OBS, click <strong>+</strong> under Sources and pick <strong>Browser</strong>.</li>
+            <li>Paste this overlay's link into <strong>URL</strong>.</li>
+            <li>Any width and height work: the overlay fits inside. Drag it in OBS to resize.</li>
+          </ol>
+          <p class="hint">Changes here show up in OBS right away. Use <strong>+ New overlay</strong> for a second OBS source.</p>
+        </section>
+      </div>
     </section>
 
-    <aside class="side">
+    <aside class="inspector">
+      <section class="panel" id="item-panel"></section>
+
       <section class="panel">
-        <h2>Live input</h2>
-        <p class="hint">Press anything: keys, mouse, controller, guitar, drums.</p>
-        <div class="log" id="log"><span class="empty">Nothing yet</span></div>
+        <h2>Shows</h2>
+        <div class="layouts" id="layouts" role="radiogroup" aria-label="Layout"></div>
       </section>
 
       <section class="panel">
-        <h2>Controllers</h2>
-        <ul class="devices" id="devices"><li class="empty">None plugged in</li></ul>
+        <h2>Look</h2>
+        <div class="rows" id="look"></div>
       </section>
 
       <section class="panel">
-        <h2>Add to OBS</h2>
-        <ol class="steps">
-          <li>In OBS, click <strong>+</strong> under Sources and pick <strong>Browser</strong>.</li>
-          <li>Paste an overlay link into <strong>URL</strong>.</li>
-          <li>Set <strong>Width</strong> and <strong>Height</strong> to the size shown on the card.</li>
-          <li>Add <code>&amp;scale=1.5</code> to the link to make it bigger.</li>
-        </ol>
-        <p class="hint" id="layouts-dir"></p>
+        <h2>Counters</h2>
+        <div class="rows" id="counters"></div>
       </section>
+
+      <p class="hint" id="layouts-dir"></p>
     </aside>
   </main>
+
+  <div class="capture" id="capture" hidden>
+    <div class="capture-box" role="dialog" aria-modal="true" aria-labelledby="capture-title">
+      <h2 id="capture-title">Press the new key</h2>
+      <p class="hint">Any key, mouse button, controller button, fret or pad.</p>
+      <button type="button" class="quiet" id="capture-cancel">Cancel (Esc)</button>
+    </div>
+  </div>
 
   <script src="/settings.js"></script>
 </body>

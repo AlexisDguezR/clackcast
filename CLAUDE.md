@@ -18,7 +18,10 @@ WebSocket to HTML overlays, which the user adds to OBS as a Browser Source.
 src/main.rs            entry: binds 127.0.0.1:47311 (CLACKCAST_PORT), then app::run on the main thread.
                        Port already in use = already running: POSTs /api/show to that copy (browser fallback) and exits. `--quiet` = no window.
 src/hub.rs             Hub: tokio broadcast of pre-serialized JSON events + current devices/status (sent as "hello" on connect).
-src/server.rs          axum: / (settings), /overlay, /ws, /api/info, /api/layouts, /api/layouts/{id}, POST /api/show, static files embedded from web/ (rust-embed).
+src/server.rs          axum: / (settings), /overlay, /ws, /api/info, /api/layouts, /api/layouts/{id}, POST /api/show,
+                       /api/overlays (GET, POST) + /api/overlays/{id} (GET, PUT, DELETE), static files embedded from web/ (rust-embed).
+src/overlays.rs        The user's overlays, saved to `<config>/Clackcast/overlays.json` (tmp file + rename). Default: one "main" on osu.
+                       PUT broadcasts {t:"overlay",id,config} so OBS updates live; create/delete broadcast {t:"overlays"}.
                        `local_only` middleware: Host must be 127.0.0.1/localhost:port and Origin absent or same; blocks websites/DNS rebinding.
 src/app.rs             Tauri: setup starts server thread + inputs, builds tray (Open Clackcast, Open custom layouts folder, Quit; icon drawn in code).
                        Settings window "settings" loads http://127.0.0.1:port/ (WebviewUrl::External, no Tauri IPC). Created on open and
@@ -30,7 +33,10 @@ src/input/controllers.rs  SDL3 via raw sdl3-sys FFI (statically built from sourc
                        Mapped gamepads emit pad/axis; unmapped devices emit jbtn/jaxis/jhat. Detects kind (guitar/drums/...) and brand (xbox/ps/switch).
 src/input/keyboard_macos.rs    CGEventTap, listen-only. Needs Input Monitoring permission (asks, then waits for it).
 src/input/keyboard_windows.rs  Raw Input (RIDEV_INPUTSINK) on a message-only window. Deliberately NOT SetWindowsHookEx (hooks can add lag).
-web/                   overlay.html/js/css (what OBS shows), index.html + settings.js/css (settings page), layouts/*.json (built-in layouts).
+web/                   overlay.html/js/css (what OBS shows), index.html + settings.js/css (settings window), layouts/*.json (built-in layouts).
+                       Settings window = overlay tabs (+ New overlay), clickable preview (`/overlay?o=<id>&edit=1`, talks to the page
+                       by postMessage: pick/select/config), panels: Selected key (label, rebind by pressing, show/hide), Shows (layout),
+                       Look, Counters. Edits go to the preview at once and are PUT 250 ms later.
 ```
 
 User custom layouts: `dirs::config_dir()/Clackcast/layouts/*.json`. Same id overrides a built-in.
@@ -46,8 +52,14 @@ Key repeat is filtered in the backends (only the first down is sent).
 `{name, description, order, unit(px), gap, counts, theme{css vars}, items:[...]}`. Item: `type` button(default)/bar/stick/kps/total,
 `x,y,w,h` in units, `label` (string or per-brand object `{xbox,ps,switch,default}`), `color` (same), `shape:"round"`, `small`,
 `bind` string or list: `key:KeyZ`, `mouse:left`, `pad:south`, `axis:righty>0.7`, `jbtn:3`, `jhat:0:up`, `jaxis:2>0.5`.
-bar: `axis`, `range`. stick: `axes:[x,y]`. `stat:false` excludes from KPS/total. Overlay URL params: `layout, scale, accent, counts, brand, nobadge`.
-The settings page computes the OBS size with the same formula as the overlay (PAD 8 px). Keep them in sync.
+bar: `axis`, `range`. stick: `axes:[x,y]`. `stat:false` excludes from KPS/total. Overlay URL params: `o` (user overlay: fits the
+window, centered, live), `edit`, or the old `layout, scale, accent, counts, brand, nobadge`.
+
+### Overlay config (overlays.json)
+`{id, name, layout, brand:"auto"|xbox|ps|switch, counts:bool, style:{accent, cap, capAlpha, text, bg|null}, edits:{<layoutId>:{<item index>:{hidden,label,bind}}}}`.
+Edits are per layout (switching back keeps them) and keyed by the item's index in the layout file: reordering a built-in
+layout's items breaks users' edits. Hidden items are dropped and the board shrinks to the rest. The settings page's
+"Sharpest OBS size" uses the same bounds formula as the overlay (PAD 8 px). Keep them in sync.
 
 ## Commands
 
@@ -69,6 +81,9 @@ Cargo.toml. Stub `src/input/controllers.rs` with `pub fn run(_h: std::sync::Arc<
 - Preview iframes need `color-scheme: normal`, or Chrome paints them white inside the dark settings page.
 - Tray icon: `TrayIconBuilder::icon_templated` (template on macOS, plain elsewhere); `icon_as_template` is deprecated.
 - When run from a terminal, macOS gives the Input Monitoring permission to the terminal app (VS Code).
+- overlay.css needs `html, body {width/height: 100%}`: with `overflow: hidden` the body clips the scaled board otherwise.
+- Test the UI with Playwright (`playwright-core` in the scratchpad, Playwright's Chromium) against a copy run with
+  `HOME=<scratchpad>/home CLACKCAST_PORT=47399 ./target/debug/clackcast --quiet`, so tests don't touch the user's overlays.json.
 - Fonts: system stack only (no Inter or other web fonts). The app works offline.
 - Windows release depends on the VC++ runtime (normal on gaming PCs). `crt-static` was skipped because SDL's CMake build uses /MD.
 

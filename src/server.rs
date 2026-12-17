@@ -11,12 +11,14 @@ use axum::http::{HeaderMap, StatusCode, header};
 use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
+use axum::Json;
 use axum::serve::ListenerExt;
 use rust_embed::RustEmbed;
 use serde_json::{Value, json};
 use tokio::sync::broadcast::error::RecvError;
 
 use crate::hub::Hub;
+use crate::overlays::{self, Store};
 
 #[derive(RustEmbed)]
 #[folder = "web/"]
@@ -28,6 +30,7 @@ struct AppState {
     port: u16,
     /// Opens (or brings to the front) the settings window.
     show: Arc<dyn Fn() + Send + Sync>,
+    overlays: Arc<Store>,
 }
 
 pub async fn serve(
@@ -44,7 +47,7 @@ pub async fn serve(
             let _ = tcp.set_nodelay(true);
         });
 
-    let state = AppState { hub, port, show };
+    let state = AppState { hub, port, show, overlays: Arc::new(Store::load()) };
     let app = Router::new()
         .route("/", get(|| async { asset("index.html") }))
         .route("/overlay", get(|| async { asset("overlay.html") }))
@@ -52,6 +55,11 @@ pub async fn serve(
         .route("/api/info", get(info))
         .route("/api/layouts", get(list_layouts))
         .route("/api/layouts/{id}", get(get_layout))
+        .route("/api/overlays", get(list_overlays).post(create_overlay))
+        .route(
+            "/api/overlays/{id}",
+            get(get_overlay).put(update_overlay).delete(delete_overlay),
+        )
         // A second copy of Clackcast calls this, then exits.
         .route(
             "/api/show",
@@ -163,12 +171,55 @@ async fn info(State(state): State<AppState>) -> impl IntoResponse {
     }))
 }
 
-fn valid_id(id: &str) -> bool {
-    !id.is_empty()
-        && id.len() <= 64
-        && id
-            .chars()
-            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+use overlays::valid_id;
+
+// ---------- overlays ----------
+
+async fn list_overlays(State(state): State<AppState>) -> Response {
+    Json(state.overlays.all()).into_response()
+}
+
+async fn get_overlay(State(state): State<AppState>, Path(id): Path<String>) -> Response {
+    match state.overlays.get(&id) {
+        Some(o) => Json(o).into_response(),
+        None => (StatusCode::NOT_FOUND, "overlay not found").into_response(),
+    }
+}
+
+async fn create_overlay(State(state): State<AppState>, Json(base): Json<Value>) -> Response {
+    match state.overlays.create(base) {
+        Ok(o) => {
+            state.hub.send(json!({"t": "overlays"}));
+            Json(o).into_response()
+        }
+        Err(e) => (StatusCode::BAD_REQUEST, e).into_response(),
+    }
+}
+
+/// Saves an overlay and pushes it to every open copy of it (OBS included).
+async fn update_overlay(
+    State(state): State<AppState>,
+    Path(id): Path<String>,
+    Json(config): Json<Value>,
+) -> Response {
+    match state.overlays.update(&id, config) {
+        Ok(o) => {
+            state.hub.send(json!({"t": "overlay", "id": id, "config": o}));
+            Json(o).into_response()
+        }
+        Err(e) => (StatusCode::BAD_REQUEST, e).into_response(),
+    }
+}
+
+async fn delete_overlay(State(state): State<AppState>, Path(id): Path<String>) -> Response {
+    match state.overlays.delete(&id) {
+        Ok(()) => {
+            state.hub.send(json!({"t": "overlay", "id": id, "deleted": true}));
+            state.hub.send(json!({"t": "overlays"}));
+            StatusCode::NO_CONTENT.into_response()
+        }
+        Err(e) => (StatusCode::BAD_REQUEST, e).into_response(),
+    }
 }
 
 fn load_layout(id: &str) -> Option<Value> {

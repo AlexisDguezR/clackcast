@@ -1,6 +1,10 @@
 // Clackcast overlay: draws a layout and lights it up from live input events.
 //
-// URL options:  /overlay?layout=osu&scale=1.5&accent=ff4fa3&counts=1
+//   /overlay?o=<id>   one of the user's overlays (settings window). Fits the
+//                     OBS source's box and follows changes live.
+//   /overlay?layout=osu&scale=1.5&accent=ff4fa3&counts=1   a plain layout (old links)
+//   &edit=1           used by the settings preview: click to pick items,
+//                     hidden items show faintly, config comes by postMessage.
 //
 // A layout item's "bind" says what lights it up (a string or a list of them):
 //   key:KeyZ            keyboard key (web KeyboardEvent.code names)
@@ -11,9 +15,15 @@
 
 (() => {
   const params = new URLSearchParams(location.search);
-  const layoutId = params.get("layout") || "osu";
+  const overlayId = params.get("o");
+  const editing = params.get("edit") === "1";
+  const fit = !!overlayId || params.has("fit");
+  let layoutId = params.get("layout") || "osu";
   const scale = parseFloat(params.get("scale") || "1") || 1;
   const board = document.getElementById("board");
+  let config = null;            // the user's overlay (?o=), null for plain layouts
+  let selected = -1;            // item picked in the settings preview
+  let boardW = 0, boardH = 0;
 
   const MIN_LIT_MS = 70;   // keep very quick taps visible for a few frames
   const PAD = 8;           // px around the layout
@@ -22,6 +32,7 @@
   let unit = 64;
   let gap = 6;
   let brand = params.get("brand") || "xbox";
+  let brandForced = !!params.get("brand");
   let showCounts = false;
 
   const devices = new Map();     // id -> device info
@@ -62,6 +73,31 @@
     return value ?? "";
   }
 
+  // The layout's item with the user's edits (label, bind, hidden) on top.
+  function editOf(index) {
+    return config?.edits?.[layoutId]?.[index] || {};
+  }
+
+  function hexToRgba(hex, alpha) {
+    const m = /^#?([0-9a-f]{6})$/i.exec(hex || "");
+    if (!m) return null;
+    const n = parseInt(m[1], 16);
+    return `rgba(${n >> 16}, ${(n >> 8) & 255}, ${n & 255}, ${alpha ?? 1})`;
+  }
+
+  function applyTheme() {
+    const theme = { ...(layout.theme || {}) };
+    if (params.get("accent")) theme.accent = "#" + params.get("accent").replace(/^#/, "");
+    const st = config?.style || {};
+    if (st.accent) theme.accent = st.accent;
+    if (st.text) theme.text = st.text;
+    if (st.cap) theme.cap = hexToRgba(st.cap, st.capAlpha ?? 0.78);
+    const root = document.documentElement.style;
+    for (const k of ["accent", "text", "cap"]) root.removeProperty("--" + k);
+    for (const [k, v] of Object.entries(theme)) if (v) root.setProperty("--" + k, v);
+    document.body.style.background = st.bg ? hexToRgba(st.bg, st.bgAlpha ?? 1) : "transparent";
+  }
+
   function render() {
     board.innerHTML = "";
     views.length = 0;
@@ -69,21 +105,41 @@
 
     unit = layout.unit || 64;
     gap = layout.gap ?? 6;
-    showCounts = params.has("counts") ? params.get("counts") !== "0" : !!layout.counts;
+    if (config && typeof config.counts === "boolean") showCounts = config.counts;
+    else showCounts = params.has("counts") ? params.get("counts") !== "0" : !!layout.counts;
+    if (config) {
+      brandForced = !!config.brand && config.brand !== "auto";
+      if (brandForced) brand = config.brand;
+    }
     board.style.setProperty("--u", unit + "px");
+    applyTheme();
 
-    const theme = { ...(layout.theme || {}) };
-    if (params.get("accent")) theme.accent = "#" + params.get("accent").replace(/^#/, "");
-    for (const [k, v] of Object.entries(theme)) document.documentElement.style.setProperty("--" + k, v);
+    // Hidden items are left out (in the preview they show faintly), and the
+    // board shrinks to what is left.
+    const shown = [];
+    (layout.items || []).forEach((base, index) => {
+      const ed = editOf(index);
+      if (ed.hidden && !editing) return;
+      const item = { ...base };
+      if (typeof ed.label === "string") item.label = ed.label;
+      if (ed.bind != null) item.bind = ed.bind;
+      shown.push({ item, index, hidden: !!ed.hidden });
+    });
 
-    let maxX = 0, maxY = 0;
+    let minX = Infinity, minY = Infinity, maxX = 0, maxY = 0;
+    for (const { item } of shown) {
+      const x = item.x || 0, y = item.y || 0;
+      minX = Math.min(minX, x);
+      minY = Math.min(minY, y);
+      maxX = Math.max(maxX, x + (item.w || 1));
+      maxY = Math.max(maxY, y + (item.h || 1));
+    }
+    if (!shown.length) minX = minY = 0;
     statKeys = new Set();
 
-    for (const item of layout.items || []) {
+    for (const { item, index, hidden } of shown) {
       const type = item.type || "button";
-      const x = item.x || 0, y = item.y || 0, w = item.w || 1, h = item.h || 1;
-      maxX = Math.max(maxX, x + w);
-      maxY = Math.max(maxY, y + h);
+      const x = (item.x || 0) - minX, y = (item.y || 0) - minY, w = item.w || 1, h = item.h || 1;
 
       const el = document.createElement("div");
       el.className = `item ${type}`;
@@ -94,20 +150,31 @@
       if (item.shape === "round") el.classList.add("round");
       if (item.small || h < 0.75) el.classList.add("small");
       if (item.vertical) el.classList.add("vertical");
+      if (hidden) el.classList.add("ghost");
+      if (editing) {
+        el.classList.add("pickable");
+        if (index === selected) el.classList.add("selected");
+        el.addEventListener("click", (ev) => {
+          ev.stopPropagation();
+          parent.postMessage({ clackcast: "pick", index }, location.origin);
+        });
+      }
 
-      const view = { item, type, el, binds: bindList(item.bind), lit: false, litAt: 0, count: 0 };
+      const view = { item, index, type, el, binds: hidden ? [] : bindList(item.bind), lit: false, litAt: 0, count: 0 };
 
       if (type === "stick") {
         view.dot = document.createElement("div");
         view.dot.className = "dot";
         el.appendChild(view.dot);
-        view.axisX = item.axes?.[0];
-        view.axisY = item.axes?.[1];
+        if (!hidden) {
+          view.axisX = item.axes?.[0];
+          view.axisY = item.axes?.[1];
+        }
       } else if (type === "bar") {
         view.fill = document.createElement("div");
         view.fill.className = "fill";
         el.appendChild(view.fill);
-        view.axis = item.axis;
+        if (!hidden) view.axis = item.axis;
         view.range = item.range || [0, 1];
       }
 
@@ -146,10 +213,30 @@
     }
 
     applyBrand();
-    board.style.width = maxX * unit + PAD * 2 + "px";
-    board.style.height = maxY * unit + PAD * 2 + "px";
-    board.style.transform = `scale(${scale})`;
+    boardW = (maxX - minX) * unit + PAD * 2;
+    boardH = (maxY - minY) * unit + PAD * 2;
+    board.style.width = boardW + "px";
+    board.style.height = boardH + "px";
+    place();
+    // Show keys that are held right now.
+    for (const v of views) update(v);
   }
+
+  // Plain layouts use ?scale. User overlays fill the OBS source's box,
+  // keeping their shape, centered.
+  function place() {
+    if (!fit) {
+      board.style.transform = `scale(${scale})`;
+      return;
+    }
+    const W = innerWidth, H = innerHeight;
+    if (!boardW || !W || !H) return;
+    const s = Math.min(W / boardW, H / boardH);
+    const left = (W - boardW * s) / 2;
+    const top = (H - boardH * s) / 2;
+    board.style.transform = `translate(${left}px, ${top}px) scale(${s})`;
+  }
+  addEventListener("resize", place);
 
   function applyBrand() {
     for (const v of views) {
@@ -233,7 +320,7 @@
 
   function useDevice(id) {
     const d = devices.get(id);
-    if (d && d.brand && d.brand !== "generic" && d.brand !== brand && !params.get("brand")) {
+    if (d && d.brand && d.brand !== "generic" && d.brand !== brand && !brandForced) {
       brand = d.brand;
       applyBrand();
     }
@@ -241,6 +328,13 @@
 
   function handle(e) {
     switch (e.t) {
+      case "overlay":
+        // The settings preview gets changes straight from the page instead.
+        if (overlayId && e.id === overlayId && !editing) {
+          if (e.deleted) showMessage("This overlay was deleted in Clackcast");
+          else useConfig(e.config);
+        }
+        break;
       case "hello":
         devices.clear();
         for (const d of e.devices || []) devices.set(d.id, d);
@@ -334,19 +428,75 @@
     };
   }
 
-  async function loadLayout() {
+  function showMessage(text) {
+    board.innerHTML = "";
+    views.length = 0;
+    byBind.clear();
+    board.style.transform = "none";
+    const msg = document.createElement("div");
+    msg.className = "offline";
+    msg.textContent = text;
+    board.appendChild(msg);
+  }
+
+  const layoutCache = new Map();
+  async function fetchLayout(id) {
+    if (!layoutCache.has(id)) {
+      const res = await fetch(`/api/layouts/${encodeURIComponent(id)}`);
+      if (!res.ok) throw new Error(`layout "${id}" not found`);
+      layoutCache.set(id, await res.json());
+    }
+    return layoutCache.get(id);
+  }
+
+  // Applies a new version of the user's overlay. Calls can overlap while
+  // someone edits quickly; only the latest one draws.
+  let applying = 0;
+  async function useConfig(cfg) {
+    const mine = ++applying;
     try {
-      const res = await fetch(`/api/layouts/${encodeURIComponent(layoutId)}`);
-      if (!res.ok) throw new Error(`layout "${layoutId}" not found`);
-      layout = await res.json();
+      const next = await fetchLayout(cfg.layout || "osu");
+      if (mine !== applying) return;
+      config = cfg;
+      layoutId = cfg.layout || "osu";
+      layout = next;
       render();
     } catch (err) {
-      board.innerHTML = `<div class="offline">${err.message}</div>`;
-      setTimeout(loadLayout, 3000);
+      if (mine === applying) showMessage(err.message);
+    }
+  }
+
+  async function start() {
+    try {
+      if (overlayId) {
+        const res = await fetch(`/api/overlays/${encodeURIComponent(overlayId)}`);
+        if (res.status === 404) throw new Error("This overlay was deleted in Clackcast");
+        if (!res.ok) throw new Error("Could not load this overlay");
+        await useConfig(await res.json());
+      } else {
+        layout = await fetchLayout(layoutId);
+        render();
+      }
+    } catch (err) {
+      showMessage(err.message === "Failed to fetch" ? "Clackcast not running" : err.message);
+      setTimeout(start, 3000);
       return;
     }
     connect();
   }
 
-  loadLayout();
+  if (editing) {
+    addEventListener("message", (ev) => {
+      if (ev.origin !== location.origin || !ev.data?.clackcast) return;
+      const { clackcast: kind } = ev.data;
+      if (kind === "config") useConfig(ev.data.config);
+      if (kind === "select") {
+        selected = ev.data.index;
+        for (const v of views) v.el.classList.toggle("selected", v.index === selected);
+      }
+    });
+    document.addEventListener("click", () => parent.postMessage({ clackcast: "pick", index: -1 }, location.origin));
+  }
+
+  start();
 })();
