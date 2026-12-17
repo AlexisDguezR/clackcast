@@ -1,7 +1,10 @@
 /* Clackcast overlay. Transparent background so OBS shows only the keys.
    Override any variable from a layout's "theme" block or the URL (?accent=ff4fa3). */
 :root {
-  --accent: #ff4fa3;
+  --accent: #b04cff;
+  /* Pressed keys: the Clackcast gradient, until a color is chosen. */
+  --press: linear-gradient(135deg, #e21cff, #7b5cff 55%, #19dff0);
+  --body: #141418;
   --cap: rgba(20, 18, 28, 0.78);
   --cap-edge: rgba(255, 255, 255, 0.14);
   --text: #f6f3ff;
@@ -62,7 +65,7 @@ html, body {
 .item.round { border-radius: 999px; }
 
 .item.on {
-  background: var(--c, var(--accent));
+  background: var(--c, var(--press));
   border-color: color-mix(in srgb, var(--c, var(--accent)) 60%, white);
   border-bottom-width: 2px;
   transform: translateY(2px) scale(0.97);
@@ -102,6 +105,7 @@ html, body {
   background: rgba(255, 255, 255, 0.16);
   border: 2px solid rgba(255, 255, 255, 0.35);
   transition: transform 30ms linear, background-color 70ms;
+  --travel: 70;
 }
 .item.stick.on { transform: none; }
 .item.stick.on .dot { background: var(--accent); border-color: white; }
@@ -134,3 +138,93 @@ html, body {
 .item.selected,
 .item.selected:hover { outline: 3px solid #fff; outline-offset: 3px; }
 .item.ghost { opacity: 0.22; border-style: dashed; }
+
+/* ---------- controller pictures (layout "skin": "pad") ---------- */
+
+.art { position: absolute; pointer-events: none; }
+.art svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.art .body { fill: var(--body); stroke: rgba(255, 255, 255, 0.07); stroke-width: 3; }
+.art .panel { fill: color-mix(in srgb, var(--body) 86%, white); }
+.art .well { fill: color-mix(in srgb, var(--body) 65%, black); stroke: rgba(255, 255, 255, 0.05); stroke-width: 2; }
+.art .detail { fill: rgba(255, 255, 255, 0.6); }
+.art .detail.dim, .art .dim .detail, .art .dim circle { fill: rgba(255, 255, 255, 0.16); }
+.art .lightbar { fill: var(--accent); }
+.art .guard { fill: #eee8da; }
+.art .neck { fill: #17161b; }
+.art .binding { stroke: #efe6d0; stroke-width: 7; }
+.art .metal { fill: #c9c9d2; }
+.art .peg { fill: #d8d8e0; }
+.art .knob { fill: #d9b45a; stroke: #8a6a22; stroke-width: 3; }
+
+.skin-pad .item {
+  border: 0;
+  background: color-mix(in srgb, var(--body) 78%, #44444f);
+  color: rgba(255, 255, 255, 0.78);
+  box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+.skin-pad .item.tinted { color: var(--c); border: 0; }
+.skin-pad .item.on {
+  background: var(--c, var(--press));
+  color: #fff;
+  transform: scale(0.92);
+  box-shadow: inset 0 2px 0 rgba(0, 0, 0, 0.25);
+}
+.skin-pad .item .label { font-size: calc(var(--u) * 0.36); }
+.skin-pad .item.small .label { font-size: calc(var(--u) * 0.22); letter-spacing: 0.06em; }
+
+.shape-dpad-up { border-radius: 7px 7px 3px 3px; }
+.shape-dpad-down { border-radius: 3px 3px 7px 7px; }
+.shape-dpad-left { border-radius: 7px 3px 3px 7px; }
+.shape-dpad-right { border-radius: 3px 7px 7px 3px; }
+.shape-pill, .shape-strum { border-radius: 999px; }
+.shape-bumper { border-radius: 999px 999px 10px 10px; }
+.shape-trigger { border-radius: 46% 46% 16% 16% / 34% 34% 12% 12%; }
+.shape-touchpad {
+  border-radius: 16px 16px 44px 44px / 16px 16px 30px 30px;
+  background: color-mix(in srgb, var(--body) 88%, white) !important;
+}
+.skin-pad .item.shape-touchpad.on { background: var(--press) !important; }
+.lightbar::before {
+  content: "";
+  position: absolute;
+  top: 9%;
+  left: 10%;
+  right: 10%;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+.glyph-guide::after {
+  content: "";
+  width: 46%;
+  height: 46%;
+  border-radius: 50%;
+  border: 3px solid rgba(255, 255, 255, 0.75);
+  position: absolute;
+}
+
+/* Sticks: a dark ring with a cap that moves with the stick. */
+.skin-pad .item.stick { background: color-mix(in srgb, var(--body) 55%, black); }
+.skin-pad .item.stick .dot {
+  width: 74%;
+  height: 74%;
+  background: radial-gradient(circle at 50% 40%, #44444e, #26262d 70%);
+  border: 3px solid #50505c;
+  --travel: 20;
+}
+.skin-pad .item.stick.on { transform: none; background: color-mix(in srgb, var(--body) 55%, black); }
+.skin-pad .item.stick.on .dot { border-color: var(--accent); background: radial-gradient(circle at 50% 40%, #55556a, #2c2c36 70%); }
+
+/* Counters sit off the picture: keep them neutral. */
+.skin-pad .item.stat { background: rgba(20, 18, 28, 0.85); }
+
+/* Guitar */
+.shape-fret {
+  border-radius: 7px 7px 48% 48% / 7px 7px 36% 36%;
+  background: #121216 !important;
+  box-shadow: inset 0 0 0 4px var(--c) !important;
+}
+.skin-pad .item.shape-fret.on { background: var(--c) !important; }
+.shape-strum { background: #0d0d10 !important; }
+.shape-whammy { background: #c9c9d2 !important; }
+.skin-pad .item.shape-whammy .label { color: #1a1a20; }

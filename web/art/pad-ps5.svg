@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 770" preserveAspectRatio="none">
+  <path class="body" d="M300 170 L700 170 C785 148 865 160 905 212 C955 280 988 455 992 570
+C996 690 942 760 872 760 C812 760 772 705 732 645 C702 600 662 582 612 582 L388 582
+C338 582 298 600 268 645 C228 705 188 760 128 760 C58 760 4 690 8 570
+C12 455 45 280 95 212 C135 160 215 148 300 170 Z"/>
+  <path class="lightbar" d="M296 178 C300 230 308 300 318 352 L326 352 C316 300 308 230 306 176 Z"/>
+  <path class="lightbar" d="M704 178 C700 230 692 300 682 352 L674 352 C684 300 692 230 694 176 Z"/>
+  <g class="detail dim"><circle cx="460" cy="392" r="5"/><circle cx="476" cy="400" r="5"/><circle cx="492" cy="392" r="5"/><circle cx="508" cy="400" r="5"/><circle cx="524" cy="392" r="5"/><circle cx="540" cy="400" r="5"/></g>
+</svg>

@@ -160,47 +160,47 @@ fn build_tray(app: &AppHandle, show: Arc<dyn Fn() + Send + Sync>) -> tauri::Resu
     Ok(())
 }
 
-/// Draws the tray icon in code: a keycap with a dot, like a key being pressed.
-/// On macOS it is a template image (black + alpha) so it follows the menu bar
-/// color; on Windows it is pink so it stands out in the taskbar.
+/// Tray icon. Windows: the Clackcast logo in color. macOS: a template image
+/// (black + alpha, follows the menu bar color) drawn in code: the WASD key
+/// cluster from the logo, with W pressed.
 fn tray_icon() -> Image<'static> {
+    #[cfg(not(target_os = "macos"))]
+    {
+        if let Ok(img) = Image::from_bytes(include_bytes!("../icons/tray-64.png")) {
+            return img.to_owned();
+        }
+    }
     const S: usize = 64;
-    let mac = cfg!(target_os = "macos");
-    let (cap, dot) = if mac {
-        ([0u8, 0, 0], [0u8, 0, 0])
-    } else {
-        ([255u8, 79, 163], [255u8, 255, 255])
-    };
 
-    // Signed distance to a rounded rectangle centered at (cx, cy).
-    let rrect = |x: f32, y: f32, cx: f32, cy: f32, hw: f32, hh: f32, r: f32| {
+    // Signed distance to a rounded rectangle given by its corners.
+    let rrect = |x: f32, y: f32, x0: f32, y0: f32, x1: f32, y1: f32, r: f32| {
+        let (cx, cy) = ((x0 + x1) / 2.0, (y0 + y1) / 2.0);
+        let (hw, hh) = ((x1 - x0) / 2.0, (y1 - y0) / 2.0);
         let qx = (x - cx).abs() - hw + r;
         let qy = (y - cy).abs() - hh + r;
         let outside = (qx.max(0.0).powi(2) + qy.max(0.0).powi(2)).sqrt();
         outside + qx.max(qy).min(0.0) - r
     };
     let coverage = |d: f32| (0.5 - d).clamp(0.0, 1.0);
+    // W (filled), then A S D (outlined).
+    let keys = [
+        (22.0, 8.0, 42.0, 28.0, true),
+        (1.0, 33.0, 21.0, 53.0, false),
+        (22.0, 33.0, 42.0, 53.0, false),
+        (43.0, 33.0, 63.0, 53.0, false),
+    ];
 
     let mut rgba = vec![0u8; S * S * 4];
     for py in 0..S {
         for px in 0..S {
             let (x, y) = (px as f32 + 0.5, py as f32 + 0.5);
-            let d_cap = rrect(x, y, 32.0, 32.0, 27.0, 25.0, 12.0);
-            // Outline ring of the keycap (mac) or filled keycap (Windows).
-            let ring = if mac {
-                coverage(d_cap.abs() - 2.75)
-            } else {
-                coverage(d_cap)
-            };
-            let d_dot = ((x - 32.0).powi(2) + (y - 32.0).powi(2)).sqrt() - 9.0;
-            let dot_a = coverage(d_dot);
-
-            let i = (py * S + px) * 4;
-            for c in 0..3 {
-                let v = cap[c] as f32 * (1.0 - dot_a) + dot[c] as f32 * dot_a;
-                rgba[i + c] = v as u8;
+            let mut a: f32 = 0.0;
+            for &(x0, y0, x1, y1, filled) in &keys {
+                let d = rrect(x, y, x0, y0, x1, y1, 5.0);
+                let k = if filled { coverage(d) } else { coverage(d.abs() - 1.75) };
+                a = a.max(k);
             }
-            rgba[i + 3] = (ring.max(dot_a) * 255.0) as u8;
+            rgba[(py * S + px) * 4 + 3] = (a * 255.0) as u8;
         }
     }
     Image::new_owned(rgba, S as u32, S as u32)

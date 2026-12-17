@@ -5,9 +5,12 @@
   --line: rgba(255, 255, 255, 0.08);
   --text: #f3f0fa;
   --muted: #a49db5;
-  --accent: #ff4fa3;
-  /* Button fill: deep enough for white text (4.6:1). */
-  --accent-strong: #d02f79;
+  /* Clackcast brand, from the logo: magenta -> violet -> cyan. */
+  --accent: #c26bff;
+  --cyan: #19dff0;
+  --brand: linear-gradient(135deg, #e21cff, #7b5cff 55%, #19dff0);
+  /* Button fill: deep enough for white text (6.4:1). */
+  --accent-strong: #7a2ee0;
   --ok: #3ddc97;
   --warn: #ffb547;
   --bad: #ff5a6e;
@@ -53,21 +56,7 @@ code {
 .brand { display: flex; align-items: center; gap: 12px; }
 .version { color: var(--muted); font-size: 13px; }
 
-.mark {
-  width: 30px;
-  height: 28px;
-  border-radius: 9px;
-  background: var(--accent);
-  display: grid;
-  place-items: center;
-  box-shadow: 0 3px 0 #b3306f;
-}
-.mark span {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: white;
-}
+.mark { width: 36px; height: 36px; display: block; }
 
 .pills { display: flex; gap: 8px; flex-wrap: wrap; }
 .pill {

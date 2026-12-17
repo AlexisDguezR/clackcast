@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 830" preserveAspectRatio="none">
+  <path class="body" d="M330 200 L670 200 C745 188 805 205 842 250 C888 308 940 465 968 610
+C992 735 962 818 885 818 C825 818 768 748 708 690 C676 660 646 650 606 650 L394 650
+C354 650 324 660 292 690 C232 748 175 818 115 818 C38 818 8 735 32 610
+C60 465 112 308 158 250 C195 205 255 188 330 200 Z"/>
+  <path class="panel" d="M352 212 L648 212 L620 312 L380 312 Z"/>
+  <circle class="well" cx="245" cy="380" r="92"/>
+  <circle class="well" cx="368" cy="528" r="82"/>
+  <circle class="well" cx="622" cy="528" r="92"/>
+  <rect class="detail" x="478" y="358" width="14" height="14" rx="2"/>
+  <rect class="detail dim" x="500" y="358" width="14" height="14" rx="2"/>
+  <rect class="detail dim" x="478" y="380" width="14" height="14" rx="2"/>
+  <rect class="detail dim" x="500" y="380" width="14" height="14" rx="2"/>
+</svg>

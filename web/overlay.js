@@ -32,7 +32,7 @@
   let unit = 64;
   let gap = 6;
   let brand = params.get("brand") || "xbox";
-  let brandForced = !!params.get("brand");
+  let brandForced = false;
   let showCounts = false;
 
   const devices = new Map();     // id -> device info
@@ -93,7 +93,10 @@
     if (st.text) theme.text = st.text;
     if (st.cap) theme.cap = hexToRgba(st.cap, st.capAlpha ?? 0.78);
     const root = document.documentElement.style;
-    for (const k of ["accent", "text", "cap"]) root.removeProperty("--" + k);
+    if (st.body) theme.body = st.body;
+    // The default press color is the brand gradient; a chosen color replaces it.
+    if (theme.accent) theme.press = theme.accent;
+    for (const k of ["accent", "text", "cap", "body", "press"]) root.removeProperty("--" + k);
     for (const [k, v] of Object.entries(theme)) if (v) root.setProperty("--" + k, v);
     document.body.style.background = st.bg ? hexToRgba(st.bg, st.bgAlpha ?? 1) : "transparent";
   }
@@ -107,10 +110,12 @@
     gap = layout.gap ?? 6;
     if (config && typeof config.counts === "boolean") showCounts = config.counts;
     else showCounts = params.has("counts") ? params.get("counts") !== "0" : !!layout.counts;
-    if (config) {
-      brandForced = !!config.brand && config.brand !== "auto";
-      if (brandForced) brand = config.brand;
-    }
+    // Controller pictures fix their labels (a PS5 picture says ✕, not A),
+    // unless the user picked other labels.
+    const userBrand = config?.brand && config.brand !== "auto" ? config.brand : null;
+    brandForced = !!(userBrand || layout.brand || params.get("brand"));
+    if (userBrand) brand = userBrand;
+    else if (layout.brand) brand = layout.brand;
     board.style.setProperty("--u", unit + "px");
     applyTheme();
 
@@ -134,8 +139,27 @@
       maxX = Math.max(maxX, x + (item.w || 1));
       maxY = Math.max(maxY, y + (item.h || 1));
     }
-    if (!shown.length) minX = minY = 0;
+    const art = layout.art && layout.artSvg ? layout.art : null;
+    if (art) {
+      minX = Math.min(minX, art.x || 0);
+      minY = Math.min(minY, art.y || 0);
+      maxX = Math.max(maxX, (art.x || 0) + art.w);
+      maxY = Math.max(maxY, (art.y || 0) + art.h);
+    }
+    if (minX === Infinity) minX = minY = 0;
     statKeys = new Set();
+    board.className = "board" + (layout.skin ? " skin-" + layout.skin : "");
+
+    if (art) {
+      const a = document.createElement("div");
+      a.className = "art";
+      a.style.left = PAD + ((art.x || 0) - minX) * unit + "px";
+      a.style.top = PAD + ((art.y || 0) - minY) * unit + "px";
+      a.style.width = art.w * unit + "px";
+      a.style.height = art.h * unit + "px";
+      a.innerHTML = layout.artSvg;
+      board.appendChild(a);
+    }
 
     for (const { item, index, hidden } of shown) {
       const type = item.type || "button";
@@ -148,6 +172,9 @@
       el.style.width = w * unit - gap + "px";
       el.style.height = h * unit - gap + "px";
       if (item.shape === "round") el.classList.add("round");
+      if (item.shape) el.classList.add("shape-" + item.shape);
+      if (item.glyph) el.classList.add("glyph-" + item.glyph);
+      if (item.lightbar) el.classList.add("lightbar");
       if (item.small || h < 0.75) el.classList.add("small");
       if (item.vertical) el.classList.add("vertical");
       if (hidden) el.classList.add("ghost");
@@ -266,8 +293,9 @@
     if (view.type === "stick") {
       const x = axes.get(view.axisX) ?? 0;
       const y = axes.get(view.axisY) ?? 0;
-      const travel = 29; // % of the stick's size
-      view.dot.style.transform = `translate(${x * travel * 2.4}%, ${y * travel * 2.4}%)`;
+      // How far the cap moves, in % of its own size (set in overlay.css).
+      view.travel ??= parseFloat(getComputedStyle(view.dot).getPropertyValue("--travel")) || 70;
+      view.dot.style.transform = `translate(${x * view.travel}%, ${y * view.travel}%)`;
     }
 
     const active = isActive(view);
@@ -444,7 +472,13 @@
     if (!layoutCache.has(id)) {
       const res = await fetch(`/api/layouts/${encodeURIComponent(id)}`);
       if (!res.ok) throw new Error(`layout "${id}" not found`);
-      layoutCache.set(id, await res.json());
+      const l = await res.json();
+      // Controller pictures: our own SVG from /art/, drawn inline so CSS can color it.
+      if (l.art && /^\/art\/[\w-]+\.svg$/.test(l.art.src || "")) {
+        const art = await fetch(l.art.src);
+        if (art.ok) l.artSvg = await art.text();
+      }
+      layoutCache.set(id, l);
     }
     return layoutCache.get(id);
   }

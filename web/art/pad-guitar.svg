@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1800 720" preserveAspectRatio="none">
+  <defs>
+    <radialGradient id="burst" cx="0.45" cy="0.5" r="0.62">
+      <stop offset="0.35" stop-color="#fff" stop-opacity="0.16"/>
+      <stop offset="0.75" stop-color="#000" stop-opacity="0.1"/>
+      <stop offset="1" stop-color="#000" stop-opacity="0.75"/>
+    </radialGradient>
+  </defs>
+  <path class="body binding" d="M330 160 C190 160 108 265 108 410 C108 555 190 660 330 660
+C420 660 455 615 530 612 C610 610 690 600 742 548 C770 520 772 490 748 478
+C735 470 750 458 772 452 L772 368 C760 290 715 232 640 222
+C590 215 560 222 520 212 C470 195 420 160 330 160 Z"/>
+  <path d="M330 160 C190 160 108 265 108 410 C108 555 190 660 330 660
+C420 660 455 615 530 612 C610 610 690 600 742 548 C770 520 772 490 748 478
+C735 470 750 458 772 452 L772 368 C760 290 715 232 640 222
+C590 215 560 222 520 212 C470 195 420 160 330 160 Z" fill="url(#burst)"/>
+  <rect class="neck" x="760" y="368" width="770" height="84" rx="6"/>
+  <rect class="detail dim" x="830" y="372" width="3" height="76"/><rect class="detail dim" x="894" y="372" width="3" height="76"/><rect class="detail dim" x="958" y="372" width="3" height="76"/><rect class="detail dim" x="1022" y="372" width="3" height="76"/><rect class="detail dim" x="1086" y="372" width="3" height="76"/><rect class="detail dim" x="1150" y="372" width="3" height="76"/><rect class="detail dim" x="1214" y="372" width="3" height="76"/>
+  <path class="neck" d="M1520 366 L1700 346 C1716 352 1724 372 1714 392 L1700 410 L1714 428 C1724 448 1716 468 1700 474 L1520 454 Z"/>
+  <circle class="peg" cx="1580" cy="372" r="9"/><circle class="peg" cx="1630" cy="366" r="9"/><circle class="peg" cx="1680" cy="360" r="9"/><circle class="peg" cx="1580" cy="448" r="9"/><circle class="peg" cx="1630" cy="454" r="9"/><circle class="peg" cx="1680" cy="460" r="9"/>
+  <rect class="guard" x="292" y="352" width="44" height="116" rx="8"/>
+  <rect class="guard" x="640" y="352" width="44" height="116" rx="8"/>
+  <rect class="metal" x="236" y="372" width="22" height="76" rx="4"/>
+  <circle class="knob" cx="210" cy="560" r="22"/><circle class="knob" cx="290" cy="610" r="22"/><circle class="knob" cx="180" cy="480" r="22"/>
+</svg>

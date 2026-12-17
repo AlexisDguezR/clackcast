@@ -6,7 +6,7 @@
 (() => {
   const $ = (id) => document.getElementById(id);
   const PAD = 8; // keep in sync with overlay.js
-  const DEFAULTS = { accent: "#ff4fa3", cap: "#14121c", capAlpha: 0.78, text: "#f6f3ff", bg: "#000000" };
+  const DEFAULTS = { accent: "#b04cff", cap: "#14121c", capAlpha: 0.78, text: "#f6f3ff", bg: "#000000", body: "#141418" };
 
   const devices = new Map();
   let overlays = [];
@@ -214,7 +214,7 @@
     switch (kind) {
       case "key": return keyName(a);
       case "mouse": return "Mouse " + a;
-      case "pad": return "Controller " + a;
+      case "pad": return "Controller " + ({ leftshoulder: "left bumper", rightshoulder: "right bumper", leftstick: "left stick click", rightstick: "right stick click", back: "back / share", start: "start / options", guide: "home button", misc1: "mute / capture", dpup: "d-pad up", dpdown: "d-pad down", dpleft: "d-pad left", dpright: "d-pad right" }[a] || a);
       case "axis": return "Controller " + a;
       case "jbtn": return "Button " + a;
       case "jhat": return `Hat ${a} ${c}`;
@@ -249,9 +249,12 @@
     const defaultLabel = type === "kps" ? "KPS" : type === "total" ? "TOTAL" : labelText(base.label);
     const brandLabel = base.label && typeof base.label === "object";
 
+    const firstBind = bindsOf(item)[0];
+    const fallbackName = firstBind ? prettyBind(firstBind).replace(/^Controller /, "") : TYPE_NAMES[type];
+    const nameOf = (label) => label || fallbackName.charAt(0).toUpperCase() + fallbackName.slice(1);
     panel.append(
       el("div", { className: "item-head" },
-        el("h2", { textContent: labelText(item.label) || TYPE_NAMES[type] }),
+        el("h2", { textContent: nameOf(labelText(item.label)) }),
         el("span", { className: "tag", textContent: TYPE_NAMES[type] || type })),
     );
 
@@ -259,7 +262,7 @@
     const label = el("input", { id: "item-label", value: typeof ed.label === "string" ? ed.label : defaultLabel, maxLength: 24, spellcheck: false });
     label.addEventListener("input", () => {
       setEdit(selected, { label: label.value === defaultLabel ? null : label.value }, { redraw: false });
-      panel.querySelector(".item-head h2").textContent = label.value || TYPE_NAMES[type];
+      panel.querySelector(".item-head h2").textContent = nameOf(label.value);
     });
     label.addEventListener("change", renderItemPanel);
     panel.append(field("Label", label, brandLabel ? "Follows the controller (Xbox, PlayStation, Switch) until you change it." : null));
@@ -339,15 +342,16 @@
     const st = style();
     const theme = layout?.theme || {};
 
+    if (layout?.art) look.append(colorRow("Controller color", "body", theme.body || DEFAULTS.body));
     look.append(colorRow("Pressed color", "accent", theme.accent || DEFAULTS.accent));
-    look.append(colorRow("Key color", "cap", DEFAULTS.cap));
+    if (!layout?.art) look.append(colorRow("Key color", "cap", DEFAULTS.cap));
 
     const alpha = el("input", { type: "range", min: 0, max: 1, step: 0.02, value: st.capAlpha ?? DEFAULTS.capAlpha });
     alpha.addEventListener("input", () => {
       st.capAlpha = parseFloat(alpha.value);
       changed({ redraw: false });
     });
-    look.append(el("label", { className: "row" }, el("span", { textContent: "Key opacity" }), alpha));
+    if (!layout?.art) look.append(el("label", { className: "row" }, el("span", { textContent: "Key opacity" }), alpha));
     look.append(colorRow("Text color", "text", DEFAULTS.text));
 
     const bgMode = el("select", {},
@@ -415,13 +419,14 @@
   function renderSize() {
     const unit = layout?.unit || 64;
     let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-    (layout?.items || []).forEach((it, i) => {
-      if (editOf(i).hidden) return;
+    const boxes = (layout?.items || []).filter((_, i) => !editOf(i).hidden);
+    if (layout?.art) boxes.push(layout.art); // the controller picture always shows
+    for (const it of boxes) {
       minX = Math.min(minX, it.x || 0);
       minY = Math.min(minY, it.y || 0);
       maxX = Math.max(maxX, (it.x || 0) + (it.w || 1));
       maxY = Math.max(maxY, (it.y || 0) + (it.h || 1));
-    });
+    }
     const out = $("obs-size");
     if (maxX < minX) {
       out.textContent = "";

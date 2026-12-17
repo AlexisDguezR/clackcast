@@ -19,8 +19,10 @@ guitar or drum presses live on stream through an OBS Browser Source.
 | osu! | Z / X + mouse buttons, keys per second, per-key counts |
 | Silksong / platformer | Arrow keys + Z X C A S D F |
 | WASD + mouse | Most PC games |
-| Controller | Xbox, PlayStation, Switch, generic. Labels follow your controller. |
-| Guitar | Clone Hero style: 5 frets, strum, whammy, star power, notes per second |
+| Xbox / PS5 / PS4 controller | A picture of the controller; every button, stick and trigger lights up |
+| Guitar | A picture of a Guitar Hero style guitar: frets, strum, whammy, star power, notes per second |
+| Controller (simple) | Xbox, PlayStation, Switch, generic. Labels follow your controller. |
+| Guitar (simple) | Clone Hero style: 5 frets, strum, whammy, star power, notes per second |
 | Drums | 4 pads, cymbal, kick, hits per second |
 
 ## Using it

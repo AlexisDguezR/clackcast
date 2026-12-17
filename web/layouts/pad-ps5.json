@@ -1,0 +1,31 @@
+{
+  "name": "PS5 controller",
+  "description": "A picture of a PS5-style controller with touchpad. Every button lights up as you press it.",
+  "order": 5,
+  "unit": 50,
+  "gap": 0,
+  "brand": "ps",
+  "skin": "pad",
+  "art": {"src": "/art/pad-ps5.svg", "x": 0, "y": 0, "w": 10.0, "h": 7.7},
+  "items": [
+    {"label": "L2", "type": "bar", "axis": "axis:lefttrigger", "vertical": true, "shape": "trigger", "small": true, "x": 1.21, "y": 0.03, "w": 1.28, "h": 1.1},
+    {"label": "R2", "type": "bar", "axis": "axis:righttrigger", "vertical": true, "shape": "trigger", "small": true, "x": 7.51, "y": 0.03, "w": 1.28, "h": 1.1},
+    {"label": "L1", "bind": "pad:leftshoulder", "shape": "bumper", "small": true, "x": 1.15, "y": 1.55, "w": 1.5, "h": 0.34},
+    {"label": "R1", "bind": "pad:rightshoulder", "shape": "bumper", "small": true, "x": 7.35, "y": 1.55, "w": 1.5, "h": 0.34},
+    {"label": "", "bind": "pad:touchpad", "shape": "touchpad", "x": 3.2, "y": 1.83, "w": 3.6, "h": 1.7},
+    {"label": "", "bind": "pad:back", "shape": "pill", "x": 2.56, "y": 1.97, "w": 0.24, "h": 0.5},
+    {"label": "", "bind": "pad:start", "shape": "pill", "x": 7.2, "y": 1.97, "w": 0.24, "h": 0.5},
+    {"label": "", "bind": "pad:dpup", "shape": "dpad-up", "x": 1.62, "y": 2.376, "w": 0.46, "h": 0.529},
+    {"label": "", "bind": "pad:dpdown", "shape": "dpad-down", "x": 1.62, "y": 3.296, "w": 0.46, "h": 0.529},
+    {"label": "", "bind": "pad:dpleft", "shape": "dpad-left", "x": 1.125, "y": 2.87, "w": 0.529, "h": 0.46},
+    {"label": "", "bind": "pad:dpright", "shape": "dpad-right", "x": 2.046, "y": 2.87, "w": 0.529, "h": 0.46},
+    {"label": "△", "bind": "pad:north", "color": "#3fd3c6", "shape": "round", "x": 7.83, "y": 2.09, "w": 0.58, "h": 0.58},
+    {"label": "□", "bind": "pad:west", "color": "#f08ad8", "shape": "round", "x": 7.11, "y": 2.81, "w": 0.58, "h": 0.58},
+    {"label": "○", "bind": "pad:east", "color": "#ff5a5a", "shape": "round", "x": 8.55, "y": 2.81, "w": 0.58, "h": 0.58},
+    {"label": "✕", "bind": "pad:south", "color": "#6fa8ff", "shape": "round", "x": 7.83, "y": 3.53, "w": 0.58, "h": 0.58},
+    {"label": "", "bind": "pad:leftstick", "type": "stick", "axes": ["axis:leftx", "axis:lefty"], "x": 3.06, "y": 3.96, "w": 1.12, "h": 1.12},
+    {"label": "", "bind": "pad:rightstick", "type": "stick", "axes": ["axis:rightx", "axis:righty"], "x": 5.82, "y": 3.96, "w": 1.12, "h": 1.12},
+    {"label": "", "bind": "pad:guide", "shape": "round", "glyph": "guide", "x": 4.77, "y": 4.47, "w": 0.46, "h": 0.46},
+    {"label": "", "bind": "pad:misc1", "shape": "pill", "x": 4.74, "y": 5.22, "w": 0.52, "h": 0.16}
+  ]
+}

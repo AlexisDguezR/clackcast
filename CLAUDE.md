@@ -11,6 +11,8 @@ WebSocket to HTML overlays, which the user adds to OBS as a Browser Source.
 - Guitar/drum hardware can only be tested by the user on Windows. Ask them what models they own when mapping work comes up.
 - Hard requirement: **light on resources and no input lag while gaming.** Measured: ~11 MB RAM, 0% CPU idle (debug build).
 - Friendly, casual tone. Explain in plain words and avoid jargon.
+- Brand (from the user's logo, 2026-12-17): magenta #e21cff → violet #7b5cff → cyan #19dff0. UI accent #c26bff, buttons
+  #7a2ee0 (white text 6.4:1), overlay default press = the gradient (`--press`) until the user picks a color.
 
 ## Architecture
 
@@ -28,7 +30,11 @@ src/app.rs             Tauri: setup starts server thread + inputs, builds tray (
                        destroyed on close (frees the web view while gaming); ExitRequested{code:None} is prevented so the tray keeps running.
                        Create windows off the main thread (show_settings spawns a thread). macOS: Accessory policy, Regular while the window
                        is open. Windows: left click on tray opens the window, right click = menu.
-tauri.conf.json, build.rs, icons/   Tauri config at the repo root (no src-tauri/). icons/source.png drawn by a script; `npx @tauri-apps/cli@2 icon`.
+tauri.conf.json, build.rs, icons/   Tauri config at the repo root (no src-tauri/). icons/source.png = user's WASD logo on a dark
+                       rounded plate; regenerate sizes with `npx @tauri-apps/cli@2 icon icons/source.png -o icons` (then delete android/ ios/ Square*).
+                       icons/tray-64.png = Windows tray (color logo); macOS tray = WASD template glyph drawn in app.rs.
+tools/controllers.py   Generates the picture layouts web/layouts/pad-{xbox,ps5,ps4,guitar}.json + web/art/pad-*.svg from one
+                       description (art units, 100 = 1 layout unit). Edit there, never the generated files, and rerun it.
 src/input/controllers.rs  SDL3 via raw sdl3-sys FFI (statically built from source, needs CMake). Own thread, polls 1 ms with devices, 250 ms without.
                        Mapped gamepads emit pad/axis; unmapped devices emit jbtn/jaxis/jhat. Detects kind (guitar/drums/...) and brand (xbox/ps/switch).
 src/input/keyboard_macos.rs    CGEventTap, listen-only. Needs Input Monitoring permission (asks, then waits for it).
@@ -52,11 +58,15 @@ Key repeat is filtered in the backends (only the first down is sent).
 `{name, description, order, unit(px), gap, counts, theme{css vars}, items:[...]}`. Item: `type` button(default)/bar/stick/kps/total,
 `x,y,w,h` in units, `label` (string or per-brand object `{xbox,ps,switch,default}`), `color` (same), `shape:"round"`, `small`,
 `bind` string or list: `key:KeyZ`, `mouse:left`, `pad:south`, `axis:righty>0.7`, `jbtn:3`, `jhat:0:up`, `jaxis:2>0.5`.
-bar: `axis`, `range`. stick: `axes:[x,y]`. `stat:false` excludes from KPS/total. Overlay URL params: `o` (user overlay: fits the
+bar: `axis`, `range`. stick: `axes:[x,y]`. `stat:false` excludes from KPS/total.
+Picture layouts add `skin:"pad"` (controller-plastic styling), `art:{src:"/art/x.svg",x,y,w,h}` (SVG inlined behind the items,
+counted in the bounds; only `/art/*.svg` is loaded), `brand` (fixes labels, e.g. ps), item `shape` (dpad-*, trigger, bumper,
+touchpad, pill, fret, strum, whammy → class shape-*), `glyph:"guide"`, `lightbar`. SVG colors come from overlay.css (.art .body
+uses --body = "Controller color"). Art is our own drawing: no console-maker logos (Xbox/PS/Gibson are trademarks). Overlay URL params: `o` (user overlay: fits the
 window, centered, live), `edit`, or the old `layout, scale, accent, counts, brand, nobadge`.
 
 ### Overlay config (overlays.json)
-`{id, name, layout, brand:"auto"|xbox|ps|switch, counts:bool, style:{accent, cap, capAlpha, text, bg|null}, edits:{<layoutId>:{<item index>:{hidden,label,bind}}}}`.
+`{id, name, layout, brand:"auto"|xbox|ps|switch, counts:bool, style:{accent, cap, capAlpha, text, body, bg|null}, edits:{<layoutId>:{<item index>:{hidden,label,bind}}}}`.
 Edits are per layout (switching back keeps them) and keyed by the item's index in the layout file: reordering a built-in
 layout's items breaks users' edits. Hidden items are dropped and the board shrinks to the rest. The settings page's
 "Sharpest OBS size" uses the same bounds formula as the overlay (PAD 8 px). Keep them in sync.
