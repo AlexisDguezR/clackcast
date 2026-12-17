@@ -16,8 +16,11 @@ guitar or drum presses live on stream through an OBS Browser Source.
 
 | Layout | For |
 |---|---|
-| osu! | Z / X + mouse buttons, keys per second, per-key counts |
-| Silksong / platformer | Arrow keys + Z X C A S D F |
+| Rhythm: 2 keys (osu!) | Z / X + mouse buttons, keys per second, per-key counts |
+| Rhythm: 5 lanes (A S J K L) | Five colored lane keys, like Fortnite Festival on keyboard |
+| Rhythm: F1–F6 (Clone Hero keyboard) | F1–F5 frets plus F6 |
+| Rhythm: 8 keys (ADOFAI / mania) | A S D F · J K L ; |
+| Platformer | Arrow keys + Z X C A S D F |
 | WASD + mouse | Most PC games |
 | Xbox / PS5 / PS4 controller | A picture of the controller; every button, stick and trigger lights up |
 | Guitar | A picture of a Guitar Hero style guitar: frets, strum, whammy, star power, notes per second |

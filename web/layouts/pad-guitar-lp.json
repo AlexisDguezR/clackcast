@@ -1,7 +1,7 @@
 {
   "name": "Guitar (single-cut)",
   "description": "A picture of a Les Paul style Guitar Hero guitar: frets, strum and whammy light up as you play.",
-  "order": 8,
+  "order": 11,
   "unit": 50,
   "gap": 0,
   "skin": "pad",

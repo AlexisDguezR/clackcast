@@ -1,7 +1,7 @@
 {
   "name": "Guitar (simple)",
   "description": "Five frets, strum, whammy and star power. Default mapping matches Xbox 360 style guitars.",
-  "order": 11,
+  "order": 14,
   "unit": 68,
   "items": [
     { "label": "", "bind": "pad:south",        "color": "#2fd35a", "x": 0, "y": 0, "shape": "round" },

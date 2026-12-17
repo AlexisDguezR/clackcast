@@ -110,7 +110,7 @@ XBOX_BODY_LEFT = [(500, 131), (374, 132), (351, 130), (313, 111), (292, 110), (2
 XBOX_PANEL = "M150 172 C220 150 300 142 352 160 C380 172 392 232 430 244 L570 244 C608 232 620 172 648 160 C700 142 780 150 850 172"
 
 xbox = {
-    "id": "pad-xbox", "name": "Xbox controller", "order": 4, "brand": "xbox",
+    "id": "pad-xbox", "name": "Xbox controller", "order": 7, "brand": "xbox",
     "description": "A picture of an Xbox controller. Every button lights up as you press it.",
     "size": (1000, 780),
     "art": f"""
@@ -152,7 +152,7 @@ PS5_PANEL_LEFT = [(500, 243), (388, 243), (352, 245), (326, 254), (300, 266), (2
 # the body, so the black always meets the inside of the grips exactly.
 
 ps5 = {
-    "id": "pad-ps5", "name": "PS5 controller", "order": 5, "brand": "ps",
+    "id": "pad-ps5", "name": "PS5 controller", "order": 8, "brand": "ps",
     "theme": {"body": "#ececf0", "part": "#26262d", "panel": "#111114"},
     "description": "A picture of a PS5 controller with touchpad. Every button lights up as you press it.",
     "size": (1000, 670 + PS5_TOP),
@@ -193,7 +193,7 @@ PS4_BODY_LEFT = [(500, 142), (299, 142), (281, 135), (279, 123), (265, 118), (21
                  (280, 491), (290, 482), (316, 476), (500, 475)]
 
 ps4 = {
-    "id": "pad-ps4", "name": "PS4 controller", "order": 6, "brand": "ps",
+    "id": "pad-ps4", "name": "PS4 controller", "order": 9, "brand": "ps",
     "description": "A picture of a PS4-style controller with touchpad and light bar. Every button lights up as you press it.",
     "size": (1000, 700),
     "art": f"""
@@ -268,7 +268,7 @@ PICKUPS = (345, 600)       # bridge and neck pickups
 WHAMMY = (300, 440)        # where the arm leaves the bridge
 
 guitar = {
-    "id": "pad-guitar", "name": "Guitar (double-cut)", "order": 7, "theme": {"body": "#2443c4"},
+    "id": "pad-guitar", "name": "Guitar (double-cut)", "order": 10, "theme": {"body": "#2443c4"},
     "description": "A picture of a Guitar Hero style guitar: frets, strum and whammy light up as you play.",
     "size": (1800, 690),
     "art": f"""
@@ -353,7 +353,7 @@ LP_KNOBS = [(182, 480), (287, 483), (226, 558), (332, 566)]
 LP_PEGS = [1636, 1700, 1763]      # tuners: buttons stick out past the headstock edges
 
 guitar_lp = {
-    "id": "pad-guitar-lp", "name": "Guitar (single-cut)", "order": 8, "theme": {"body": "#2a4fd6"},
+    "id": "pad-guitar-lp", "name": "Guitar (single-cut)", "order": 11, "theme": {"body": "#2a4fd6"},
     "description": "A picture of a Les Paul style Guitar Hero guitar: frets, strum and whammy light up as you play.",
     "size": (1870, 700),
     "art": f"""
@@ -399,7 +399,7 @@ guitar_lp = {
 
 # ---------------------------------------------------------------- Drums
 drums = {
-    "id": "pad-drums", "name": "Drum kit (picture)", "order": 9,
+    "id": "pad-drums", "name": "Drum kit (picture)", "order": 12,
     "description": "A picture of a drum kit: four pads, cymbal and foot kick pedal light up as you play.",
     "size": (1040, 720),
     "art": """

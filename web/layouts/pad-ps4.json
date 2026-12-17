@@ -1,7 +1,7 @@
 {
   "name": "PS4 controller",
   "description": "A picture of a PS4-style controller with touchpad and light bar. Every button lights up as you press it.",
-  "order": 6,
+  "order": 9,
   "unit": 50,
   "gap": 0,
   "brand": "ps",

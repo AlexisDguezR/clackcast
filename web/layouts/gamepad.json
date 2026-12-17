@@ -1,7 +1,7 @@
 {
   "name": "Controller (simple)",
   "description": "Xbox, PlayStation, Switch or generic gamepad. Button labels and colors follow the controller you use.",
-  "order": 10,
+  "order": 13,
   "unit": 52,
   "items": [
     { "type": "bar", "axis": "axis:lefttrigger",  "label": { "xbox": "LT", "ps": "L2", "switch": "ZL" }, "x": 0, "y": 0, "w": 2.2, "h": 0.55 },

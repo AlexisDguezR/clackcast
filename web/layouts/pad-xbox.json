@@ -1,7 +1,7 @@
 {
   "name": "Xbox controller",
   "description": "A picture of an Xbox controller. Every button lights up as you press it.",
-  "order": 4,
+  "order": 7,
   "unit": 50,
   "gap": 0,
   "brand": "xbox",

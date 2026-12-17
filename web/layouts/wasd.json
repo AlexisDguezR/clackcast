@@ -1,7 +1,7 @@
 {
   "name": "WASD + mouse",
   "description": "Classic PC game keys: WASD, jump, crouch, sprint and both mouse buttons.",
-  "order": 3,
+  "order": 6,
   "unit": 56,
   "items": [
     { "label": "Q", "bind": "key:KeyQ", "x": 1, "y": 0 },

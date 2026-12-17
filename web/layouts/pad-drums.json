@@ -1,7 +1,7 @@
 {
   "name": "Drum kit (picture)",
   "description": "A picture of a drum kit: four pads, cymbal and foot kick pedal light up as you play.",
-  "order": 9,
+  "order": 12,
   "unit": 50,
   "gap": 0,
   "skin": "pad",

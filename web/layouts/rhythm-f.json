@@ -1,0 +1,17 @@
+{
+  "name": "Rhythm: F1–F6 (Clone Hero keyboard)",
+  "order": 3,
+  "unit": 62,
+  "counts": true,
+  "description": "F1 to F5 as the five frets plus F6, the classic way to play guitar games on a keyboard.",
+  "items": [
+    {"label": "F1", "bind": "key:F1", "x": 0, "y": 0, "color": "#2fd35a"},
+    {"label": "F2", "bind": "key:F2", "x": 1, "y": 0, "color": "#ff3b3b"},
+    {"label": "F3", "bind": "key:F3", "x": 2, "y": 0, "color": "#ffd32a"},
+    {"label": "F4", "bind": "key:F4", "x": 3, "y": 0, "color": "#2f8cff"},
+    {"label": "F5", "bind": "key:F5", "x": 4, "y": 0, "color": "#ff8a1f"},
+    {"label": "F6", "bind": "key:F6", "x": 5, "y": 0, "color": "#a77bff"},
+    {"type": "kps", "x": 0, "y": 1.1, "w": 3.0, "h": 0.6},
+    {"type": "total", "x": 3.0, "y": 1.1, "w": 3.0, "h": 0.6}
+  ]
+}

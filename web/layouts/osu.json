@@ -1,6 +1,6 @@
 {
-  "name": "osu!",
-  "description": "Two tap keys plus mouse buttons, with keys-per-second and per-key counts.",
+  "name": "Rhythm: 2 keys (osu!)",
+  "description": "Two tap keys plus mouse buttons, with keys-per-second and per-key counts. Made for osu!.",
   "order": 1,
   "unit": 72,
   "counts": true,

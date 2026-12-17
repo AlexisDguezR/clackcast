@@ -26,7 +26,8 @@ ideas for later.
   any OBS box and update live.
 - Click any key to rename it, rebind it by pressing the new one, or hide it.
   You can also change colors, the background and the counters.
-- Layouts: osu!, Silksong, WASD + mouse, plus pictures of an Xbox, PS5 and PS4
+- Layouts: rhythm games (osu! 2 keys, 5 lanes A S J K L, F1–F6, 8 keys for
+  ADOFAI / mania), platformer, WASD + mouse, plus pictures of an Xbox, PS5 and PS4
   controller, two guitars (double-cut and Les Paul style single-cut, with a
   swinging whammy arm) and a drum kit. Simple controller, simple guitar and drums too.
 - Controller and guitar pictures redrawn from measured references (2026-12-17).

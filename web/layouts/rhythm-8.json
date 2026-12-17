@@ -1,0 +1,19 @@
+{
+  "name": "Rhythm: 8 keys (ADOFAI / mania)",
+  "order": 4,
+  "unit": 58,
+  "counts": true,
+  "description": "Home-row keys for many-key rhythm games like A Dance of Fire and Ice or osu!mania. Hide the keys you don't use.",
+  "items": [
+    {"label": "A", "bind": "key:KeyA", "x": 0, "y": 0},
+    {"label": "S", "bind": "key:KeyS", "x": 1, "y": 0},
+    {"label": "D", "bind": "key:KeyD", "x": 2, "y": 0},
+    {"label": "F", "bind": "key:KeyF", "x": 3, "y": 0},
+    {"label": "J", "bind": "key:KeyJ", "x": 4.5, "y": 0},
+    {"label": "K", "bind": "key:KeyK", "x": 5.5, "y": 0},
+    {"label": "L", "bind": "key:KeyL", "x": 6.5, "y": 0},
+    {"label": ";", "bind": "key:Semicolon", "x": 7.5, "y": 0},
+    {"type": "kps", "x": 0, "y": 1.1, "w": 4.25, "h": 0.6},
+    {"type": "total", "x": 4.25, "y": 1.1, "w": 4.25, "h": 0.6}
+  ]
+}

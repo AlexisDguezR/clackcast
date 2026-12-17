@@ -1,7 +1,7 @@
 {
-  "name": "Silksong / platformer",
-  "description": "Arrow keys to move, plus Z X C A S D F for actions. Edit the labels to name your moves.",
-  "order": 2,
+  "name": "Platformer",
+  "description": "Arrow keys to move, plus Z X C A S D F for actions (jump, attack, dash...). Edit the labels to name your moves.",
+  "order": 5,
   "unit": 60,
   "items": [
     { "label": "↑", "bind": "key:ArrowUp",    "x": 1, "y": 0 },

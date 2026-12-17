@@ -1,0 +1,16 @@
+{
+  "name": "Rhythm: 5 lanes (A S J K L)",
+  "order": 2,
+  "unit": 66,
+  "counts": true,
+  "description": "Five lane keys split between both hands, like Fortnite Festival or Clone Hero on keyboard. Rebind any key to match yours.",
+  "items": [
+    {"label": "A", "bind": "key:KeyA", "x": 0, "y": 0, "color": "#2fd35a"},
+    {"label": "S", "bind": "key:KeyS", "x": 1, "y": 0, "color": "#ff3b3b"},
+    {"label": "J", "bind": "key:KeyJ", "x": 2.5, "y": 0, "color": "#ffd32a"},
+    {"label": "K", "bind": "key:KeyK", "x": 3.5, "y": 0, "color": "#2f8cff"},
+    {"label": "L", "bind": "key:KeyL", "x": 4.5, "y": 0, "color": "#ff8a1f"},
+    {"type": "kps", "x": 0, "y": 1.1, "w": 2.75, "h": 0.6},
+    {"type": "total", "x": 2.75, "y": 1.1, "w": 2.75, "h": 0.6}
+  ]
+}

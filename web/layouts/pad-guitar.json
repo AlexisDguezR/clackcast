@@ -1,7 +1,7 @@
 {
   "name": "Guitar (double-cut)",
   "description": "A picture of a Guitar Hero style guitar: frets, strum and whammy light up as you play.",
-  "order": 7,
+  "order": 10,
   "unit": 50,
   "gap": 0,
   "skin": "pad",
