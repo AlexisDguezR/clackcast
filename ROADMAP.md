@@ -58,6 +58,9 @@ ideas for later.
   controllers each get their own overlay.
 - **Share layouts.** Export and import an overlay as a file or a short code,
   so other streamers can use yours.
+- **3D / sculpted keycap style.** Optional physical keycap look (beveled skirt,
+  top dish, and press-down travel) in addition to the default flat keys
+  ([design notes](docs/3d-keycaps.md)).
 
 ## 💡 Ideas this foundation makes possible
 
