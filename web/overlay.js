@@ -719,6 +719,14 @@
             `<g transform="translate(${cx.toFixed(1)}, ${cy.toFixed(1)}) ${mat}">` +
             `<text class="iso-txt" x="0" y="0" text-anchor="middle" dominant-baseline="central" font-weight="800" font-size="${fSize}"></text>` +
             `</g></g>`;
+          view._iso = {
+            round: true,
+            wallA: el.querySelector(".iso-wall-a"),
+            topGrp: el.querySelector(".iso-top-grp"),
+            bx, by, rx, ry, H,
+            press: Math.round(H * 0.45),
+            t: 0,
+          };
         } else {
           el.innerHTML =
             `<polygon class="iso-wall-a" points="${polyPts(wallA)}" stroke-width="1.8" stroke-linejoin="round" />` +
@@ -728,6 +736,16 @@
             `<g transform="translate(${cx.toFixed(1)}, ${cy.toFixed(1)}) ${mat}">` +
             `<text class="iso-txt" x="0" y="0" text-anchor="middle" dominant-baseline="central" font-weight="800" font-size="${fSize}"></text>` +
             `</g></g>`;
+          view._iso = {
+            round: false,
+            wallA: el.querySelector(".iso-wall-a"),
+            wallB: el.querySelector(".iso-wall-b"),
+            topGrp: el.querySelector(".iso-top-grp"),
+            bTL, bTR, bBR, bBL, tTL, tTR, tBR, tBL,
+            isLeft: isIsoLeft,
+            press: Math.round(H * 0.45),
+            t: 0,
+          };
         }
         view.label = el.querySelector(".iso-txt");
       } else {
@@ -981,6 +999,7 @@
       view.lit = true;
       view.litAt = performance.now();
       view.el.classList.add("on");
+      if (view._iso) kickIsoAnim();
       if (view.counter) {
         view.count++;
         view.counter.textContent = view.count;
@@ -991,12 +1010,55 @@
         if (!isActive(view)) {
           view.lit = false;
           view.el.classList.remove("on", "rock-up", "rock-down");
+          if (view._iso) kickIsoAnim();
           if (view.item.rock) view.el.style.translate = "";
         }
       };
       if (shown >= MIN_LIT_MS) off();
       else setTimeout(off, MIN_LIT_MS - shown);
     }
+  }
+
+  let isoAnimRaf = 0, isoAnimLast = 0;
+  function applyIsoT(d, t) {
+    d.t = t;
+    const dy = d.press * t;
+    if (d.round) {
+      const topY = (d.by - d.H + dy).toFixed(1);
+      d.wallA.setAttribute("d", `M ${(d.bx - d.rx).toFixed(1)} ${topY} L ${(d.bx - d.rx).toFixed(1)} ${d.by.toFixed(1)} A ${d.rx} ${d.ry} 0 0 0 ${(d.bx + d.rx).toFixed(1)} ${d.by.toFixed(1)} L ${(d.bx + d.rx).toFixed(1)} ${topY} Z`);
+    } else {
+      const shift = (p) => [p[0], p[1] + dy];
+      const stTL = shift(d.tTL), stTR = shift(d.tTR), stBR = shift(d.tBR), stBL = shift(d.tBL);
+      const pts = (list) => list.map((p) => p[0].toFixed(1) + "," + p[1].toFixed(1)).join(" ");
+      const wA = d.isLeft ? [d.bTL, d.bBL, stBL, stTL] : [d.bBL, d.bBR, stBR, stBL];
+      const wB = d.isLeft ? [d.bBL, d.bBR, stBR, stBL] : [d.bBR, d.bTR, stTR, stBR];
+      d.wallA.setAttribute("points", pts(wA));
+      d.wallB.setAttribute("points", pts(wB));
+    }
+    d.topGrp.setAttribute("transform", `translate(0, ${dy.toFixed(2)})`);
+  }
+  function stepIsoAnim(now) {
+    isoAnimRaf = 0;
+    const dt = isoAnimLast ? Math.min(50, now - isoAnimLast) : 16;
+    isoAnimLast = now;
+    let moving = false;
+    for (const v of views) {
+      const d = v._iso;
+      if (!d) continue;
+      const target = v.lit ? 1 : 0;
+      if (Math.abs(d.t - target) < 0.01) {
+        if (d.t !== target) applyIsoT(d, target);
+      } else {
+        const step = dt / 70;
+        applyIsoT(d, target > d.t ? Math.min(1, d.t + step) : Math.max(0, d.t - step));
+        moving = true;
+      }
+    }
+    if (moving) isoAnimRaf = requestAnimationFrame(stepIsoAnim);
+    else isoAnimLast = 0;
+  }
+  function kickIsoAnim() {
+    if (!isoAnimRaf) isoAnimRaf = requestAnimationFrame(stepIsoAnim);
   }
 
   function changed(key) {

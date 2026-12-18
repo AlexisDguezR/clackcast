@@ -182,7 +182,6 @@ html, body {
   fill: var(--text);
   transition: fill 70ms ease-out;
 }
-.iso-key.on .iso-top-grp { transform: translateY(8px); }
 .iso-key.on .iso-wall-a {
   fill: color-mix(in srgb, var(--c, var(--accent)) 68%, #000);
   stroke: color-mix(in srgb, var(--c, var(--accent)) 35%, #000);
