@@ -2082,6 +2082,77 @@
     setPill("pill-pads", n ? "ok" : "wait", n === 0 ? t("pads.none") : n === 1 ? t("pads.one") : t("pads.many", { n }));
   }
 
+  let updateState = { status: "idle" };
+  let manualUpdateCheck = false;
+  let updateDismissed = false;
+
+  function renderUpdate() {
+    const btn = $("check-update");
+    const banner = $("update-banner");
+    const installBtn = $("update-install");
+    const st = updateState || { status: "idle" };
+    if (btn) {
+      btn.disabled = st.status === "checking" || st.status === "downloading";
+      btn.textContent = st.status === "checking" ? t("update.checking") : t("update.check");
+    }
+    if (!banner) return;
+    if ((st.status === "available" || st.status === "downloading") && !updateDismissed) {
+      $("update-title").textContent = t("update.available", { version: st.version || "" });
+      $("update-desc").textContent = t("update.availableDesc");
+      if (installBtn) {
+        installBtn.disabled = st.status === "downloading";
+        if (st.status === "downloading") {
+          const pct = st.total ? Math.min(100, Math.round((st.downloaded / st.total) * 100)) : null;
+          installBtn.textContent = pct != null ? t("update.downloadingPct", { pct }) : t("update.downloading");
+        } else {
+          installBtn.textContent = t("update.install");
+        }
+      }
+      banner.hidden = false;
+    } else {
+      banner.hidden = true;
+    }
+  }
+
+  function applyUpdateState(st) {
+    if (!st) return;
+    const prev = updateState?.status;
+    updateState = st;
+    if (st.status === "available") updateDismissed = false;
+    if (manualUpdateCheck && prev === "checking" && st.status !== "checking") {
+      manualUpdateCheck = false;
+      if (st.status === "up-to-date") showNotice(t("update.upToDate"));
+      else if (st.status === "error") showNotice(t("update.failed", { err: st.error || "unknown" }));
+    }
+    renderUpdate();
+  }
+
+  $("check-update")?.addEventListener("click", async () => {
+    manualUpdateCheck = true;
+    updateDismissed = false;
+    applyUpdateState({ status: "checking" });
+    try {
+      const st = await getJSON("/api/update/check", { method: "POST" });
+      applyUpdateState(st);
+    } catch (e) {
+      manualUpdateCheck = false;
+      applyUpdateState({ status: "error", error: e.message });
+    }
+  });
+
+  $("update-install")?.addEventListener("click", async () => {
+    try {
+      await fetch("/api/update/install", { method: "POST" });
+    } catch (e) {
+      showNotice(t("update.failed", { err: e.message }));
+    }
+  });
+
+  $("update-dismiss")?.addEventListener("click", () => {
+    updateDismissed = true;
+    renderUpdate();
+  });
+
   function handle(e) {
     if (learn) learnEvent(e);
     if (setup) setupEvent(e);
@@ -2096,6 +2167,9 @@
         break;
       case "lang":
         setLang(e.lang, { sync: false });
+        break;
+      case "update":
+        applyUpdateState(e.update);
         break;
       case "mappings":
         ClackMap.set(e.mappings);
@@ -2186,10 +2260,12 @@
       setLang(window.ClackI18n.lang, { sync: true });
     }
     renderLayoutsDir();
+    getJSON("/api/update").then(applyUpdateState).catch(() => {});
   }
 
   onChange(() => {
     updateLangPill();
+    renderUpdate();
     initEditorBar();
     renderTabs();
     resetDelete();

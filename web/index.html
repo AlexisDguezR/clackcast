@@ -13,6 +13,7 @@
       <img class="mark" src="/img/logo-128.png" alt="" width="36" height="36">
       <h1>Clackcast</h1>
       <span class="version" id="version"></span>
+      <button type="button" class="pill pill-btn update-btn" id="check-update" title="Check for updates" data-i18n="update.check" data-i18n-title="update.checkTitle">Check for updates</button>
     </div>
     <div class="pills">
       <span class="pill" id="pill-conn" data-state="wait" data-i18n="conn.connecting">Connecting…</span>
@@ -26,6 +27,17 @@
   <div class="banner" id="perm-banner" hidden>
     <strong data-i18n="perm.title">Keyboard needs permission.</strong>
     <span data-i18n-html="perm.body">macOS asked for <em>Input Monitoring</em>. Turn it on for Clackcast in System Settings → Privacy &amp; Security → Input Monitoring. Keys start showing up right after.</span>
+  </div>
+
+  <div class="banner update-banner" id="update-banner" hidden>
+    <div class="update-info">
+      <strong id="update-title"></strong>
+      <span id="update-desc" class="hint"></span>
+    </div>
+    <div class="update-actions">
+      <button type="button" id="update-install" data-i18n="update.install">Update &amp; restart</button>
+      <button type="button" class="quiet" id="update-dismiss" data-i18n="update.later">Later</button>
+    </div>
   </div>
 
   <main>

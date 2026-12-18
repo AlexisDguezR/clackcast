@@ -25,6 +25,19 @@
     "tester.btnTitle": "Open full keyboard, mouse & controller tester",
     "lang.title": "Language / Idioma",
 
+    // Updates
+    "update.check": "Check for updates",
+    "update.checkTitle": "Check for new versions of Clackcast",
+    "update.checking": "Checking…",
+    "update.upToDate": "Clackcast is up to date",
+    "update.available": "Clackcast v{version} is available",
+    "update.availableDesc": "A new version is ready to download and install.",
+    "update.install": "Update & restart",
+    "update.downloading": "Downloading…",
+    "update.downloadingPct": "Downloading… {pct}%",
+    "update.later": "Later",
+    "update.failed": "Update check failed: {err}",
+
     // Permission banner (macOS)
     "perm.title": "Keyboard needs permission.",
     "perm.body": "macOS asked for <em>Input Monitoring</em>. Turn it on for Clackcast in System Settings → Privacy &amp; Security → Input Monitoring. Keys start showing up right after.",
@@ -404,6 +417,19 @@
     "tester.btn": "Probador",
     "tester.btnTitle": "Abrir probador completo de teclado, mouse y controles",
     "lang.title": "Idioma / Language",
+
+    // Updates
+    "update.check": "Buscar actualizaciones",
+    "update.checkTitle": "Buscar nuevas versiones de Clackcast",
+    "update.checking": "Buscando…",
+    "update.upToDate": "Clackcast está actualizado",
+    "update.available": "Clackcast v{version} está disponible",
+    "update.availableDesc": "Hay una nueva versión lista para descargar e instalar.",
+    "update.install": "Actualizar y reiniciar",
+    "update.downloading": "Descargando…",
+    "update.downloadingPct": "Descargando… {pct}%",
+    "update.later": "Más tarde",
+    "update.failed": "Error al buscar actualizaciones: {err}",
 
     // Permission banner (macOS)
     "perm.title": "El teclado necesita permiso.",

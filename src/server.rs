@@ -21,6 +21,7 @@ use tokio::sync::broadcast::error::RecvError;
 use crate::hub::Hub;
 use crate::mappings;
 use crate::overlays::{self, Store};
+use crate::updater::Updater;
 
 #[derive(RustEmbed)]
 #[folder = "web/"]
@@ -34,6 +35,7 @@ struct AppState {
     show: Arc<dyn Fn() + Send + Sync>,
     /// Updates the tray menu language when the user switches EN/ES.
     on_lang: Arc<dyn Fn(&str) + Send + Sync>,
+    updater: Arc<Updater>,
     overlays: Arc<Store>,
     mappings: Arc<mappings::Store>,
 }
@@ -44,6 +46,7 @@ pub async fn serve(
     port: u16,
     show: Arc<dyn Fn() + Send + Sync>,
     on_lang: Arc<dyn Fn(&str) + Send + Sync>,
+    updater: Arc<Updater>,
 ) {
     listener.set_nonblocking(true).expect("nonblocking listener");
     let listener = tokio::net::TcpListener::from_std(listener)
@@ -58,6 +61,7 @@ pub async fn serve(
         port,
         show,
         on_lang,
+        updater,
         overlays: Arc::new(Store::load()),
         mappings: Arc::new(mappings::Store::load()),
     };
@@ -68,6 +72,9 @@ pub async fn serve(
         .route("/ws", get(ws_handler))
         .route("/api/info", get(info))
         .route("/api/lang", axum::routing::put(set_lang))
+        .route("/api/update", get(get_update))
+        .route("/api/update/check", post(check_update))
+        .route("/api/update/install", post(install_update))
         .route("/api/layouts", get(list_layouts).post(import_layout))
         .route("/api/layouts/export", post(export_layout))
         .route("/api/layouts/{id}", get(get_layout).delete(delete_layout))
@@ -344,6 +351,21 @@ async fn info(State(state): State<AppState>) -> impl IntoResponse {
         "lang": current_lang(),
         "langExplicit": lang_explicit(),
     }))
+}
+
+async fn get_update(State(state): State<AppState>) -> impl IntoResponse {
+    Json(state.updater.state())
+}
+
+async fn check_update(State(state): State<AppState>) -> impl IntoResponse {
+    Json(state.updater.check().await)
+}
+
+async fn install_update(State(state): State<AppState>) -> Response {
+    match state.updater.install().await {
+        Ok(()) => StatusCode::NO_CONTENT.into_response(),
+        Err(e) => (StatusCode::BAD_REQUEST, e).into_response(),
+    }
 }
 
 use overlays::valid_id;
