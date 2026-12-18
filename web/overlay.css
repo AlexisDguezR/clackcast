@@ -57,7 +57,7 @@ html, body {
 }
 
 .item .label {
-  font-size: calc(var(--u) * 0.34);
+  font-size: calc(var(--u) * 0.34 * var(--lscale, 1));
   line-height: 1;
   white-space: nowrap;
 }
@@ -76,7 +76,7 @@ html, body {
   width: 68%;
   height: 64%;
 }
-.item.small .label { font-size: calc(var(--u) * 0.24); }
+.item.small .label { font-size: calc(var(--u) * 0.24 * var(--lscale, 1)); }
 .item .count {
   margin-top: 4px;
   font-size: calc(var(--u) * 0.17);

@@ -143,6 +143,7 @@
     if (ed.bind != null) copy.bind = ed.bind;
     if (typeof ed.color === "string") copy.color = ed.color;
     if (typeof ed.face === "string") copy.face = ed.face;
+    if (typeof ed.fontScale === "number") copy.fontScale = ed.fontScale;
     if (typeof ed.shape === "string") copy.shape = ed.shape;
     if (typeof ed.trail === "boolean") copy.trail = ed.trail;
     if (typeof ed.trailDir === "string") copy.trailDir = ed.trailDir;
@@ -803,6 +804,16 @@
     });
     label.addEventListener("change", renderItemPanel);
     panel.append(field(t("item.label"), label, brandLabel ? t("item.labelBrandHint") : null));
+    if (type === "button") {
+      const kFontScale = el("input", { type: "range", min: 0.5, max: 2, step: 0.05, value: ed.fontScale ?? 1 });
+      const kFontVal = el("span", { className: "tag", textContent: Math.round((ed.fontScale ?? 1) * 100) + "%" });
+      kFontScale.addEventListener("input", () => {
+        const v = parseFloat(kFontScale.value);
+        kFontVal.textContent = Math.round(v * 100) + "%";
+        setEdit(selected, { fontScale: Math.abs(v - 1) < 0.01 ? null : v }, { redraw: false });
+      });
+      panel.append(el("label", { className: "row" }, el("span", { textContent: t("look.fontSize") }), el("span", { style: "display:flex;gap:8px;align-items:center" }, kFontScale, kFontVal)));
+    }
 
     // What it listens to
     if (type === "button") {
@@ -1086,6 +1097,7 @@
       if (ed.bind != null) out.bind = ed.bind;
       if (typeof ed.color === "string") out.color = ed.color;
       if (typeof ed.face === "string") out.face = ed.face;
+      if (typeof ed.fontScale === "number") out.fontScale = ed.fontScale;
       if (typeof ed.shape === "string") out.shape = ed.shape;
       if (typeof ed.trail === "boolean") out.trail = ed.trail;
       if (typeof ed.trailDir === "string") out.trailDir = ed.trailDir;
@@ -1678,6 +1690,15 @@
     });
     if (!layout?.art) look.append(el("label", { className: "row" }, el("span", { textContent: t("look.keyOpacity") }), alpha));
     look.append(colorRow(t("look.textColor"), "text", DEFAULTS.text));
+    const gFontScale = el("input", { type: "range", min: 0.5, max: 2, step: 0.05, value: st.fontScale ?? 1 });
+    const gFontVal = el("span", { className: "tag", textContent: Math.round((st.fontScale ?? 1) * 100) + "%" });
+    gFontScale.addEventListener("input", () => {
+      const v = parseFloat(gFontScale.value);
+      gFontVal.textContent = Math.round(v * 100) + "%";
+      st.fontScale = Math.abs(v - 1) < 0.01 ? undefined : v;
+      changed({ redraw: false });
+    });
+    look.append(el("label", { className: "row" }, el("span", { textContent: t("look.fontSize") }), el("span", { style: "display:flex;gap:8px;align-items:center" }, gFontScale, gFontVal)));
 
     const GOOGLE_FONTS = [
       "Inter", "Space Grotesk", "Outfit", "Plus Jakarta Sans", "Poppins", "Montserrat", "Roboto",

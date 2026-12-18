@@ -263,6 +263,7 @@
       if (ed.bind != null) item.bind = ed.bind;
       if (typeof ed.color === "string") { item.color = ed.color; item._ownColor = ed.color; }
       if (typeof ed.face === "string") item.face = ed.face;
+      if (typeof ed.fontScale === "number") item.fontScale = ed.fontScale;
       if (typeof ed.shape === "string") item.shape = ed.shape;
       if (typeof ed.trail === "boolean") item.trail = ed.trail;
       if (typeof ed.trailDir === "string") item.trailDir = ed.trailDir;
@@ -722,7 +723,8 @@
         const mat = isIsoLeft
           ? "matrix(0.866, -0.5, 0.866, 0.5, 0, 0)"
           : "matrix(0.866, 0.5, -0.866, 0.5, 0, 0)";
-        const fSize = Math.round(unit * (item.small || h < 0.75 ? 0.22 : 0.31));
+        const fScale = (item.fontScale ?? 1) * (st.fontScale ?? 1);
+        const fSize = Math.round(unit * (item.small || h < 0.75 ? 0.22 : 0.31) * fScale);
         if (item.shape === "round") {
           const R = Math.min(kw, kh) * 0.48;
           const rx = +(R * 1.2247).toFixed(1);
@@ -785,6 +787,8 @@
           img.draggable = false;
           el.appendChild(img);
         }
+        const fScale = (item.fontScale ?? 1) * (st.fontScale ?? 1);
+        if (fScale !== 1) el.style.setProperty("--lscale", String(fScale));
         view.label = document.createElement("span");
         view.label.className = "label";
         el.appendChild(view.label);
