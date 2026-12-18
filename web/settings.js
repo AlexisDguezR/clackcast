@@ -1579,21 +1579,36 @@
     look.append(colorRow(t("look.pressedColor"), "accent", theme.accent || DEFAULTS.accent));
     if (!layout?.art) {
       look.append(colorRow(t("look.keyColor"), "cap", DEFAULTS.cap));
+      const keyAngleSel = el("select", {},
+        el("option", { value: "straight", textContent: t("look.keyAngleStraight") }),
+        el("option", { value: "iso-l", textContent: t("look.keyStyleIsoL") }),
+        el("option", { value: "iso-r", textContent: t("look.keyStyleIsoR") }));
+      const curAngle = st.keyAngle || (st.keyStyle === "iso-l" || st.keyStyle === "iso-r" ? st.keyStyle : "straight");
+      keyAngleSel.value = ["iso-l", "iso-r"].includes(curAngle) ? curAngle : "straight";
+      keyAngleSel.addEventListener("change", () => {
+        st.keyAngle = keyAngleSel.value === "straight" ? undefined : keyAngleSel.value;
+        if (st.keyStyle === "iso-l" || st.keyStyle === "iso-r") delete st.keyStyle;
+        changed({ redraw: false });
+      });
+      look.append(el("label", { className: "row" }, el("span", { textContent: t("look.keyAngle") }), keyAngleSel));
+
       const keyStyleSel = el("select", {},
         el("option", { value: "flat", textContent: t("look.keyStyleFlat") }),
         el("option", { value: "keycap", textContent: t("look.keyStyleKeycap") }),
-        el("option", { value: "iso-l", textContent: t("look.keyStyleIsoL") }),
-        el("option", { value: "iso-r", textContent: t("look.keyStyleIsoR") }),
         el("option", { value: "pudding", textContent: t("look.keyStylePudding") }),
         el("option", { value: "glass", textContent: t("look.keyStyleGlass") }),
         el("option", { value: "neon", textContent: t("look.keyStyleNeon") }),
         el("option", { value: "pixel", textContent: t("look.keyStylePixel") }));
-      keyStyleSel.value = ["keycap", "iso-l", "iso-r", "pudding", "glass", "neon", "pixel"].includes(st.keyStyle) ? st.keyStyle : "flat";
+      keyStyleSel.value = ["keycap", "pudding", "glass", "neon", "pixel"].includes(st.keyStyle) ? st.keyStyle : "flat";
       keyStyleSel.addEventListener("change", () => {
         st.keyStyle = keyStyleSel.value === "flat" ? undefined : keyStyleSel.value;
         changed({ redraw: false });
       });
       look.append(el("label", { className: "row" }, el("span", { textContent: t("look.keyStyle") }), keyStyleSel));
+      look.append(toggle(t("look.moldedLegend"), !!st.moldedLegend, (on) => {
+        st.moldedLegend = on || undefined;
+        changed({ redraw: false });
+      }));
       look.append(toggle(t("look.tapRipple"), !!st.tapRipple, (on) => {
         st.tapRipple = on || undefined;
         changed({ redraw: false });

@@ -281,6 +281,91 @@ html, body {
   animation: clack-ripple 240ms ease-out forwards;
 }
 
+/* Molded / double-shot legend bevel + shine-through */
+.board.molded-legend .item:not(.stat):not(.stick):not(.bar):not([class*="shape-mouse-"]) .label {
+  background: linear-gradient(180deg, #ffffff 0%, color-mix(in srgb, var(--text) 72%, #8b82a8) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 -1px 0 rgba(0, 0, 0, 0.65)) drop-shadow(0 1px 0 rgba(255, 255, 255, 0.2));
+}
+.board.molded-legend .item.on:not(.stat):not(.stick):not(.bar):not([class*="shape-mouse-"]) .label {
+  background: none;
+  color: #ffffff;
+  filter: drop-shadow(0 0 6px rgba(255, 255, 255, 0.8)) drop-shadow(0 -1px 0 rgba(0, 0, 0, 0.35));
+}
+.board.molded-legend .iso-txt {
+  filter: drop-shadow(0 -0.8px 0 rgba(0, 0, 0, 0.7)) drop-shadow(0 0.8px 0 rgba(255, 255, 255, 0.22));
+}
+.board.molded-legend .iso-key.on .iso-txt {
+  filter: drop-shadow(0 0 5px rgba(255, 255, 255, 0.85)) drop-shadow(0 -0.8px 0 rgba(0, 0, 0, 0.35));
+}
+
+/* Isometric + Finish combinations */
+.board.style-pudding .iso-wall-a {
+  fill: color-mix(in srgb, var(--c, var(--accent)) 58%, rgba(255, 255, 255, 0.14));
+  stroke: color-mix(in srgb, var(--c, var(--accent)) 75%, transparent);
+}
+.board.style-pudding .iso-wall-b {
+  fill: color-mix(in srgb, var(--c, var(--accent)) 42%, rgba(255, 255, 255, 0.1));
+  stroke: color-mix(in srgb, var(--c, var(--accent)) 65%, transparent);
+}
+.board.style-pudding .iso-top {
+  fill: color-mix(in srgb, var(--cap) 94%, #000);
+  stroke: color-mix(in srgb, var(--c, var(--accent)) 65%, white);
+}
+.board.style-pudding .iso-key.on .iso-wall-a {
+  fill: color-mix(in srgb, var(--c, var(--accent)) 85%, white);
+}
+.board.style-pudding .iso-key.on .iso-wall-b {
+  fill: color-mix(in srgb, var(--c, var(--accent)) 70%, #000);
+}
+
+.board.style-glass .iso-wall-a {
+  fill: color-mix(in srgb, var(--cap) 38%, rgba(255, 255, 255, 0.08));
+  stroke: rgba(255, 255, 255, 0.22);
+}
+.board.style-glass .iso-wall-b {
+  fill: color-mix(in srgb, var(--cap) 26%, rgba(255, 255, 255, 0.05));
+  stroke: rgba(255, 255, 255, 0.18);
+}
+.board.style-glass .iso-top {
+  fill: color-mix(in srgb, var(--cap) 45%, rgba(255, 255, 255, 0.16));
+  stroke: rgba(255, 255, 255, 0.35);
+}
+.board.style-glass .iso-key.on .iso-top {
+  fill: color-mix(in srgb, var(--c, var(--accent)) 60%, rgba(255, 255, 255, 0.2));
+  stroke: rgba(255, 255, 255, 0.75);
+}
+
+.board.style-neon .iso-wall-a,
+.board.style-neon .iso-wall-b {
+  fill: rgba(10, 10, 16, 0.45);
+  stroke: color-mix(in srgb, var(--c, var(--accent)) 75%, transparent);
+}
+.board.style-neon .iso-top {
+  fill: rgba(10, 10, 16, 0.65);
+  stroke: color-mix(in srgb, var(--c, var(--accent)) 85%, white);
+  filter: drop-shadow(0 0 4px color-mix(in srgb, var(--c, var(--accent)) 55%, transparent));
+}
+.board.style-neon .iso-txt {
+  fill: color-mix(in srgb, var(--c, var(--accent)) 75%, white);
+}
+.board.style-neon .iso-key.on .iso-top {
+  fill: color-mix(in srgb, var(--c, var(--accent)) 35%, transparent);
+  stroke: #ffffff;
+  filter: drop-shadow(0 0 10px color-mix(in srgb, var(--c, var(--accent)) 95%, transparent));
+}
+.board.style-neon .iso-key.on .iso-txt { fill: #ffffff; }
+
+.board.style-pixel .iso-top-grp,
+.board.style-pixel .iso-wall-a,
+.board.style-pixel .iso-wall-b,
+.board.style-pixel .iso-top {
+  transition-timing-function: steps(2);
+  transition-duration: 40ms;
+}
+
 /* Meters: triggers, whammy */
 .item.bar { overflow: hidden; border-bottom-width: 2px; }
 .item.bar .fill {

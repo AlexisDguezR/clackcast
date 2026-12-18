@@ -327,13 +327,15 @@
         else it.x = mirrorX(it.x || 0, it.w || 1);
       }
     }
-    const isoMode = !art && (st.keyStyle === "iso-l" || st.keyStyle === "iso-r") ? st.keyStyle : null;
+    const rawAngle = st.keyAngle || (st.keyStyle === "iso-l" || st.keyStyle === "iso-r" ? st.keyStyle : null);
+    const isoMode = !art && (rawAngle === "iso-l" || rawAngle === "iso-r") ? rawAngle : null;
     const cssStyle = ["keycap", "pudding", "glass", "neon", "pixel"].includes(st.keyStyle) ? st.keyStyle : "";
     board.className = "board"
       + (layout.skin ? " skin-" + layout.skin : "")
       + (config?.style?.hideRest ? " hide-rest" : "")
       + (cssStyle ? " style-" + cssStyle : "")
       + (isoMode ? " style-" + isoMode : "")
+      + (st.moldedLegend ? " molded-legend" : "")
       + (st.tapRipple ? " tap-ripple" : "")
       + (flip ? " flipped" : "");
     board.dataset.minX = String(minX);
