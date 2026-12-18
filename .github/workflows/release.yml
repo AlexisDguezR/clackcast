@@ -1,0 +1,251 @@
+name: Release
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  version:
+    # Skip the version-bump commit pushed by this workflow itself.
+    if: github.event_name == 'workflow_dispatch' || !contains(github.event.head_commit.message, '[skip ci]')
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.bump.outputs.version }}
+      tag: ${{ steps.bump.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Verify frontend syntax
+        run: node --check web/overlay.js web/settings.js web/tester.js web/map.js
+
+      - name: Compute next version and bump manifests
+        id: bump
+        run: |
+          node -e '
+            const fs = require("fs");
+            const { execSync } = require("child_process");
+
+            const parse = (v) => v.replace(/^v/, "").split(".").map(Number);
+            const cmp = (a, b) => {
+              for (let i = 0; i < 3; i++) {
+                if ((a[i] || 0) !== (b[i] || 0)) return (a[i] || 0) - (b[i] || 0);
+              }
+              return 0;
+            };
+
+            const tags = execSync("git tag --list \"v*.*.*\" --sort=-v:refname", { encoding: "utf8" })
+              .split(/\r?\n/)
+              .map((t) => t.trim())
+              .filter((t) => /^v\d+\.\d+\.\d+$/.test(t));
+
+            const confPath = "tauri.conf.json";
+            const conf = JSON.parse(fs.readFileSync(confPath, "utf8"));
+            const confVer = parse(conf.version);
+            const latestTag = tags.length ? parse(tags[0]) : null;
+
+            let next;
+            if (!latestTag || cmp(confVer, latestTag) > 0) {
+              // Use the manually bumped version in tauri.conf.json (e.g. 0.1.0, 0.2.0, 1.0.0).
+              next = confVer;
+            } else {
+              // Auto-increment patch from the latest tag (e.g. 0.1.0 -> 0.1.1).
+              next = [latestTag[0], latestTag[1], latestTag[2] + 1];
+            }
+
+            const version = next.join(".");
+            const tag = `v${version}`;
+
+            conf.version = version;
+            fs.writeFileSync(confPath, JSON.stringify(conf, null, 2) + "\n");
+
+            const cargoPath = "Cargo.toml";
+            const cargo = fs.readFileSync(cargoPath, "utf8")
+              .replace(/^version = "[^"]+"/m, `version = "${version}"`);
+            fs.writeFileSync(cargoPath, cargo);
+
+            if (fs.existsSync("Cargo.lock")) {
+              const lock = fs.readFileSync("Cargo.lock", "utf8")
+                .replace(/(name = "clackcast"\r?\nversion = )"[^"]+"/, `$1"${version}"`);
+              fs.writeFileSync("Cargo.lock", lock);
+            }
+
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, `version=${version}\ntag=${tag}\n`);
+            console.log(`Releasing ${tag}`);
+          '
+
+      # Nothing is tagged until both changelogs say what this release changes.
+      - name: Check the changelog
+        run: node scripts/check-changelog.mjs "${{ steps.bump.outputs.tag }}"
+
+      - name: Commit version bump, tag, and create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.bump.outputs.tag }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if ! git diff --quiet; then
+            git add tauri.conf.json Cargo.toml Cargo.lock
+            git commit -m "Release ${TAG} [skip ci]"
+            git push origin HEAD:main
+          fi
+          git tag "${TAG}"
+          git push origin "${TAG}"
+          node -e '
+            const fs = require("fs");
+            const section = (file, name) => {
+              const text = fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "";
+              const lines = text.split(/\r?\n/);
+              const start = lines.findIndex((l) => { const h = l.trim(); return h === `## ${name}` || h.startsWith(`## ${name} `); });
+              if (start < 0) return "";
+              const end = lines.findIndex((l, i) => i > start && /^## /.test(l));
+              return lines.slice(start + 1, end < 0 ? undefined : end).join("\n").trim();
+            };
+            const changes = (file) => section(file, process.env.TAG) || section(file, "Unreleased");
+            const en = changes("CHANGELOG.md");
+            const es = changes("CHANGELOG.es.md");
+            const install = [
+              "### Install",
+              "- **macOS (`.dmg`)**: Drag **Clackcast** into **Applications**. If macOS says *\"Clackcast is damaged and can\u0027t be opened\"*, run once in Terminal:",
+              "  ```sh",
+              "  xattr -cr /Applications/Clackcast.app",
+              "  ```",
+              "- **Windows (`-setup.exe`)**: Run the installer (if SmartScreen appears, click **More info → Run anyway**).",
+            ].join("\n");
+            const notes = (en ? `### What\u0027s new\n${en}\n\n` : "") + (es ? `### Novedades\n${es}\n\n` : "") + install + "\n";
+            fs.writeFileSync(process.env.RUNNER_TEMP + "/notes.md", notes);
+          '
+          gh release create "${TAG}" \
+            --title "Clackcast ${TAG}" \
+            --generate-notes \
+            --notes-file "${RUNNER_TEMP}/notes.md"
+
+  # Keep develop ahead of the release: merge the release into it (its
+  # version commit and tag) and, unless develop already holds a higher
+  # version, move it to the next patch.
+  bump-develop:
+    needs: version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: develop
+          fetch-depth: 0
+
+      - name: Merge the release into develop and bump its version
+        env:
+          TAG: ${{ needs.version.outputs.tag }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch origin tag "${TAG}" --no-tags
+          if ! git merge --no-edit "${TAG}" -m "Merge ${TAG} into develop [skip ci]"; then
+            git merge --abort
+            echo "::warning::Merging ${TAG} into develop conflicted; merge main into develop by hand. Bumping the version only."
+          fi
+          node -e '
+            const fs = require("fs");
+            const released = process.env.TAG.replace(/^v/, "").split(".").map(Number);
+            const confPath = "tauri.conf.json";
+            const conf = JSON.parse(fs.readFileSync(confPath, "utf8"));
+            const dev = conf.version.split(".").map(Number);
+            const ahead = dev[0] !== released[0] ? dev[0] > released[0] : dev[1] !== released[1] ? dev[1] > released[1] : dev[2] > released[2];
+            if (ahead) {
+              console.log(`develop is already at ${conf.version}, ahead of ${process.env.TAG}`);
+              process.exit(0);
+            }
+            const version = [released[0], released[1], released[2] + 1].join(".");
+            conf.version = version;
+            fs.writeFileSync(confPath, JSON.stringify(conf, null, 2) + "\n");
+            const cargoPath = "Cargo.toml";
+            fs.writeFileSync(cargoPath, fs.readFileSync(cargoPath, "utf8").replace(/^version = "[^"]+"/m, `version = "${version}"`));
+            if (fs.existsSync("Cargo.lock")) {
+              const lock = fs.readFileSync("Cargo.lock", "utf8")
+                .replace(/(name = "clackcast"\r?\nversion = )"[^"]+"/, `$1"${version}"`);
+              fs.writeFileSync("Cargo.lock", lock);
+            }
+            fs.writeFileSync(process.env.RUNNER_TEMP + "/next-version", version);
+            console.log(`develop moves to ${version}`);
+          '
+          NEXT="$(cat "${RUNNER_TEMP}/next-version" 2>/dev/null || true)"
+          if [ -n "${NEXT}" ]; then
+            git add tauri.conf.json Cargo.toml Cargo.lock
+            git commit -m "Start ${NEXT} on develop [skip ci]"
+          fi
+          git push origin HEAD:develop
+
+  build-windows:
+    needs: version
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.version.outputs.tag }}
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Build Windows installer (NSIS)
+        run: npx --yes @tauri-apps/cli@2 build --bundles nsis
+
+      - name: Upload Windows installer and checksums
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.version.outputs.tag }}
+        shell: bash
+        run: |
+          shopt -s nullglob
+          files=(target/release/bundle/nsis/*-setup.exe target/release/clackcast.exe)
+          if [ ${#files[@]} -lt 2 ]; then
+            echo "Missing Windows NSIS installer or clackcast.exe!" >&2
+            exit 1
+          fi
+          sha256sum "${files[@]}" > SHA256SUMS-windows.txt
+          gh release upload "${TAG}" "${files[@]}" SHA256SUMS-windows.txt --clobber
+
+  build-macos:
+    needs: version
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.version.outputs.tag }}
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Build macOS DMG
+        run: npx --yes @tauri-apps/cli@2 build --bundles app,dmg
+
+      - name: Upload macOS DMG and checksums
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.version.outputs.tag }}
+        run: |
+          shopt -s nullglob
+          files=(target/release/bundle/dmg/*.dmg)
+          if [ ${#files[@]} -lt 1 ]; then
+            echo "No macOS DMG found!" >&2
+            exit 1
+          fi
+          shasum -a 256 "${files[@]}" > SHA256SUMS-macos.txt
+          gh release upload "${TAG}" "${files[@]}" SHA256SUMS-macos.txt --clobber

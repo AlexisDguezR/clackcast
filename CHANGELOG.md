@@ -1,0 +1,13 @@
+# Changelog
+
+## v0.1.0 · 2026-12-17
+
+First public release of **Clackcast** — a lightweight desktop input overlay for streamers with live OBS Browser Source links.
+
+- **Desktop app & system tray**: Single-instance Tauri app for macOS and Windows with branded DMG / NSIS installers (including automatic Visual C++ Redistributable check on Windows) and one-click OBS WebSocket source setup.
+- **Inputs & devices**: Global keyboard, mouse, Xbox/PlayStation/Switch/generic controllers, Clone Hero / Rock Band guitars (with left-handed flip, rocking strum bar, whammy, and guided button setup), and drum kits.
+- **Live overlay editor**:
+  - Layout picker with live previews, **Record 30s** auto-layout (preserving keyboard row alignment + auto-adding a mouse silhouette), and custom `.json` layout import/export/delete.
+  - Snap guides, align & spread toolbar, undo/redo (`Ctrl/Cmd+Z`, `Ctrl/Cmd+Shift+Z`), drag-to-select, multi-select resize bounding box, and right-click context menu with submenus.
+  - Per-key and global customization for colors, opacity, key size/shape, custom PNG/WebP controller skins, and key trails (direction, speed, length, color, and pill/bar shapes).
+- **Input Tester**: Built-in keyboard & controller tester with Mac/Windows key labels, Latin American layout support, and hold-until-reset highlighting.
