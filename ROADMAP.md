@@ -39,7 +39,7 @@ ideas for later.
 |---|---|---|
 | 1 | **Test on Windows**: keyboard, mouse, a controller, the guitar | Nothing has run on the real target PC yet |
 | 2 | **Pictures check on stream**: see the Xbox, PS5, PS4 and guitar pictures in OBS with real input | Redrawn from references; still to be seen live |
-| 3 | **"Press each button" setup** for guitars, drums and unknown controllers. Saves a mapping per device | PS3, Rock Band 4 and Wii adapters report buttons differently. Starts with the user's Guitar Hero Les Paul |
+| 3 | **"Press each button" setup**: guitar version built (2026-12-17), test with the real Les Paul on Windows. Drums next | PS3, Rock Band 4 and Wii adapters report buttons differently |
 | 4 | **Start with Windows** option + **auto-updates** (like CutStream) | So it's always there and up to date without reinstalling |
 | 5 | **Drums picture polish** (first version added by Antigravity; not yet measured from a reference) | Match the guitar and controller pictures |
 

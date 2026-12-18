@@ -319,6 +319,36 @@ select {
 }
 .capture-box h2 { font-size: 20px; }
 
+/* ---------- "Set up buttons" ---------- */
+
+.setup-box { width: min(440px, calc(100vw - 40px)); }
+.setup-device { color: var(--muted); font-size: 13px; margin: 0; }
+.setup-progress { display: flex; gap: 5px; }
+.setup-progress span { width: 18px; height: 5px; border-radius: 3px; background: var(--surface-2); }
+.setup-progress span.done { background: var(--accent); }
+.setup-progress span.skipped { background: color-mix(in srgb, var(--muted) 45%, transparent); }
+.setup-progress span.now { background: var(--text); }
+.setup-swatch {
+  width: 64px; height: 64px;
+  border-radius: 14px;
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 5px var(--c, var(--accent));
+  display: grid; place-items: center;
+  font-size: 26px; font-weight: 700; color: var(--c, var(--text));
+}
+.setup-swatch.got { background: var(--c, var(--accent)); color: #fff; animation: pop 160ms ease-out; }
+.setup-got { min-height: 1.4em; margin: 0; font-size: 14px; color: var(--ok); }
+.setup-got.warn { color: var(--warn); }
+.setup-summary { list-style: none; margin: 0; padding: 0; width: 100%; display: grid; gap: 4px; font-size: 14px; text-align: left; }
+.setup-summary[hidden] { display: none; }
+.setup-summary li { display: flex; justify-content: space-between; gap: 12px; padding: 6px 10px; background: var(--surface-2); border-radius: 8px; }
+.setup-summary .muted { color: var(--muted); }
+.setup-actions { display: flex; gap: 8px; align-items: center; margin-top: 6px; flex-wrap: wrap; justify-content: center; }
+.devices .device-actions { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin-top: 6px; }
+.devices .device-actions button { padding: 5px 10px; font-size: 13px; white-space: nowrap; }
+.devices .device-actions button.link { padding: 5px 0; }
+.devices .set { color: var(--ok); font-size: 12.5px; white-space: nowrap; }
+
 /* ---------- side panels ---------- */
 
 .panel {

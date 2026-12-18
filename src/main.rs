@@ -4,6 +4,7 @@
 mod app;
 mod hub;
 mod input;
+mod mappings;
 mod overlays;
 mod server;
 

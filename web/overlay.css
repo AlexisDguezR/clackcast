@@ -133,16 +133,20 @@ html, body {
 }
 
 /* Settings preview (edit=1): click a piece to edit it. */
-.item.pickable { cursor: pointer; }
+.item.pickable { cursor: grab; }
+.item.pickable.dragging { cursor: grabbing; }
 .item.pickable:hover { outline: 2px solid rgba(255, 255, 255, 0.45); outline-offset: 3px; }
 .item.selected,
 .item.selected:hover { outline: 3px solid #fff; outline-offset: 3px; }
 .item.ghost { opacity: 0.22; border-style: dashed; }
+.hide-rest .item:not(.on):not(.stat) { opacity: 0; }
+.hide-rest .item.pickable:not(.on):not(.stat) { opacity: 0.35; }
 
 /* ---------- controller pictures (layout "skin": "pad") ---------- */
 
 .art { position: absolute; pointer-events: none; }
-.art svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.art svg,
+.art img { display: block; width: 100%; height: 100%; overflow: visible; object-fit: contain; }
 .art .body { fill: var(--body); stroke: rgba(255, 255, 255, 0.07); stroke-width: 3; }
 .art .panel { fill: color-mix(in srgb, var(--body) 86%, white); }
 .art .seam { fill: none; stroke: rgba(255, 255, 255, 0.09); stroke-width: 3; }

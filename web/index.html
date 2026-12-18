@@ -97,6 +97,25 @@
     </div>
   </div>
 
+  <div class="capture" id="setup" hidden>
+    <div class="capture-box setup-box" role="dialog" aria-modal="true" aria-labelledby="setup-title">
+      <p class="setup-device" id="setup-device"></p>
+      <div class="setup-progress" id="setup-progress" aria-hidden="true"></div>
+      <div class="setup-swatch" id="setup-swatch" aria-hidden="true"></div>
+      <h2 id="setup-title">Press the green fret</h2>
+      <p class="hint" id="setup-hint"></p>
+      <p class="setup-got" id="setup-got" role="status" aria-live="polite"></p>
+      <ul class="setup-summary" id="setup-summary" hidden></ul>
+      <div class="setup-actions">
+        <button type="button" class="quiet" id="setup-back">Back</button>
+        <button type="button" class="quiet" id="setup-skip">Skip</button>
+        <button type="button" id="setup-save" hidden>Save</button>
+        <button type="button" class="link" id="setup-cancel">Cancel (Esc)</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/mapping.js"></script>
   <script src="/settings.js"></script>
 </body>
 </html>

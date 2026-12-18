@@ -179,8 +179,16 @@
   // ---------- preview <-> page ----------
 
   addEventListener("message", (ev) => {
-    if (ev.origin !== location.origin || ev.data?.clackcast !== "pick") return;
-    select(ev.data.index);
+    if (ev.origin !== location.origin) return;
+    if (ev.data?.clackcast === "pick") {
+      select(ev.data.index);
+    } else if (ev.data?.clackcast === "move") {
+      const ed = edit(ev.data.index);
+      ed.x = ev.data.x;
+      ed.y = ev.data.y;
+      changed({ redraw: false });
+      select(ev.data.index);
+    }
   });
 
   function select(index) {
@@ -387,6 +395,42 @@
       look.append(el("label", { className: "row" }, el("span", { textContent: "Button labels" }), brand));
     }
 
+    const fileInput = el("input", { type: "file", accept: ".png,.webp,.jpg,.jpeg,.svg", hidden: true });
+    fileInput.addEventListener("change", async () => {
+      const file = fileInput.files?.[0];
+      if (!file) return;
+      const res = await fetch("/api/art", {
+        method: "POST",
+        headers: { "x-filename": file.name },
+        body: file,
+      });
+      if (res.ok) {
+        const data = await res.json();
+        st.art = data.src;
+        changed();
+      }
+      fileInput.value = "";
+    });
+    const pickImg = el("button", { type: "button", className: "btn", textContent: st.art ? "Change image" : "Upload PNG" });
+    pickImg.addEventListener("click", () => fileInput.click());
+    const imgControls = el("span", { style: "display:flex;gap:6px;align-items:center" }, fileInput, pickImg);
+    if (st.art) {
+      const clearImg = el("button", { type: "button", className: "link", textContent: "Clear" });
+      clearImg.addEventListener("click", () => {
+        delete st.art;
+        changed();
+      });
+      imgControls.append(clearImg);
+    }
+    look.append(el("div", { className: "row" }, el("span", { textContent: "Controller image" }), imgControls));
+
+    const hideRest = el("input", { type: "checkbox", checked: !!st.hideRest });
+    hideRest.addEventListener("change", () => {
+      st.hideRest = hideRest.checked || undefined;
+      changed({ redraw: false });
+    });
+    look.append(el("label", { className: "row" }, el("span", { textContent: "Hide unpressed buttons" }), hideRest));
+
     if (Object.keys(st).some((k) => st[k] != null) || current.brand) {
       const reset = el("button", { type: "button", className: "link", textContent: "Reset look" });
       reset.addEventListener("click", () => {
@@ -443,6 +487,7 @@
   $("capture-cancel").addEventListener("pointerdown", () => (cancelPointerAt = performance.now()));
   $("capture-cancel").addEventListener("click", () => endCapture(null));
   document.addEventListener("keydown", (e) => {
+    if (setup && e.code === "Escape") return closeSetup();
     if (!capture) return;
     e.preventDefault();
     if (e.code === "Escape") endCapture(null);
@@ -476,15 +521,197 @@
       }, 120);
       return;
     }
-    if (e.t === "pad" && e.down) bind = "pad:" + e.btn;
-    if (e.t === "jbtn" && e.down) bind = "jbtn:" + e.btn;
-    if (e.t === "jhat" && dirs[e.v]) bind = `jhat:${e.hat}:${dirs[e.v]}`;
-    if ((e.t === "axis" || e.t === "jaxis") && Math.abs(e.v) > 0.6) {
-      bind = `${e.t}:${e.axis}${e.v > 0 ? ">0.5" : "<-0.5"}`;
+    // Controllers: after their button setup, so a guitar binds as "green fret".
+    for (const r of ClackMap.translate(e, devices.get(e.id))) {
+      if (bind) break;
+      if (r.v === undefined) {
+        if (r.down) bind = r.key;
+      } else if (Math.abs(r.v) > 0.6) {
+        bind = `${r.key}${r.v > 0 ? ">0.5" : "<-0.5"}`;
+      }
     }
     if (bind === "") endCapture(null);
     else if (bind) endCapture(bind);
   }
+
+  // ---------- "Set up buttons": press each part of the guitar once ----------
+
+  // `to` is the name the guitar layouts use for that part.
+  const GUITAR_STEPS = [
+    { to: "pad:south", name: "Green fret", color: "#2fd35a", accept: "button" },
+    { to: "pad:east", name: "Red fret", color: "#ff3b3b", accept: "button" },
+    { to: "pad:north", name: "Yellow fret", color: "#ffd32a", accept: "button" },
+    { to: "pad:west", name: "Blue fret", color: "#2f8cff", accept: "button" },
+    { to: "pad:leftshoulder", name: "Orange fret", color: "#ff8a1f", accept: "button" },
+    { to: "pad:dpdown", name: "Strum down", glyph: "↓", accept: "either", hint: "Strum down once." },
+    { to: "pad:dpup", name: "Strum up", glyph: "↑", accept: "either", hint: "Strum up once." },
+    { to: "axis:rightx", name: "Whammy", glyph: "〰", color: "#a77bff", accept: "axis", hint: "Push the whammy bar all the way, then let it go." },
+    { to: "pad:back", name: "Star power", glyph: "★", color: "#5ee7ff", accept: "either", hint: "Tilt the guitar up and back down, or press the star power button." },
+    { to: "pad:start", name: "Start", glyph: "+", accept: "button", hint: "The start / pause button." },
+  ];
+
+  let setup = null; // { device, key, steps, i, picks: [], axes: Map, busy }
+
+  function rawName(key) {
+    const [kind, a, b] = key.split(":");
+    if (kind === "pad") return prettyBind(key);
+    if (kind === "axis") return "Controller " + a;
+    if (kind === "jbtn") return "Button " + a;
+    if (kind === "jhat") return `Hat ${a} ${b}`;
+    if (kind === "jaxis") return "Axis " + a;
+    return key;
+  }
+
+  function openSetup(device) {
+    const key = ClackMap.deviceKey(device);
+    setup = { device, key, steps: GUITAR_STEPS, i: 0, picks: [], axes: new Map(), busy: false };
+    $("setup-device").textContent = device.name;
+    $("setup").hidden = false;
+    showStep();
+    $("setup-skip").focus();
+  }
+
+  function closeSetup() {
+    setup = null;
+    $("setup").hidden = true;
+  }
+
+  function showStep() {
+    const { steps, i, picks } = setup;
+    const done = i >= steps.length;
+    $("setup-progress").replaceChildren(
+      ...steps.map((_, n) => el("span", { className: n === i ? "now" : n < i ? (picks[n] ? "done" : "skipped") : "" })),
+    );
+    $("setup-got").textContent = "";
+    $("setup-got").className = "setup-got";
+    $("setup-summary").hidden = !done;
+    $("setup-swatch").hidden = done;
+    $("setup-skip").hidden = done;
+    $("setup-save").hidden = !done;
+    $("setup-back").disabled = i === 0;
+    setup.axes = new Map();
+    if (done) {
+      $("setup-title").textContent = "All set!";
+      $("setup-hint").textContent = "Check the list, then save. Every overlay uses it right away.";
+      $("setup-summary").replaceChildren(
+        ...steps.map((st, n) =>
+          el("li", {},
+            el("span", { textContent: st.name }),
+            el("span", { className: picks[n] ? "" : "muted", textContent: picks[n] ? rawName(picks[n].src) : "skipped" }),
+          ),
+        ),
+      );
+      $("setup-save").focus();
+      return;
+    }
+    const st = steps[i];
+    const sw = $("setup-swatch");
+    sw.className = "setup-swatch";
+    sw.style.setProperty("--c", st.color || "var(--accent)");
+    sw.textContent = st.glyph || "";
+    $("setup-title").textContent = st.accept === "axis" ? st.name : "Press: " + st.name;
+    $("setup-hint").textContent = st.hint || "Press it once on the guitar.";
+  }
+
+  function pickStep(pick, label) {
+    const st = setup.steps[setup.i];
+    setup.picks[setup.i] = pick;
+    setup.busy = true;
+    $("setup-swatch").classList.add("got");
+    $("setup-got").textContent = "Got it: " + label;
+    setTimeout(() => {
+      if (!setup) return;
+      setup.busy = false;
+      setup.i++;
+      showStep();
+    }, st.accept === "axis" ? 300 : 550);
+  }
+
+  function setupEvent(e) {
+    if (!setup || setup.busy || e.id !== setup.device.id) return;
+    const st = setup.steps[setup.i];
+    if (!st) return;
+    for (const r of ClackMap.raw(e)) {
+      if (r.v === undefined) {
+        if (!r.down || st.accept === "axis") continue;
+        const used = setup.picks.findIndex((p, n) => p && n !== setup.i && p.src === r.key);
+        if (used >= 0) {
+          $("setup-got").textContent = `That one is already ${setup.steps[used].name}. Press a different one, or Skip.`;
+          $("setup-got").className = "setup-got warn";
+          continue;
+        }
+        return pickStep({ src: r.key, to: st.to }, rawName(r.key));
+      }
+      // Axes: wait for a big swing that comes back to where it started
+      // (pushed and let go), so a shaky tilt sensor can't pick itself.
+      if (st.accept === "button") continue;
+      let a = setup.axes.get(r.key);
+      if (!a) setup.axes.set(r.key, (a = { first: r.v, min: r.v, max: r.v }));
+      a.min = Math.min(a.min, r.v);
+      a.max = Math.max(a.max, r.v);
+      a.last = r.v;
+      clearTimeout(a.timer);
+      if (a.max - a.min > 0.6) {
+        if (Math.abs(r.v - a.first) > 0.25) {
+          $("setup-got").textContent = "Now let it go…";
+          $("setup-got").className = "setup-got";
+        }
+        a.timer = setTimeout(() => settleAxis(r.key, st), 250);
+      }
+    }
+  }
+
+  function settleAxis(key, st) {
+    const a = setup?.axes.get(key);
+    if (!a || setup.steps[setup.i] !== st || setup.busy) return;
+    if (Math.abs(a.last - a.first) > 0.25) return; // still held down
+    const rest = a.last;
+    const at = Math.abs(a.max - rest) >= Math.abs(a.min - rest) ? a.max : a.min;
+    const round = (n) => Math.round(n * 100) / 100;
+    pickStep({ src: key, to: st.to, from: round(rest), at: round(at) }, rawName(key));
+  }
+
+  async function saveSetup() {
+    const map = {};
+    setup.steps.forEach((st, n) => {
+      const p = setup.picks[n];
+      if (!p) return;
+      map[p.src] = { to: p.to, ...(p.from !== undefined ? { from: p.from, at: p.at } : {}) };
+    });
+    const res = await fetch("/api/mappings/" + encodeURIComponent(setup.key), {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: setup.device.name, kind: "guitar", map }),
+    });
+    if (!res.ok) {
+      $("setup-got").textContent = "Could not save: " + (await res.text());
+      $("setup-got").className = "setup-got warn";
+      return;
+    }
+    closeSetup();
+    showNotice("Buttons saved");
+  }
+
+  async function resetSetup(device) {
+    await fetch("/api/mappings/" + encodeURIComponent(ClackMap.deviceKey(device)), { method: "DELETE" });
+    showNotice("Back to the default buttons");
+  }
+
+  $("setup-back").addEventListener("click", () => {
+    if (!setup || setup.i === 0) return;
+    setup.busy = false;
+    setup.i--;
+    setup.picks[setup.i] = undefined;
+    showStep();
+  });
+  $("setup-skip").addEventListener("click", () => {
+    if (!setup || setup.busy) return;
+    setup.picks[setup.i] = null;
+    setup.i++;
+    showStep();
+  });
+  $("setup-save").addEventListener("click", () => saveSetup().catch(console.error));
+  $("setup-cancel").addEventListener("click", closeSetup);
 
   // ---------- live status ----------
 
@@ -517,14 +744,41 @@
     const brands = { xbox: "Xbox", ps: "PlayStation", switch: "Nintendo", generic: "Generic" };
     for (const d of devices.values()) {
       const meta = [kinds[d.kind] || d.kind, brands[d.brand] || d.brand];
-      if (!d.mapped) meta.push("raw buttons (needs a custom layout)");
-      ul.append(el("li", {}, el("span", { className: "name", textContent: d.name }), el("span", { className: "meta", textContent: meta.join(" · ") })));
+      const saved = ClackMap.setupFor(d);
+      if (!d.mapped && !saved) meta.push("raw buttons");
+      const li = el("li", {}, el("span", { className: "name", textContent: d.name }), el("span", { className: "meta", textContent: meta.join(" · ") }));
+      // Guitars, and controllers SDL doesn't know (often a guitar through an adapter).
+      if (d.kind === "guitar" || !d.mapped || saved) {
+        const actions = el("div", { className: "device-actions" });
+        const go = el("button", { type: "button", className: "quiet", textContent: saved ? "Redo setup" : "Set up buttons" });
+        go.addEventListener("click", () => openSetup(d));
+        actions.append(go);
+        if (saved) {
+          actions.append(el("span", { className: "set", textContent: "✓ Set up" }));
+          const reset = el("button", { type: "button", className: "link", textContent: "Reset" });
+          reset.addEventListener("click", () => resetSetup(d).catch(console.error));
+          actions.append(reset);
+        }
+        li.append(actions);
+      }
+      ul.append(li);
     }
     const n = devices.size;
     setPill("pill-pads", n ? "ok" : "wait", n ? `${n} controller${n > 1 ? "s" : ""}` : "No controllers");
   }
 
   const log = $("log");
+  // Short names for the live input list; a set-up guitar shows its parts.
+  const PART_NAMES = Object.fromEntries(GUITAR_STEPS.map((st) => [st.to, st.name]));
+  function chipName(key, device) {
+    if (ClackMap.setupFor(device) && PART_NAMES[key]) return PART_NAMES[key].replace(" fret", "");
+    const [kind, a, b] = key.split(":");
+    if (kind === "pad") return a;
+    if (kind === "jbtn") return "button " + a;
+    if (kind === "jhat") return `hat ${a} ${b}`;
+    return key;
+  }
+
   function addChip(text, kind) {
     log.querySelector(".empty")?.remove();
     log.prepend(el("span", { className: `chip ${kind}`, textContent: text }));
@@ -532,12 +786,18 @@
   }
 
   function handle(e) {
-    if (capture) captureEvent(e);
+    if (setup) setupEvent(e);
+    else if (capture) captureEvent(e);
     switch (e.t) {
       case "hello":
         devices.clear();
         for (const d of e.devices || []) devices.set(d.id, d);
         for (const [k, v] of Object.entries(e.status || {})) setStatus(k, v);
+        renderDevices();
+        ClackMap.load().then(renderDevices);
+        break;
+      case "mappings":
+        ClackMap.set(e.mappings);
         renderDevices();
         break;
       case "status":
@@ -548,7 +808,10 @@
         break;
       case "device":
         if (e.connected) devices.set(e.id, e);
-        else devices.delete(e.id);
+        else {
+          devices.delete(e.id);
+          if (setup?.device.id === e.id) closeSetup();
+        }
         renderDevices();
         break;
       case "key":
@@ -558,13 +821,11 @@
         if (e.down) addChip("Mouse " + e.btn, "mouse");
         break;
       case "pad":
-        if (e.down) addChip(e.btn, "pad");
-        break;
       case "jbtn":
-        if (e.down) addChip("button " + e.btn, "pad");
-        break;
       case "jhat":
-        if (e.v) addChip(`hat ${e.hat}:${e.v}`, "pad");
+        for (const r of ClackMap.translate(e, devices.get(e.id))) {
+          if (r.down) addChip(chipName(r.key, devices.get(e.id)), "pad");
+        }
         break;
     }
   }

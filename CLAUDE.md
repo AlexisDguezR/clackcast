@@ -25,6 +25,11 @@ src/server.rs          axum: / (settings), /overlay, /ws, /api/info, /api/layout
 src/overlays.rs        The user's overlays, saved to `<config>/Clackcast/overlays.json` (tmp file + rename). Default: one "main" on osu.
                        PUT broadcasts {t:"overlay",id,config} so OBS updates live; create/delete broadcast {t:"overlays"}.
                        `local_only` middleware: Host must be 127.0.0.1/localhost:port and Origin absent or same; blocks websites/DNS rebinding.
+src/mappings.rs        "Set up buttons" results per controller model, saved to `<config>/Clackcast/mappings.json`.
+                       Key = "vvvv:pppp Name" (hex vendor:product + name, so an Xbox guitar and pad with the same ids differ).
+                       Entry map {source: {to, from?, at?}}: source pad:/jbtn:/jhat:/axis:/jaxis:, to pad:/axis: (from/at = axis rest/full).
+                       GET /api/mappings, PUT/DELETE /api/mappings/{key}; changes broadcast {t:"mappings",mappings}.
+                       Applied in the pages by web/mapping.js (ClackMap.translate), never in the input thread.
 src/app.rs             Tauri: setup starts server thread + inputs, builds tray (Open Clackcast, Open custom layouts folder, Quit; icon drawn in code).
                        Settings window "settings" loads http://127.0.0.1:port/ (WebviewUrl::External, no Tauri IPC). Created on open and
                        destroyed on close (frees the web view while gaming); ExitRequested{code:None} is prevented so the tray keeps running.
@@ -43,6 +48,9 @@ web/                   overlay.html/js/css (what OBS shows), index.html + settin
                        Settings window = overlay tabs (+ New overlay), clickable preview (`/overlay?o=<id>&edit=1`, talks to the page
                        by postMessage: pick/select/config), panels: Selected key (label, rebind by pressing, show/hide), Shows (layout),
                        Look, Counters. Edits go to the preview at once and are PUT 250 ms later.
+                       Controllers list: "Set up buttons" on guitars and unknown devices opens a press-each-part dialog
+                       (GUITAR_STEPS in settings.js: frets, strum, whammy, star power, start; axes need a push-and-release).
+                       Test it without hardware: wrap window.WebSocket in an init script and call __ws.onmessage with fake events.
 ```
 
 User custom layouts: `dirs::config_dir()/Clackcast/layouts/*.json`. Same id overrides a built-in.
@@ -51,7 +59,7 @@ User custom layouts: `dirs::config_dir()/Clackcast/layouts/*.json`. Same id over
 `key{code,down}` (web KeyboardEvent.code names) · `mouse{btn,down}` (left/right/middle/back/forward/wheelup/wheeldown, wheel = down+up pulse)
 · `pad{id,btn,down}` (SDL names: south/east/west/north/back/guide/start/leftstick/rightstick/leftshoulder/rightshoulder/dpup/...)
 · `axis{id,axis,v}` (leftx/lefty/rightx/righty/lefttrigger/righttrigger, quantized to 0.01, deadzone 0.04)
-· `jbtn/jaxis/jhat` for raw devices · `device{id,connected,name,kind,brand,model,mapped,vendor,product}` · `status{name,value}` · `hello{devices,status,version}`.
+· `jbtn/jaxis/jhat` for raw devices · `mappings{mappings}` · `device{id,connected,name,kind,brand,model,mapped,vendor,product}` · `status{name,value}` · `hello{devices,status,version}`.
 Key repeat is filtered in the backends (only the first down is sent).
 
 ### Layout JSON

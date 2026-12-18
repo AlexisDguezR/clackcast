@@ -5,8 +5,9 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use axum::Router;
+use axum::body::Bytes;
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
-use axum::extract::{Path, Request, State};
+use axum::extract::{DefaultBodyLimit, Path, Request, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
@@ -18,6 +19,7 @@ use serde_json::{Value, json};
 use tokio::sync::broadcast::error::RecvError;
 
 use crate::hub::Hub;
+use crate::mappings;
 use crate::overlays::{self, Store};
 
 #[derive(RustEmbed)]
@@ -31,6 +33,7 @@ struct AppState {
     /// Opens (or brings to the front) the settings window.
     show: Arc<dyn Fn() + Send + Sync>,
     overlays: Arc<Store>,
+    mappings: Arc<mappings::Store>,
 }
 
 pub async fn serve(
@@ -47,7 +50,13 @@ pub async fn serve(
             let _ = tcp.set_nodelay(true);
         });
 
-    let state = AppState { hub, port, show, overlays: Arc::new(Store::load()) };
+    let state = AppState {
+        hub,
+        port,
+        show,
+        overlays: Arc::new(Store::load()),
+        mappings: Arc::new(mappings::Store::load()),
+    };
     let app = Router::new()
         .route("/", get(|| async { asset("index.html") }))
         .route("/overlay", get(|| async { asset("overlay.html") }))
@@ -60,6 +69,13 @@ pub async fn serve(
             "/api/overlays/{id}",
             get(get_overlay).put(update_overlay).delete(delete_overlay),
         )
+        .route("/api/mappings", get(list_mappings))
+        .route("/api/mappings/{key}", axum::routing::put(set_mapping).delete(delete_mapping))
+        .route(
+            "/api/art",
+            post(upload_art).layer(DefaultBodyLimit::max(8 * 1024 * 1024)),
+        )
+        .route("/art/{name}", get(get_art))
         // A second copy of Clackcast calls this, then exits.
         .route(
             "/api/show",
@@ -111,24 +127,109 @@ async fn local_only(
     }
 }
 
-fn asset(path: &str) -> Response {
-    let Some(file) = Assets::get(path) else {
-        return (StatusCode::NOT_FOUND, "not found").into_response();
-    };
-    let mime = match path.rsplit('.').next() {
+fn mime_for(path: &str) -> &'static str {
+    match path.rsplit('.').next() {
         Some("html") => "text/html; charset=utf-8",
         Some("js") => "text/javascript; charset=utf-8",
         Some("css") => "text/css; charset=utf-8",
         Some("json") => "application/json",
         Some("svg") => "image/svg+xml",
         Some("png") => "image/png",
+        Some("webp") => "image/webp",
+        Some("jpg") | Some("jpeg") => "image/jpeg",
         _ => "application/octet-stream",
+    }
+}
+
+fn asset(path: &str) -> Response {
+    let Some(file) = Assets::get(path) else {
+        return (StatusCode::NOT_FOUND, "not found").into_response();
     };
     (
-        [(header::CONTENT_TYPE, mime), (header::CACHE_CONTROL, "no-cache")],
+        [(header::CONTENT_TYPE, mime_for(path)), (header::CACHE_CONTROL, "no-cache")],
         file.data.into_owned(),
     )
         .into_response()
+}
+
+fn art_dir() -> Option<PathBuf> {
+    dirs::config_dir().map(|d| d.join("Clackcast").join("art"))
+}
+
+fn valid_art_name(name: &str) -> bool {
+    !name.is_empty()
+        && name.len() <= 128
+        && name
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_'))
+        && !name.starts_with('.')
+        && matches!(
+            name.rsplit('.').next().map(|s| s.to_ascii_lowercase()).as_deref(),
+            Some("png" | "webp" | "jpg" | "jpeg" | "svg")
+        )
+}
+
+async fn get_art(Path(name): Path<String>) -> Response {
+    if !valid_art_name(&name) {
+        return (StatusCode::BAD_REQUEST, "invalid art name").into_response();
+    }
+    if let Some(dir) = art_dir() {
+        let p = dir.join(&name);
+        if let Ok(bytes) = std::fs::read(&p) {
+            return (
+                [(header::CONTENT_TYPE, mime_for(&name)), (header::CACHE_CONTROL, "no-cache")],
+                bytes,
+            )
+                .into_response();
+        }
+    }
+    asset(&format!("art/{name}"))
+}
+
+async fn upload_art(headers: HeaderMap, body: Bytes) -> Response {
+    if body.is_empty() {
+        return (StatusCode::BAD_REQUEST, "empty file").into_response();
+    }
+    let raw_name = headers
+        .get("x-filename")
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("skin.png");
+    let ext = raw_name
+        .rsplit('.')
+        .next()
+        .map(|s| s.to_ascii_lowercase())
+        .unwrap_or_default();
+    if !matches!(ext.as_str(), "png" | "webp" | "jpg" | "jpeg" | "svg") {
+        return (StatusCode::BAD_REQUEST, "use png, webp, jpg or svg").into_response();
+    }
+    let stem: String = raw_name
+        .rsplit_once('.')
+        .map(|(s, _)| s)
+        .unwrap_or("skin")
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() || c == '-' || c == '_' { c } else { '-' })
+        .take(48)
+        .collect();
+    let clean_stem = stem.trim_matches('-');
+    let clean_stem = if clean_stem.is_empty() { "skin" } else { clean_stem };
+    let ts = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis())
+        .unwrap_or(0);
+    let filename = format!("{clean_stem}-{ts}.{ext}");
+    let Some(dir) = art_dir() else {
+        return (StatusCode::INTERNAL_SERVER_ERROR, "no config dir").into_response();
+    };
+    if let Err(e) = std::fs::create_dir_all(&dir) {
+        return (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()).into_response();
+    }
+    let tmp = dir.join(format!(".{filename}.tmp"));
+    let dst = dir.join(&filename);
+    if std::fs::write(&tmp, &body).is_err() || std::fs::rename(&tmp, &dst).is_err() {
+        let _ = std::fs::remove_file(&tmp);
+        return (StatusCode::INTERNAL_SERVER_ERROR, "could not save image").into_response();
+    }
+    (StatusCode::CREATED, Json(json!({ "src": format!("/art/{filename}") }))).into_response()
 }
 
 async fn ws_handler(ws: WebSocketUpgrade, State(state): State<AppState>) -> Response {
@@ -224,6 +325,33 @@ async fn delete_overlay(State(state): State<AppState>, Path(id): Path<String>) -
         }
         Err(e) => (StatusCode::BAD_REQUEST, e).into_response(),
     }
+}
+
+// ---------- button setups ("Set up buttons") ----------
+
+async fn list_mappings(State(state): State<AppState>) -> Response {
+    Json(state.mappings.all()).into_response()
+}
+
+/// Saves a controller's button setup and pushes it to every open page.
+async fn set_mapping(
+    State(state): State<AppState>,
+    Path(key): Path<String>,
+    Json(value): Json<Value>,
+) -> Response {
+    match state.mappings.set(&key, value) {
+        Ok(()) => {
+            state.hub.send(json!({"t": "mappings", "mappings": state.mappings.all()}));
+            StatusCode::NO_CONTENT.into_response()
+        }
+        Err(e) => (StatusCode::BAD_REQUEST, e).into_response(),
+    }
+}
+
+async fn delete_mapping(State(state): State<AppState>, Path(key): Path<String>) -> Response {
+    state.mappings.delete(&key);
+    state.hub.send(json!({"t": "mappings", "mappings": state.mappings.all()}));
+    StatusCode::NO_CONTENT.into_response()
 }
 
 fn load_layout(id: &str) -> Option<Value> {

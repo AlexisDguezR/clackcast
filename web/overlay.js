@@ -39,6 +39,7 @@
   const devices = new Map();     // id -> device info
   const held = new Map();        // bind key -> Set of sources holding it
   const axes = new Map();        // "axis:leftx" -> value
+  const axisOwner = new Map();   // "axis:leftx" -> id of the controller that moved it
   const views = [];              // rendered items
   const byBind = new Map();      // bind key -> views that depend on it
   const pressTimes = [];         // for the per-second counter
@@ -59,6 +60,8 @@
   }
 
   function isActive(view) {
+    // A whammy arm lights up once it's pushed past half-way.
+    if (view.item.shape === "whammy" && view.t > 0.5) return true;
     return view.binds.some((b) => {
       if (b.kind === "button") return (held.get(b.key)?.size || 0) > 0;
       const v = axes.get(b.key) ?? 0;
@@ -131,6 +134,10 @@
       const item = { ...base };
       if (typeof ed.label === "string") item.label = ed.label;
       if (ed.bind != null) item.bind = ed.bind;
+      if (typeof ed.x === "number") item.x = ed.x;
+      if (typeof ed.y === "number") item.y = ed.y;
+      if (typeof ed.w === "number") item.w = ed.w;
+      if (typeof ed.h === "number") item.h = ed.h;
       shown.push({ item, index, hidden: !!ed.hidden });
     });
 
@@ -142,7 +149,17 @@
       maxX = Math.max(maxX, x + (item.w || 1));
       maxY = Math.max(maxY, y + (item.h || 1));
     }
-    const art = layout.art && layout.artSvg ? layout.art : null;
+    const customArt = config?.style?.art;
+    let art = null;
+    if (customArt && /^\/art\/[\w.-]+$/.test(customArt)) {
+      art = layout.art
+        ? { ...layout.art, src: customArt }
+        : { src: customArt, x: minX === Infinity ? 0 : minX, y: minY === Infinity ? 0 : minY,
+            w: Math.max(1, maxX - (minX === Infinity ? 0 : minX)),
+            h: Math.max(1, maxY - (minY === Infinity ? 0 : minY)) };
+    } else if (layout.art && layout.artSvg) {
+      art = layout.art;
+    }
     if (art) {
       minX = Math.min(minX, art.x || 0);
       minY = Math.min(minY, art.y || 0);
@@ -151,7 +168,9 @@
     }
     if (minX === Infinity) minX = minY = 0;
     statKeys = new Set();
-    board.className = "board" + (layout.skin ? " skin-" + layout.skin : "");
+    board.className = "board"
+      + (layout.skin ? " skin-" + layout.skin : "")
+      + (config?.style?.hideRest ? " hide-rest" : "");
 
     if (art) {
       const a = document.createElement("div");
@@ -160,7 +179,16 @@
       a.style.top = PAD + ((art.y || 0) - minY) * unit + "px";
       a.style.width = art.w * unit + "px";
       a.style.height = art.h * unit + "px";
-      a.innerHTML = layout.artSvg;
+      if (art.src === layout.art?.src && layout.artSvg) {
+        a.innerHTML = layout.artSvg;
+      } else if (customSvgCache.has(art.src)) {
+        a.innerHTML = customSvgCache.get(art.src);
+      } else {
+        const img = document.createElement("img");
+        img.src = art.src;
+        img.draggable = false;
+        a.appendChild(img);
+      }
       board.appendChild(a);
     }
 
@@ -189,9 +217,44 @@
       if (editing) {
         el.classList.add("pickable");
         if (index === selected) el.classList.add("selected");
+        let moved = false;
+        el.addEventListener("pointerdown", (ev) => {
+          if (ev.button !== 0) return;
+          ev.stopPropagation();
+          moved = false;
+          const sx = ev.clientX, sy = ev.clientY;
+          const origX = item.x || 0, origY = item.y || 0;
+          const boardScale = (fit && boardW && innerWidth && innerHeight)
+            ? Math.min(innerWidth / boardW, innerHeight / boardH) : scale;
+          el.setPointerCapture(ev.pointerId);
+          el.classList.add("dragging");
+          const onMove = (mv) => {
+            const dx = (mv.clientX - sx) / (unit * boardScale);
+            const dy = (mv.clientY - sy) / (unit * boardScale);
+            if (!moved && Math.hypot(mv.clientX - sx, mv.clientY - sy) > 3) moved = true;
+            if (!moved) return;
+            el.style.left = PAD + (origX + dx - minX) * unit + gap / 2 + "px";
+            el.style.top = PAD + (origY + dy - minY) * unit + gap / 2 + "px";
+          };
+          const onUp = (up) => {
+            el.classList.remove("dragging");
+            el.removeEventListener("pointermove", onMove);
+            el.removeEventListener("pointerup", onUp);
+            el.removeEventListener("pointercancel", onUp);
+            if (!moved) return;
+            const dx = (up.clientX - sx) / (unit * boardScale);
+            const dy = (up.clientY - sy) / (unit * boardScale);
+            const nx = Math.round((origX + dx) * 50) / 50;
+            const ny = Math.round((origY + dy) * 50) / 50;
+            parent.postMessage({ clackcast: "move", index, x: nx, y: ny }, location.origin);
+          };
+          el.addEventListener("pointermove", onMove);
+          el.addEventListener("pointerup", onUp);
+          el.addEventListener("pointercancel", onUp);
+        });
         el.addEventListener("click", (ev) => {
           ev.stopPropagation();
-          parent.postMessage({ clackcast: "pick", index }, location.origin);
+          if (!moved) parent.postMessage({ clackcast: "pick", index }, location.origin);
         });
       }
 
@@ -301,6 +364,7 @@
       const [lo, hi] = view.range;
       const v = axes.get(view.axis) ?? lo;
       const t = Math.min(1, Math.max(0, (v - lo) / (hi - lo)));
+      view.t = t;
       view.fill.style.transform = view.item.vertical ? `scaleY(${t})` : `scaleX(${t})`;
       // A whammy arm also swings as it is pushed.
       if (view.item.swing) view.el.style.rotate = (view.item.angle || 0) + t * view.item.swing + "deg";
@@ -382,6 +446,10 @@
         devices.clear();
         for (const d of e.devices || []) devices.set(d.id, d);
         for (const d of e.devices || []) useDevice(d.id);
+        ClackMap.load();
+        break;
+      case "mappings":
+        ClackMap.set(e.mappings);
         break;
       case "device":
         if (e.connected) {
@@ -390,7 +458,19 @@
         } else {
           devices.delete(e.id);
           // Release anything that device was holding.
-          for (const [key, set] of held) if (set.delete(e.id)) changed(key);
+          const id = String(e.id);
+          for (const [key, set] of held) {
+            let any = false;
+            for (const s of set) if (s === id || s.startsWith(id + ":")) any = set.delete(s);
+            if (any) changed(key);
+          }
+          // ...and put its sticks, triggers and whammy back to rest.
+          for (const [key, owner] of axisOwner) {
+            if (owner !== id) continue;
+            axisOwner.delete(key);
+            axes.delete(key);
+            changed(key);
+          }
         }
         break;
       case "key":
@@ -400,25 +480,20 @@
         setHeld("mouse:" + e.btn, "mouse", e.down);
         break;
       case "pad":
-        useDevice(e.id);
-        setHeld("pad:" + e.btn, e.id, e.down);
-        break;
       case "axis":
-        setAxis("axis:" + e.axis, e.v);
-        break;
       case "jbtn":
-        setHeld("jbtn:" + e.btn, e.id, e.down);
-        break;
       case "jaxis":
-        setAxis("jaxis:" + e.axis, e.v);
-        break;
-      case "jhat": {
-        const dirs = { up: 1, right: 2, down: 4, left: 8 };
-        for (const [name, bit] of Object.entries(dirs)) {
-          setHeld(`jhat:${e.hat}:${name}`, e.id, (e.v & bit) !== 0);
+      case "jhat":
+        if (e.t === "pad") useDevice(e.id);
+        // A button setup for this controller turns its raw inputs into guitar parts.
+        for (const r of ClackMap.translate(e, devices.get(e.id))) {
+          if (r.v === undefined) setHeld(r.key, r.src, r.down);
+          else {
+            axisOwner.set(r.key, String(e.id));
+            setAxis(r.key, r.v);
+          }
         }
         break;
-      }
     }
   }
 
@@ -483,6 +558,7 @@
   }
 
   const layoutCache = new Map();
+  const customSvgCache = new Map();
   async function fetchLayout(id) {
     if (!layoutCache.has(id)) {
       const res = await fetch(`/api/layouts/${encodeURIComponent(id)}`);
@@ -505,6 +581,11 @@
     const mine = ++applying;
     try {
       const next = await fetchLayout(cfg.layout || "osu");
+      const customArt = cfg?.style?.art;
+      if (customArt && /^\/art\/[\w.-]+\.svg$/.test(customArt) && !customSvgCache.has(customArt)) {
+        const res = await fetch(customArt);
+        if (res.ok) customSvgCache.set(customArt, await res.text());
+      }
       if (mine !== applying) return;
       config = cfg;
       layoutId = cfg.layout || "osu";
