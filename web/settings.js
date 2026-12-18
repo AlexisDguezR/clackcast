@@ -1742,7 +1742,7 @@
       fontList,
       el("div", { className: "font-custom" }, customFontIn, customFontBtn),
     );
-    look.append(fontPicker);
+    if (st.keyStyle !== "pixel") look.append(fontPicker);
 
     const bgMode = el("select", {},
       el("option", { value: "none", textContent: t("look.bgNone") }),

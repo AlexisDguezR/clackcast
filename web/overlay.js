@@ -125,7 +125,7 @@
     if (st.puddingColor) theme.pudding = st.puddingColor;
     if (st.text) theme.text = st.text;
     if (st.cap) theme.cap = hexToRgba(st.cap, st.capAlpha ?? 0.78);
-    const fam = String(st.font || (st.keyStyle === "pixel" ? "Pixelify Sans" : "")).trim();
+    const fam = String(st.keyStyle === "pixel" ? "Pixelify Sans" : (st.font || "")).trim();
     if (fam) {
       theme.font = `"${fam.replace(/"/g, "")}", "Segoe UI", system-ui, sans-serif`;
       let link = document.getElementById("clack-gfont");
