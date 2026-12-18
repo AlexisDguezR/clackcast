@@ -93,7 +93,14 @@
     const extra = Array.isArray(added)
       ? added
           .filter((a) => a && (typeof a.bind === "string" || Array.isArray(a.bind)))
-          .map((a) => ({ label: String(a.label ?? "").slice(0, 24), bind: a.bind, x: +a.x || 0, y: +a.y || 0 }))
+          .map((a) => ({
+            ...a,
+            label: String(a.label ?? "").slice(0, 24),
+            x: +a.x || 0,
+            y: +a.y || 0,
+            ...(typeof a.w === "number" ? { w: a.w } : {}),
+            ...(typeof a.h === "number" ? { h: a.h } : {}),
+          }))
       : [];
     return [...(layout?.items || []), ...extra];
   }
@@ -401,9 +408,14 @@
           const sx = ev.clientX, sy = ev.clientY;
           const boardScale = (fit && boardW && innerWidth && innerHeight)
             ? Math.min(innerWidth / boardW, innerHeight / boardH) : scale;
-          // Dragging one of several selected keys moves them all.
-          const group = (selection.size > 1 && selection.has(index) ? views.filter((v) => selection.has(v.index)) : [])
-            .map((v) => ({ v, x: v.item.x || 0, y: v.item.y || 0 }));
+          // Dragging one of several selected keys (or the mouse palm body) moves the whole group.
+          const isMousePalm = item.shape === "mouse-palm";
+          const mouseGroup = isMousePalm ? views.filter((v) => String(v.item?.shape || "").startsWith("mouse-")) : [];
+          const group = (
+            selection.size > 1 && selection.has(index) ? views.filter((v) => selection.has(v.index))
+            : mouseGroup.length > 1 ? mouseGroup
+            : []
+          ).map((v) => ({ v, x: v.item.x || 0, y: v.item.y || 0 }));
           if (!group.length) group.push({ v: { index, item, el }, x: item.x || 0, y: item.y || 0 });
           el.setPointerCapture(ev.pointerId);
           el.classList.add("dragging");
@@ -425,6 +437,9 @@
           const lineH = document.createElement("div");
           lineV.className = "snap-line v";
           lineH.className = "snap-line h";
+          const gBox = board.querySelector(".group-box");
+          const gBoxLeft = gBox ? parseFloat(gBox.style.left || "0") : 0;
+          const gBoxTop = gBox ? parseFloat(gBox.style.top || "0") : 0;
           let lastDx = 0, lastDy = 0;
           const snapAxis = (d, edges, targets) => {
             let best = null, bestDist = 0.12;
@@ -462,6 +477,10 @@
               g.v.el.style.left = PAD + (g.x + dx - minX) * unit + gap / 2 + "px";
               g.v.el.style.top = PAD + (g.y + dy - minY) * unit + gap / 2 + "px";
             }
+            if (gBox) {
+              gBox.style.left = gBoxLeft + dx * unit + "px";
+              gBox.style.top = gBoxTop + dy * unit + "px";
+            }
           };
           const onUp = (up) => {
             lineV.remove();
@@ -489,12 +508,27 @@
         el.addEventListener("click", (ev) => {
           ev.stopPropagation();
           const add = ev.shiftKey || ev.metaKey || ev.ctrlKey;
-          if (!moved) parent.postMessage({ clackcast: "pick", index, add }, location.origin);
+          if (!moved) {
+            if (item.shape === "mouse-palm") {
+              const indices = views.filter((v) => String(v.item?.shape || "").startsWith("mouse-")).map((v) => v.index);
+              parent.postMessage({ clackcast: "pickMany", indices, add }, location.origin);
+            } else {
+              parent.postMessage({ clackcast: "pick", index, add }, location.origin);
+            }
+          }
         });
         el.addEventListener("contextmenu", (ev) => {
           ev.preventDefault();
           ev.stopPropagation();
-          if (!selection.has(index)) parent.postMessage({ clackcast: "pick", index }, location.origin);
+          if (item.shape === "mouse-palm") {
+            const indices = views.filter((v) => String(v.item?.shape || "").startsWith("mouse-")).map((v) => v.index);
+            if (!indices.every((i) => selection.has(i))) {
+              selection = new Set(indices);
+              parent.postMessage({ clackcast: "pickMany", indices }, location.origin);
+            }
+          } else if (!selection.has(index)) {
+            parent.postMessage({ clackcast: "pick", index }, location.origin);
+          }
           const multi = selection.size > 1 && selection.has(index);
           const n = multi ? selection.size : 1;
           const isCustom = index >= (layout?.items?.length || 0);
@@ -611,17 +645,38 @@
             handle.setPointerCapture(ev.pointerId);
             let nx = origX, ny = origY, nw = origW, nh = origH;
             const isLeft = corner.includes("w"), isTop = corner.includes("n");
+            const isMouseGroup = String(item.shape || "").startsWith("mouse-")
+              && (item.shape === "mouse-palm" || (selection.size > 1 && selection.has(index)));
+            const mGroup = isMouseGroup
+              ? views.filter((v) => String(v.item?.shape || "").startsWith("mouse-"))
+                  .map((v) => ({ v, x: v.item.x || 0, y: v.item.y || 0, w: v.item.w || 1, h: v.item.h || 1 }))
+              : null;
+            const ax = mGroup ? (isLeft ? Math.max(...mGroup.map((g) => g.x + g.w)) : Math.min(...mGroup.map((g) => g.x))) : origX;
+            const ay = mGroup ? (isTop ? Math.max(...mGroup.map((g) => g.y + g.h)) : Math.min(...mGroup.map((g) => g.y))) : origY;
             const onMove = (mv) => {
               const dx = (mv.clientX - sx) / (unit * boardScale);
               const dy = (mv.clientY - sy) / (unit * boardScale);
-              nw = Math.max(0.4, Math.min(6, origW + (isLeft ? -dx : dx)));
-              nh = Math.max(0.4, Math.min(6, mv.shiftKey ? origH * (nw / origW) : origH + (isTop ? -dy : dy)));
+              nw = Math.max(0.2, Math.min(6, origW + (isLeft ? -dx : dx)));
+              nh = Math.max(0.2, Math.min(6, mv.shiftKey ? origH * (nw / origW) : origH + (isTop ? -dy : dy)));
               nx = isLeft ? origX + (origW - nw) : origX;
               ny = isTop ? origY + (origH - nh) : origY;
-              el.style.left = PAD + (nx - minX) * unit + gap / 2 + "px";
-              el.style.top = PAD + (ny - minY) * unit + gap / 2 + "px";
-              el.style.width = nw * unit - gap + "px";
-              el.style.height = nh * unit - gap + "px";
+              if (mGroup && mGroup.length > 1) {
+                const kx = nw / origW, ky = nh / origH;
+                for (const g of mGroup) {
+                  const gx = ax + (g.x - ax) * kx;
+                  const gy = ay + (g.y - ay) * ky;
+                  const gw = g.w * kx, gh = g.h * ky;
+                  g.v.el.style.left = PAD + (gx - minX) * unit + gap / 2 + "px";
+                  g.v.el.style.top = PAD + (gy - minY) * unit + gap / 2 + "px";
+                  g.v.el.style.width = Math.max(4, gw * unit - gap) + "px";
+                  g.v.el.style.height = Math.max(4, gh * unit - gap) + "px";
+                }
+              } else {
+                el.style.left = PAD + (nx - minX) * unit + gap / 2 + "px";
+                el.style.top = PAD + (ny - minY) * unit + gap / 2 + "px";
+                el.style.width = nw * unit - gap + "px";
+                el.style.height = nh * unit - gap + "px";
+              }
             };
             const onUp = () => {
               handle.removeEventListener("pointermove", onMove);
@@ -632,10 +687,24 @@
               nx = Math.round(nx * 50) / 50;
               ny = Math.round(ny * 50) / 50;
               if (nw !== origW || nh !== origH) {
-                let saveX = nx;
-                if (flip && item.flipShift !== undefined) saveX -= item.flipShift;
-                else if (flip && item.mirror !== false) saveX = mirrorX(saveX, nw);
-                parent.postMessage({ clackcast: "resize", index, x: saveX, y: ny, w: nw, h: nh }, location.origin);
+                if (mGroup && mGroup.length > 1) {
+                  const kx = nw / origW, ky = nh / origH;
+                  const resizes = mGroup.map((g) => {
+                    let gx = Math.round((ax + (g.x - ax) * kx) * 50) / 50;
+                    const gy = Math.round((ay + (g.y - ay) * ky) * 50) / 50;
+                    const gw = Math.max(0.2, Math.round(g.w * kx * 50) / 50);
+                    const gh = Math.max(0.2, Math.round(g.h * ky * 50) / 50);
+                    if (flip && g.v.item.flipShift !== undefined) gx -= g.v.item.flipShift;
+                    else if (flip && g.v.item.mirror !== false) gx = mirrorX(gx, gw);
+                    return { index: g.v.index, x: gx, y: gy, w: gw, h: gh };
+                  });
+                  parent.postMessage({ clackcast: "resize", index, resizes }, location.origin);
+                } else {
+                  let saveX = nx;
+                  if (flip && item.flipShift !== undefined) saveX -= item.flipShift;
+                  else if (flip && item.mirror !== false) saveX = mirrorX(saveX, nw);
+                  parent.postMessage({ clackcast: "resize", index, x: saveX, y: ny, w: nw, h: nh }, location.origin);
+                }
               }
             };
             handle.addEventListener("pointermove", onMove);
@@ -691,6 +760,7 @@
     sizeTrails();
     // Show keys that are held right now.
     for (const v of views) update(v);
+    if (editing && typeof updateGroupBox === "function") updateGroupBox();
   }
 
   // Plain layouts use ?scale. User overlays fill the OBS source's box,
@@ -1005,7 +1075,92 @@
     connect();
   }
 
+  let updateGroupBox = null;
   if (editing) {
+    updateGroupBox = () => {
+      board.querySelector(".group-box")?.remove();
+      if (selection.size < 2) return;
+      const sel = views.filter((v) => selection.has(v.index));
+      if (sel.length < 2) return;
+      const bMinX = parseFloat(board.dataset.minX || "0");
+      const bMinY = parseFloat(board.dataset.minY || "0");
+      const itemsBox = sel.map((v) => ({ v, x: v.item.x || 0, y: v.item.y || 0, w: v.item.w || 1, h: v.item.h || 1 }));
+      const gx0 = Math.min(...itemsBox.map((g) => g.x));
+      const gy0 = Math.min(...itemsBox.map((g) => g.y));
+      const gx1 = Math.max(...itemsBox.map((g) => g.x + g.w));
+      const gy1 = Math.max(...itemsBox.map((g) => g.y + g.h));
+      const gw0 = gx1 - gx0, gh0 = gy1 - gy0;
+      if (gw0 <= 0 || gh0 <= 0) return;
+
+      const box = document.createElement("div");
+      box.className = "group-box";
+      const setBox = (bx, by, bw, bh) => {
+        const pad = 6;
+        box.style.left = PAD + (bx - bMinX) * unit + gap / 2 - pad + "px";
+        box.style.top = PAD + (by - bMinY) * unit + gap / 2 - pad + "px";
+        box.style.width = bw * unit - gap + pad * 2 + "px";
+        box.style.height = bh * unit - gap + pad * 2 + "px";
+      };
+      setBox(gx0, gy0, gw0, gh0);
+
+      for (const corner of ["nw", "ne", "sw", "se"]) {
+        const handle = document.createElement("div");
+        handle.className = "resize-handle " + corner;
+        handle.addEventListener("pointerdown", (ev) => {
+          if (ev.button !== 0) return;
+          ev.preventDefault();
+          ev.stopPropagation();
+          const sx = ev.clientX, sy = ev.clientY;
+          const boardScale = (fit && boardW && innerWidth && innerHeight)
+            ? Math.min(innerWidth / boardW, innerHeight / boardH) : scale;
+          handle.setPointerCapture(ev.pointerId);
+          const isLeft = corner.includes("w"), isTop = corner.includes("n");
+          const ax = isLeft ? gx1 : gx0, ay = isTop ? gy1 : gy0;
+          let nw = gw0, nh = gh0;
+          const onMove = (mv) => {
+            const dx = (mv.clientX - sx) / (unit * boardScale);
+            const dy = (mv.clientY - sy) / (unit * boardScale);
+            nw = Math.max(0.5, Math.min(24, gw0 + (isLeft ? -dx : dx)));
+            nh = Math.max(0.5, Math.min(24, mv.shiftKey ? gh0 * (nw / gw0) : gh0 + (isTop ? -dy : dy)));
+            const kx = nw / gw0, ky = nh / gh0;
+            const bx = isLeft ? gx1 - nw : gx0;
+            const by = isTop ? gy1 - nh : gy0;
+            setBox(bx, by, nw, nh);
+            for (const g of itemsBox) {
+              const gx = ax + (g.x - ax) * kx;
+              const gy = ay + (g.y - ay) * ky;
+              g.v.el.style.left = PAD + (gx - bMinX) * unit + gap / 2 + "px";
+              g.v.el.style.top = PAD + (gy - bMinY) * unit + gap / 2 + "px";
+              g.v.el.style.width = Math.max(4, g.w * kx * unit - gap) + "px";
+              g.v.el.style.height = Math.max(4, g.h * ky * unit - gap) + "px";
+            }
+          };
+          const onUp = () => {
+            handle.removeEventListener("pointermove", onMove);
+            handle.removeEventListener("pointerup", onUp);
+            handle.removeEventListener("pointercancel", onUp);
+            if (Math.abs(nw - gw0) < 0.02 && Math.abs(nh - gh0) < 0.02) return;
+            const kx = nw / gw0, ky = nh / gh0;
+            const resizes = itemsBox.map((g) => {
+              let gx = Math.round((ax + (g.x - ax) * kx) * 50) / 50;
+              const gy = Math.round((ay + (g.y - ay) * ky) * 50) / 50;
+              const gw = Math.max(0.2, Math.round(g.w * kx * 50) / 50);
+              const gh = Math.max(0.2, Math.round(g.h * ky * 50) / 50);
+              if (flip && g.v.item.flipShift !== undefined) gx -= g.v.item.flipShift;
+              else if (flip && g.v.item.mirror !== false) gx = mirrorX(gx, gw);
+              return { index: g.v.index, x: gx, y: gy, w: gw, h: gh };
+            });
+            parent.postMessage({ clackcast: "resize", index: itemsBox[0].v.index, resizes }, location.origin);
+          };
+          handle.addEventListener("pointermove", onMove);
+          handle.addEventListener("pointerup", onUp);
+          handle.addEventListener("pointercancel", onUp);
+        });
+        box.appendChild(handle);
+      }
+      board.appendChild(box);
+    };
+
     addEventListener("message", (ev) => {
       if (ev.origin !== location.origin || !ev.data?.clackcast) return;
       const { clackcast: kind } = ev.data;
@@ -1014,6 +1169,7 @@
         selected = ev.data.index;
         selection = new Set(ev.data.indices || (selected >= 0 ? [selected] : []));
         for (const v of views) v.el.classList.toggle("selected", selection.has(v.index));
+        updateGroupBox();
       }
     });
 

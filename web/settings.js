@@ -432,7 +432,12 @@
       if (!selection.includes(d.index)) select(d.index);
       else renderItemPanel();
     } else if (d?.clackcast === "resize") {
-      setEdit(d.index, { ...(typeof d.x === "number" ? { x: d.x } : {}), ...(typeof d.y === "number" ? { y: d.y } : {}), w: d.w, h: d.h });
+      if (Array.isArray(d.resizes)) {
+        for (const r of d.resizes) Object.assign(edit(r.index), { x: r.x, y: r.y, w: r.w, h: r.h });
+        changed();
+      } else {
+        setEdit(d.index, { ...(typeof d.x === "number" ? { x: d.x } : {}), ...(typeof d.y === "number" ? { y: d.y } : {}), w: d.w, h: d.h });
+      }
     } else if (d?.clackcast === "addAt") {
       addKey({ x: d.x, y: d.y }).catch(console.error);
     } else if (d?.clackcast === "addMouseAt") {
@@ -1090,11 +1095,11 @@
     const r = (n) => Math.round(n * 50) / 50;
     return [
       { label: "", bind: "mouse:left", x: r(startX), y: r(startY), w: 0.86, h: 1.25, shape: "mouse-left" },
-      { label: "", bind: "mouse:middle", x: r(startX + 0.88), y: r(startY + 0.25), w: 0.38, h: 0.85, shape: "mouse-wheel", small: true },
+      { label: "", bind: ["mouse:middle", "mouse:wheelup", "mouse:wheeldown"], x: r(startX + 0.86), y: r(startY + 0.25), w: 0.42, h: 0.85, shape: "mouse-wheel", small: true },
       { label: "", bind: "mouse:right", x: r(startX + 1.28), y: r(startY), w: 0.86, h: 1.25, shape: "mouse-right" },
       { label: "", bind: "", x: r(startX), y: r(startY + 1.28), w: 2.14, h: 1.85, shape: "mouse-palm", stat: false, trail: false },
-      { label: "", bind: "mouse:forward", x: r(startX - 0.2), y: r(startY + 1.45), w: 0.24, h: 0.56, shape: "mouse-side", small: true },
-      { label: "", bind: "mouse:back", x: r(startX - 0.2), y: r(startY + 2.06), w: 0.24, h: 0.56, shape: "mouse-side", small: true },
+      { label: "", bind: "mouse:forward", x: r(startX - 0.22), y: r(startY + 1.45), w: 0.28, h: 0.56, shape: "mouse-side", small: true },
+      { label: "", bind: "mouse:back", x: r(startX - 0.22), y: r(startY + 2.06), w: 0.28, h: 0.56, shape: "mouse-side", small: true },
     ];
   }
 
