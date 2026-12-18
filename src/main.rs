@@ -7,6 +7,7 @@ mod input;
 mod mappings;
 mod overlays;
 mod server;
+mod updater;
 
 use std::net::TcpListener;
 

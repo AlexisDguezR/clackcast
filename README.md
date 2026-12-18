@@ -31,7 +31,7 @@ guitar or drum presses live on stream through an OBS Browser Source.
 
 ## Using it
 
-1. Install with `Clackcast_x.y.z_x64-setup.exe` and open Clackcast. Its window opens and a pink keycap icon shows up in the tray (click it to bring the window back).
+1. Install with `Clackcast_x.y.z_x64-setup.exe` (or run `Clackcast_x.y.z_x64-portable.exe` directly with no install) and open Clackcast. Its window opens and a pink keycap icon shows up in the tray (click it to bring the window back).
 2. Click **Copy** on a layout.
 3. In OBS: **Sources → + → Browser**, paste the link, and set the width and height shown on the card.
 

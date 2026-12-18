@@ -22,14 +22,19 @@ pub fn run(listener: std::net::TcpListener, hub: Arc<Hub>, port: u16, url: Strin
             #[cfg(target_os = "macos")]
             app.set_activation_policy(tauri::ActivationPolicy::Accessory);
 
+            app.handle().plugin(tauri_plugin_updater::Builder::new().build())?;
+
             let handle = app.handle().clone();
+            let updater = crate::updater::Updater::new(handle.clone(), hub.clone());
             let show: Arc<dyn Fn() + Send + Sync> = {
                 let (handle, url) = (handle.clone(), url.clone());
                 Arc::new(move || show_settings(&handle, &url))
             };
 
+            let on_lang = build_tray(&handle, show.clone(), updater.clone())?;
             {
-                let (hub, show) = (hub.clone(), show.clone());
+                let (hub, show, on_lang, updater) =
+                    (hub.clone(), show.clone(), on_lang.clone(), updater.clone());
                 std::thread::Builder::new()
                     .name("server".into())
                     .spawn(move || {
@@ -37,14 +42,18 @@ pub fn run(listener: std::net::TcpListener, hub: Arc<Hub>, port: u16, url: Strin
                             .enable_all()
                             .build()
                             .expect("tokio runtime");
-                        rt.block_on(server::serve(listener, hub, port, show));
+                        let bg_updater = updater.clone();
+                        rt.spawn(async move {
+                            tokio::time::sleep(std::time::Duration::from_secs(5)).await;
+                            let _ = bg_updater.check().await;
+                        });
+                        rt.block_on(server::serve(listener, hub, port, show, on_lang, updater));
                     })
                     .expect("server thread");
             }
             crate::input::spawn_all(hub.clone());
             log::info!("Clackcast running at {url}");
 
-            build_tray(&handle, show.clone())?;
             if !quiet {
                 show();
             }
@@ -114,7 +123,34 @@ fn show_settings(app: &AppHandle, url: &str) {
     });
 }
 
-fn build_tray(app: &AppHandle, show: Arc<dyn Fn() + Send + Sync>) -> tauri::Result<()> {
+fn tray_strings(lang: &str) -> (&'static str, &'static str, &'static str, &'static str, &'static str) {
+    if lang == "es" {
+        (
+            "Abrir Clackcast",
+            "Abrir carpeta de diseños",
+            "Buscar actualizaciones",
+            "Cerrar Clackcast",
+            "Clackcast: overlay de entradas",
+        )
+    } else {
+        (
+            "Open Clackcast",
+            "Open custom layouts folder",
+            "Check for updates",
+            "Quit Clackcast",
+            "Clackcast: input overlay",
+        )
+    }
+}
+
+fn build_tray(
+    app: &AppHandle,
+    show: Arc<dyn Fn() + Send + Sync>,
+    updater: Arc<crate::updater::Updater>,
+) -> tauri::Result<Arc<dyn Fn(&str) + Send + Sync>> {
+    let lang = server::current_lang();
+    let (s_open, s_layouts, s_update, s_quit, s_tip) = tray_strings(&lang);
+
     let title = MenuItem::with_id(
         app,
         "title",
@@ -122,10 +158,10 @@ fn build_tray(app: &AppHandle, show: Arc<dyn Fn() + Send + Sync>) -> tauri::Resu
         false,
         None::<&str>,
     )?;
-    let open_settings = MenuItem::with_id(app, "settings", "Open Clackcast", true, None::<&str>)?;
-    let open_layouts =
-        MenuItem::with_id(app, "layouts", "Open custom layouts folder", true, None::<&str>)?;
-    let quit = MenuItem::with_id(app, "quit", "Quit Clackcast", true, None::<&str>)?;
+    let open_settings = MenuItem::with_id(app, "settings", s_open, true, None::<&str>)?;
+    let open_layouts = MenuItem::with_id(app, "layouts", s_layouts, true, None::<&str>)?;
+    let check_update = MenuItem::with_id(app, "update", s_update, true, None::<&str>)?;
+    let quit = MenuItem::with_id(app, "quit", s_quit, true, None::<&str>)?;
     let menu = Menu::with_items(
         app,
         &[
@@ -133,6 +169,7 @@ fn build_tray(app: &AppHandle, show: Arc<dyn Fn() + Send + Sync>) -> tauri::Resu
             &PredefinedMenuItem::separator(app)?,
             &open_settings,
             &open_layouts,
+            &check_update,
             &PredefinedMenuItem::separator(app)?,
             &quit,
         ],
@@ -140,9 +177,9 @@ fn build_tray(app: &AppHandle, show: Arc<dyn Fn() + Send + Sync>) -> tauri::Resu
 
     let on_menu = show.clone();
     // Template on macOS so it follows the menu bar color; pink on Windows.
-    TrayIconBuilder::with_id("main")
+    let tray = TrayIconBuilder::with_id("main")
         .icon_templated(tray_icon())
-        .tooltip("Clackcast: input overlay")
+        .tooltip(s_tip)
         .menu(&menu)
         // Windows: left click opens the window, right click shows the menu.
         // macOS: a click shows the menu, as menu bar items do.
@@ -154,6 +191,13 @@ fn build_tray(app: &AppHandle, show: Arc<dyn Fn() + Send + Sync>) -> tauri::Resu
                     let _ = std::fs::create_dir_all(&dir);
                     let _ = open::that(dir);
                 }
+            }
+            "update" => {
+                on_menu();
+                let updater = updater.clone();
+                tauri::async_runtime::spawn(async move {
+                    let _ = updater.check().await;
+                });
             }
             "quit" => app.exit(0),
             _ => {}
@@ -170,7 +214,15 @@ fn build_tray(app: &AppHandle, show: Arc<dyn Fn() + Send + Sync>) -> tauri::Resu
             }
         })
         .build(app)?;
-    Ok(())
+
+    Ok(Arc::new(move |new_lang: &str| {
+        let (o, l, u, q, tip) = tray_strings(new_lang);
+        let _ = open_settings.set_text(o);
+        let _ = open_layouts.set_text(l);
+        let _ = check_update.set_text(u);
+        let _ = quit.set_text(q);
+        let _ = tray.set_tooltip(Some(tip));
+    }))
 }
 
 /// Tray icon. Windows: the Clackcast logo in color. macOS: a template image

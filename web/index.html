@@ -13,42 +13,54 @@
       <img class="mark" src="/img/logo-128.png" alt="" width="36" height="36">
       <h1>Clackcast</h1>
       <span class="version" id="version"></span>
+      <button type="button" class="pill pill-btn update-btn" id="check-update" title="Check for updates" data-i18n="update.check" data-i18n-title="update.checkTitle">Check for updates</button>
     </div>
     <div class="pills">
-      <span class="pill" id="pill-conn" data-state="wait">Connecting…</span>
-      <span class="pill" id="pill-kb" data-state="wait">Keyboard</span>
-      <button type="button" class="pill pill-btn" id="pill-pads" data-state="wait" title="View and set up controllers">Controllers</button>
-      <button type="button" class="pill pill-btn" id="open-tester" title="Open full keyboard, mouse &amp; controller tester">Input Tester</button>
+      <span class="pill" id="pill-conn" data-state="wait" data-i18n="conn.connecting">Connecting…</span>
+      <span class="pill" id="pill-kb" data-state="wait" data-i18n="kb.label">Keyboard</span>
+      <button type="button" class="pill pill-btn" id="pill-pads" data-state="wait" title="View and set up controllers" data-i18n="pads.label" data-i18n-title="pads.title">Controllers</button>
+      <button type="button" class="pill pill-btn" id="open-tester" title="Open full keyboard, mouse &amp; controller tester" data-i18n="tester.btn" data-i18n-title="tester.btnTitle">Input Tester</button>
+      <button type="button" class="pill pill-btn lang-pill" id="lang-toggle" title="Language / Idioma" data-i18n-title="lang.title"><span data-lang="en">EN</span><span class="lang-sep">/</span><span data-lang="es">ES</span></button>
     </div>
   </header>
 
   <div class="banner" id="perm-banner" hidden>
-    <strong>Keyboard needs permission.</strong>
-    macOS asked for <em>Input Monitoring</em>. Turn it on for Clackcast in
-    System Settings → Privacy &amp; Security → Input Monitoring. Keys start showing up right after.
+    <strong data-i18n="perm.title">Keyboard needs permission.</strong>
+    <span data-i18n-html="perm.body">macOS asked for <em>Input Monitoring</em>. Turn it on for Clackcast in System Settings → Privacy &amp; Security → Input Monitoring. Keys start showing up right after.</span>
+  </div>
+
+  <div class="banner update-banner" id="update-banner" hidden>
+    <div class="update-info">
+      <strong id="update-title"></strong>
+      <span id="update-desc" class="hint"></span>
+    </div>
+    <div class="update-actions">
+      <button type="button" id="update-install" data-i18n="update.install">Update &amp; restart</button>
+      <button type="button" class="quiet" id="update-dismiss" data-i18n="update.later">Later</button>
+    </div>
   </div>
 
   <main>
     <section class="editor">
-      <nav class="tabs" id="tabs" aria-label="Your overlays"></nav>
+      <nav class="tabs" id="tabs" aria-label="Your overlays" data-i18n-aria="tabs.aria"></nav>
 
       <div class="ov-head">
-        <input id="ov-name" class="name-input" maxlength="60" aria-label="Overlay name" spellcheck="false">
+        <input id="ov-name" class="name-input" maxlength="60" aria-label="Overlay name" data-i18n-aria="ov.nameAria" spellcheck="false">
         <div class="url-row">
-          <input id="ov-url" readonly aria-label="Overlay link for OBS">
-          <button type="button" id="ov-copy">Copy link</button>
-          <button type="button" id="ov-obs" class="quiet" title="Add Browser Source directly to OBS (requires obs-websocket)">Add to OBS</button>
-          <button type="button" id="obs-help" class="quiet help-btn" title="How to add to OBS" aria-label="How to add to OBS">?</button>
+          <input id="ov-url" readonly aria-label="Overlay link for OBS" data-i18n-aria="ov.urlAria">
+          <button type="button" id="ov-copy" data-i18n="ov.copy">Copy link</button>
+          <button type="button" id="ov-obs" class="quiet" title="Add Browser Source directly to OBS (requires obs-websocket)" data-i18n="ov.addObs" data-i18n-title="ov.addObsTitle">Add to OBS</button>
+          <button type="button" id="obs-help" class="quiet help-btn" title="How to add to OBS" aria-label="How to add to OBS" data-i18n-title="ov.obsHelpTitle" data-i18n-aria="ov.obsHelpTitle">?</button>
         </div>
-        <button type="button" id="ov-delete" class="quiet">Delete</button>
+        <button type="button" id="ov-delete" class="quiet" data-i18n="ov.delete">Delete</button>
       </div>
 
-      <div class="editor-bar" id="editor-bar" role="toolbar" aria-label="Align and arrange keys"></div>
+      <div class="editor-bar" id="editor-bar" role="toolbar" aria-label="Align and arrange keys" data-i18n-aria="tb.aria"></div>
 
       <div class="stage" id="stage">
-        <iframe id="preview" title="Overlay preview"></iframe>
+        <iframe id="preview" title="Overlay preview" data-i18n-title="ov.previewTitle"></iframe>
       </div>
-      <p class="stage-hint">Click a key to edit it. Keys light up as you press them. <span id="obs-size"></span></p>
+      <p class="stage-hint"><span data-i18n="ov.stageHint">Click a key to edit it. Keys light up as you press them.</span> <span id="obs-size"></span></p>
     </section>
 
     <aside class="inspector">
@@ -56,30 +68,30 @@
         <div class="layout-now" id="layout-now"></div>
         <div style="display:flex;gap:8px;align-items:center;flex-shrink:0">
           <input type="file" id="layout-import-file" accept=".json,application/json" hidden>
-          <button type="button" id="layout-export" class="quiet" style="padding:6px 11px;font-size:12.5px">Export</button>
-          <button type="button" id="layout-change" class="quiet">Change…</button>
+          <button type="button" id="layout-export" class="quiet" style="padding:6px 11px;font-size:12.5px" data-i18n="panel.export">Export</button>
+          <button type="button" id="layout-change" class="quiet" data-i18n="panel.change">Change…</button>
         </div>
       </section>
 
       <section class="panel" id="item-panel"></section>
 
       <section class="panel">
-        <h2>Colors</h2>
+        <h2 data-i18n="panel.colors">Colors</h2>
         <div class="rows" id="look"></div>
       </section>
 
       <section class="panel" id="trails-panel">
-        <h2>Key trails</h2>
+        <h2 data-i18n="panel.trails">Key trails</h2>
         <div class="rows" id="trails"></div>
       </section>
 
       <section class="panel">
-        <h2>Custom skin</h2>
+        <h2 data-i18n="panel.skin">Custom skin</h2>
         <div class="rows" id="skin"></div>
       </section>
 
       <section class="panel">
-        <h2>Counters</h2>
+        <h2 data-i18n="panel.counters">Counters</h2>
         <div class="rows" id="counters"></div>
       </section>
 
@@ -89,24 +101,24 @@
 
   <div class="capture" id="capture" hidden>
     <div class="capture-box" role="dialog" aria-modal="true" aria-labelledby="capture-title">
-      <h2 id="capture-title">Press the new key</h2>
-      <p class="hint">Any key, mouse button, controller button, fret or pad.</p>
-      <button type="button" class="quiet" id="capture-cancel">Cancel (Esc)</button>
+      <h2 id="capture-title" data-i18n="capture.title">Press the new key</h2>
+      <p class="hint" data-i18n="capture.hint">Any key, mouse button, controller button, fret or pad.</p>
+      <button type="button" class="quiet" id="capture-cancel" data-i18n="capture.cancel">Cancel (Esc)</button>
     </div>
   </div>
 
   <div class="capture" id="picker" hidden>
     <div class="capture-box picker-box" role="dialog" aria-modal="true" aria-labelledby="picker-title">
       <div class="picker-head">
-        <h2 id="picker-title">Pick a layout</h2>
+        <h2 id="picker-title" data-i18n="picker.title">Pick a layout</h2>
         <div style="display:flex;gap:8px;align-items:center">
-          <button type="button" class="quiet" id="layout-learn" title="Play for 30s and build a layout from the keys you press">Record 30s</button>
-          <button type="button" class="quiet" id="layout-import">Import .json</button>
-          <button type="button" class="quiet" id="custom-guide">Custom .json guide</button>
-          <button type="button" class="quiet" id="picker-close">Close</button>
+          <button type="button" class="quiet" id="layout-learn" title="Play for 30s and build a layout from the keys you press" data-i18n="picker.learn" data-i18n-title="picker.learnTitle">Record 30s</button>
+          <button type="button" class="quiet" id="layout-import" data-i18n="picker.import">Import .json</button>
+          <button type="button" class="quiet" id="custom-guide" data-i18n="picker.guide">Custom .json guide</button>
+          <button type="button" class="quiet" id="picker-close" data-i18n="picker.close">Close</button>
         </div>
       </div>
-      <div class="layouts" id="layouts" role="radiogroup" aria-label="Layout"></div>
+      <div class="layouts" id="layouts" role="radiogroup" aria-label="Layout" data-i18n-aria="picker.aria"></div>
     </div>
   </div>
 
@@ -120,10 +132,10 @@
       <p class="setup-got" id="setup-got" role="status" aria-live="polite"></p>
       <ul class="setup-summary" id="setup-summary" hidden></ul>
       <div class="setup-actions">
-        <button type="button" class="quiet" id="setup-back">Back</button>
-        <button type="button" class="quiet" id="setup-skip">Skip</button>
-        <button type="button" id="setup-save" hidden>Save</button>
-        <button type="button" class="link" id="setup-cancel">Cancel (Esc)</button>
+        <button type="button" class="quiet" id="setup-back" data-i18n="setup.back">Back</button>
+        <button type="button" class="quiet" id="setup-skip" data-i18n="setup.skip">Skip</button>
+        <button type="button" id="setup-save" hidden data-i18n="setup.save">Save</button>
+        <button type="button" class="link" id="setup-cancel" data-i18n="setup.cancel">Cancel (Esc)</button>
       </div>
     </div>
   </div>
@@ -131,8 +143,8 @@
   <div class="capture" id="devices-modal" hidden>
     <div class="capture-box" style="width:min(480px,calc(100vw - 40px));text-align:left" role="dialog" aria-modal="true" aria-labelledby="devices-title">
       <div class="picker-head">
-        <h2 id="devices-title">Controllers</h2>
-        <button type="button" class="quiet" id="devices-close">Close</button>
+        <h2 id="devices-title" data-i18n="devices.title">Controllers</h2>
+        <button type="button" class="quiet" id="devices-close" data-i18n="devices.close">Close</button>
       </div>
       <ul class="devices" id="devices"><li class="empty">None plugged in</li></ul>
     </div>
@@ -141,29 +153,29 @@
   <div class="capture" id="obs-modal" hidden>
     <div class="capture-box" style="width:min(460px,calc(100vw - 40px));text-align:left" role="dialog" aria-modal="true" aria-labelledby="obs-title">
       <div class="picker-head">
-        <h2 id="obs-title">Add to OBS</h2>
-        <button type="button" class="quiet" id="obs-close">Close</button>
+        <h2 id="obs-title" data-i18n="obs.title">Add to OBS</h2>
+        <button type="button" class="quiet" id="obs-close" data-i18n="obs.close">Close</button>
       </div>
       <p class="hint" id="obs-note" hidden style="margin-bottom:10px;color:#ffd32a"></p>
       <ol class="steps">
-        <li>In OBS, click <strong>+</strong> under Sources and pick <strong>Browser</strong>.</li>
-        <li>Paste this overlay's link into <strong>URL</strong>.</li>
-        <li>Any width and height work: the overlay fits inside. Drag it in OBS to resize.</li>
+        <li data-i18n-html="obs.step1">In OBS, click <strong>+</strong> under Sources and pick <strong>Browser</strong>.</li>
+        <li data-i18n-html="obs.step2">Paste this overlay's link into <strong>URL</strong>.</li>
+        <li data-i18n="obs.step3">Any width and height work: the overlay fits inside. Drag it in OBS to resize.</li>
       </ol>
-      <p class="hint" style="margin-top:10px">Changes here show up in OBS right away. Use <strong>+ New overlay</strong> for a second OBS source.</p>
+      <p class="hint" style="margin-top:10px" data-i18n-html="obs.footer">Changes here show up in OBS right away. Use <strong>+ New overlay</strong> for a second OBS source.</p>
     </div>
   </div>
 
   <div class="capture" id="custom-modal" hidden>
     <div class="capture-box" style="width:min(560px,calc(100vw - 40px));text-align:left" role="dialog" aria-modal="true" aria-labelledby="custom-title">
       <div class="picker-head">
-        <h2 id="custom-title">Custom .json layouts</h2>
-        <button type="button" class="quiet" id="custom-close">Close</button>
+        <h2 id="custom-title" data-i18n="custom.title">Custom .json layouts</h2>
+        <button type="button" class="quiet" id="custom-close" data-i18n="custom.close">Close</button>
       </div>
-      <p class="hint" style="margin-bottom:10px">Drop any <code>.json</code> file into your custom layouts folder (use the tray menu → <strong>Open custom layouts folder</strong>). Using the same filename as a built-in layout overrides it.</p>
+      <p class="hint" style="margin-bottom:10px" data-i18n-html="custom.intro">Drop any <code>.json</code> file into your custom layouts folder (use the tray menu → <strong>Open custom layouts folder</strong>). Using the same filename as a built-in layout overrides it.</p>
       <div class="url-row" style="margin-bottom:12px">
-        <input id="custom-path" readonly aria-label="Custom layouts folder">
-        <button type="button" id="custom-copy-path" class="quiet">Copy path</button>
+        <input id="custom-path" readonly aria-label="Custom layouts folder" data-i18n-aria="custom.pathAria">
+        <button type="button" id="custom-copy-path" class="quiet" data-i18n="custom.copyPath">Copy path</button>
       </div>
       <pre id="custom-example" style="margin:0 0 10px;padding:10px 12px;border-radius:8px;background:#0e0d14;border:1px solid rgba(255,255,255,0.08);font-size:11.5px;overflow-x:auto;color:#e4dfff">{
   "name": "My layout",
@@ -176,29 +188,29 @@
     { "type": "kps", "label": "KPS", "x": 0, "y": 1.1, "w": 2, "h": 0.55 }
   ]
 }</pre>
-      <p class="hint small">Binds: <code>key:KeyZ</code>, <code>mouse:left</code>, <code>pad:south</code>, <code>axis:righty&gt;0.7</code>, <code>jbtn:3</code>. Or pick <strong>Custom keys</strong> in the layout picker to build one visually without JSON!</p>
+      <p class="hint small" data-i18n-html="custom.binds">Binds: <code>key:KeyZ</code>, <code>mouse:left</code>, <code>pad:south</code>, <code>axis:righty&gt;0.7</code>, <code>jbtn:3</code>. Or pick <strong>Custom keys</strong> in the layout picker to build one visually without JSON!</p>
     </div>
   </div>
 
   <div class="capture" id="learn-modal" hidden>
     <div class="capture-box" style="width:min(480px,calc(100vw - 40px));text-align:center" role="dialog" aria-modal="true" aria-labelledby="learn-title">
       <h2 id="learn-title">Learn mode — <span id="learn-sec">30</span>s</h2>
-      <p class="hint">Play normally! Every key, mouse button, or controller button you press will be added to a new layout.</p>
-      <div class="log" id="learn-chips" style="margin:12px 0;justify-content:center;min-height:40px"><span class="empty">Waiting for input…</span></div>
+      <p class="hint" data-i18n="learn.hint">Play normally! Every key, mouse button, or controller button you press will be added to a new layout.</p>
+      <div class="log" id="learn-chips" style="margin:12px 0;justify-content:center;min-height:40px"><span class="empty" data-i18n="learn.waiting">Waiting for input…</span></div>
       <div style="display:flex;gap:8px;justify-content:center">
-        <button type="button" id="learn-finish">Build layout now</button>
-        <button type="button" id="learn-cancel" class="quiet">Cancel (Esc)</button>
+        <button type="button" id="learn-finish" data-i18n="learn.finish">Build layout now</button>
+        <button type="button" id="learn-cancel" class="quiet" data-i18n="learn.cancel">Cancel (Esc)</button>
       </div>
     </div>
   </div>
 
   <div class="capture" id="del-layout-modal" hidden>
     <div class="capture-box" style="width:min(420px,calc(100vw - 40px));text-align:center" role="dialog" aria-modal="true" aria-labelledby="del-layout-title">
-      <h2 id="del-layout-title">Delete custom layout?</h2>
+      <h2 id="del-layout-title" data-i18n="delLayout.title">Delete custom layout?</h2>
       <p class="hint" id="del-layout-msg" style="margin:8px 0 16px"></p>
       <div style="display:flex;gap:8px;justify-content:center">
-        <button type="button" id="del-layout-confirm" class="quiet danger">Delete</button>
-        <button type="button" id="del-layout-cancel" class="quiet">Cancel</button>
+        <button type="button" id="del-layout-confirm" class="quiet danger" data-i18n="delLayout.confirm">Delete</button>
+        <button type="button" id="del-layout-cancel" class="quiet" data-i18n="delLayout.cancel">Cancel</button>
       </div>
     </div>
   </div>
@@ -206,13 +218,14 @@
   <div class="capture" id="tester-modal" hidden>
     <div class="capture-box picker-box tester-box" role="dialog" aria-modal="true" aria-labelledby="tester-title">
       <div class="picker-head">
-        <h2 id="tester-title">Input Tester</h2>
-        <button type="button" class="quiet" id="tester-close">Close</button>
+        <h2 id="tester-title" data-i18n="tester.btn">Input Tester</h2>
+        <button type="button" class="quiet" id="tester-close" data-i18n="picker.close">Close</button>
       </div>
-      <iframe id="tester-frame" class="tester-frame" title="Input tester"></iframe>
+      <iframe id="tester-frame" class="tester-frame" title="Input tester" data-i18n-title="tester.btn"></iframe>
     </div>
   </div>
 
+  <script src="/i18n.js"></script>
   <script src="/mapping.js"></script>
   <script src="/settings.js"></script>
 </body>

@@ -7,7 +7,7 @@ WebSocket to HTML overlays, which the user adds to OBS as a Browser Source.
 ## Who it's for / how the user works
 
 - The user develops on a **Mac** (this repo). The real target is their **Windows gaming PC**, where they only test and never program.
-- The Windows installer (`Clackcast_x.y.z_x64-setup.exe`, NSIS; asks "just me" or "everyone"; English/Spanish; sidebar/header art in `windows/*.bmp`, made like CutStream's) and plain `.exe` are built by GitHub Actions (`.github/workflows/build.yml`). The user downloads them from the Actions artifacts or a release.
+- The Windows installer (`Clackcast_x.y.z_x64-setup.exe`, NSIS; asks "just me" or "everyone"; English/Spanish; sidebar/header art in `windows/*.bmp`, made like CutStream's) and portable executable (`Clackcast_x.y.z_x64-portable.exe`) are built by GitHub Actions (`.github/workflows/build.yml` and `.github/workflows/release.yml`). The user downloads them from the Actions artifacts or a release.
 - Guitar/drum hardware can only be tested by the user on Windows. Ask them what models they own when mapping work comes up.
 - Hard requirement: **light on resources and no input lag while gaming.** Measured: ~11 MB RAM, 0% CPU idle (debug build).
 - Friendly, casual tone. Explain in plain words and avoid jargon.

@@ -21,6 +21,7 @@ use tokio::sync::broadcast::error::RecvError;
 use crate::hub::Hub;
 use crate::mappings;
 use crate::overlays::{self, Store};
+use crate::updater::Updater;
 
 #[derive(RustEmbed)]
 #[folder = "web/"]
@@ -32,6 +33,9 @@ struct AppState {
     port: u16,
     /// Opens (or brings to the front) the settings window.
     show: Arc<dyn Fn() + Send + Sync>,
+    /// Updates the tray menu language when the user switches EN/ES.
+    on_lang: Arc<dyn Fn(&str) + Send + Sync>,
+    updater: Arc<Updater>,
     overlays: Arc<Store>,
     mappings: Arc<mappings::Store>,
 }
@@ -41,6 +45,8 @@ pub async fn serve(
     hub: Arc<Hub>,
     port: u16,
     show: Arc<dyn Fn() + Send + Sync>,
+    on_lang: Arc<dyn Fn(&str) + Send + Sync>,
+    updater: Arc<Updater>,
 ) {
     listener.set_nonblocking(true).expect("nonblocking listener");
     let listener = tokio::net::TcpListener::from_std(listener)
@@ -54,6 +60,8 @@ pub async fn serve(
         hub,
         port,
         show,
+        on_lang,
+        updater,
         overlays: Arc::new(Store::load()),
         mappings: Arc::new(mappings::Store::load()),
     };
@@ -63,6 +71,10 @@ pub async fn serve(
         .route("/tester", get(|| async { asset("tester.html") }))
         .route("/ws", get(ws_handler))
         .route("/api/info", get(info))
+        .route("/api/lang", axum::routing::put(set_lang))
+        .route("/api/update", get(get_update))
+        .route("/api/update/check", post(check_update))
+        .route("/api/update/install", post(install_update))
         .route("/api/layouts", get(list_layouts).post(import_layout))
         .route("/api/layouts/export", post(export_layout))
         .route("/api/layouts/{id}", get(get_layout).delete(delete_layout))
@@ -280,13 +292,80 @@ pub fn user_layouts_dir() -> Option<PathBuf> {
     dirs::config_dir().map(|d| d.join("Clackcast").join("layouts"))
 }
 
+fn lang_file() -> Option<PathBuf> {
+    dirs::config_dir().map(|d| d.join("Clackcast").join("lang.txt"))
+}
+
+pub fn lang_explicit() -> bool {
+    lang_file().is_some_and(|p| p.exists())
+}
+
+pub fn current_lang() -> String {
+    if let Some(p) = lang_file() {
+        if let Ok(s) = std::fs::read_to_string(p) {
+            let t = s.trim().to_ascii_lowercase();
+            if t == "es" || t == "en" {
+                return t;
+            }
+        }
+    }
+    for var in ["LC_ALL", "LC_MESSAGES", "LANG"] {
+        if let Ok(val) = std::env::var(var) {
+            if val.to_ascii_lowercase().starts_with("es") {
+                return "es".into();
+            }
+        }
+    }
+    "en".into()
+}
+
+async fn set_lang(State(state): State<AppState>, Json(body): Json<Value>) -> Response {
+    let Some(lang) = body.get("lang").and_then(Value::as_str) else {
+        return (StatusCode::BAD_REQUEST, "missing lang").into_response();
+    };
+    if lang != "en" && lang != "es" {
+        return (StatusCode::BAD_REQUEST, "lang must be en or es").into_response();
+    }
+    if let Some(p) = lang_file() {
+        if let Some(dir) = p.parent() {
+            let _ = std::fs::create_dir_all(dir);
+        }
+        let tmp = p.with_extension("txt.tmp");
+        if std::fs::write(&tmp, lang).is_ok() {
+            let _ = std::fs::rename(&tmp, &p);
+        } else {
+            let _ = std::fs::remove_file(&tmp);
+        }
+    }
+    (state.on_lang)(lang);
+    state.hub.send(json!({ "t": "lang", "lang": lang }));
+    StatusCode::NO_CONTENT.into_response()
+}
+
 async fn info(State(state): State<AppState>) -> impl IntoResponse {
     axum::Json(json!({
         "version": env!("CARGO_PKG_VERSION"),
         "port": state.port,
         "platform": std::env::consts::OS,
         "layoutsDir": user_layouts_dir(),
+        "lang": current_lang(),
+        "langExplicit": lang_explicit(),
     }))
+}
+
+async fn get_update(State(state): State<AppState>) -> impl IntoResponse {
+    Json(state.updater.state())
+}
+
+async fn check_update(State(state): State<AppState>) -> impl IntoResponse {
+    Json(state.updater.check().await)
+}
+
+async fn install_update(State(state): State<AppState>) -> Response {
+    match state.updater.install().await {
+        Ok(()) => StatusCode::NO_CONTENT.into_response(),
+        Err(e) => (StatusCode::BAD_REQUEST, e).into_response(),
+    }
 }
 
 use overlays::valid_id;

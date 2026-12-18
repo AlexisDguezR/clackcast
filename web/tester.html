@@ -2,28 +2,28 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <title>Clackcast — Input Tester</title>
+  <title data-i18n="tester.pageTitle">Clackcast — Input Tester</title>
   <link rel="stylesheet" href="/tester.css">
 </head>
 <body>
   <header class="top">
     <div class="title">
-      <h1>Input Tester</h1>
-      <span id="last-ev" class="last">Press any key, mouse button, or controller input…</span>
+      <h1 data-i18n="tester.title">Input Tester</h1>
+      <span id="last-ev" class="last" data-i18n="tester.lastDefault">Press any key, mouse button, or controller input…</span>
     </div>
     <div class="actions">
-      <select id="kb-layout" title="Keyboard layout">
-        <option value="us">US (ANSI)</option>
-        <option value="latam">Latin America (Ñ)</option>
-        <option value="es">Spanish (ISO)</option>
+      <select id="kb-layout" title="Keyboard layout" data-i18n-title="tester.kbLayoutTitle">
+        <option value="us" data-i18n="tester.us">US (ANSI)</option>
+        <option value="latam" data-i18n="tester.latam">Latin America (Ñ)</option>
+        <option value="es" data-i18n="tester.es">Spanish (ISO)</option>
       </select>
-      <label class="latch"><input type="checkbox" id="latch" checked> Latch pressed</label>
-      <button type="button" id="clear" class="quiet">Reset</button>
+      <label class="latch"><input type="checkbox" id="latch" checked> <span data-i18n="tester.latch">Latch pressed</span></label>
+      <button type="button" id="clear" class="quiet" data-i18n="tester.reset">Reset</button>
     </div>
   </header>
 
   <section class="card">
-    <h2>Keyboard &amp; Mouse</h2>
+    <h2 data-i18n="tester.kbMouse">Keyboard &amp; Mouse</h2>
     <div class="kb-wrap">
       <div class="kb" id="kb"></div>
       <div class="mouse" id="mouse">
@@ -46,18 +46,18 @@
 
   <section class="card">
     <div class="pad-head">
-      <h2>Controllers</h2>
+      <h2 data-i18n="tester.controllers">Controllers</h2>
       <div class="pad-controls">
-        <select id="pad-mode" title="Controller view">
-          <option value="auto">Auto</option>
-          <option value="gamepad">Gamepad</option>
-          <option value="guitar">Guitar</option>
-          <option value="drums">Drums</option>
+        <select id="pad-mode" title="Controller view" data-i18n-title="tester.padModeTitle">
+          <option value="auto" data-i18n="tester.modeAuto">Auto</option>
+          <option value="gamepad" data-i18n="tester.modeGamepad">Gamepad</option>
+          <option value="guitar" data-i18n="tester.modeGuitar">Guitar</option>
+          <option value="drums" data-i18n="tester.modeDrums">Drums</option>
         </select>
         <select id="dev-pick" hidden></select>
       </div>
     </div>
-    <div id="pad-empty" class="empty">No controller plugged in. Plug one in to test buttons, sticks, triggers, guitars, or drums.</div>
+    <div id="pad-empty" class="empty" data-i18n="tester.padEmpty">No controller plugged in. Plug one in to test buttons, sticks, triggers, guitars, or drums.</div>
     <div id="pad-view" hidden>
       <div class="pad-grid" id="view-gamepad">
         <div class="pad-col">
@@ -97,41 +97,42 @@
 
       <div class="inst-view" id="view-guitar" hidden>
         <div class="inst-row">
-          <div class="k fret" style="--fc:#2fd35a" data-bind="pad:south">Green</div>
-          <div class="k fret" style="--fc:#ff3b3b" data-bind="pad:east">Red</div>
-          <div class="k fret" style="--fc:#ffd32a" data-bind="pad:north">Yellow</div>
-          <div class="k fret" style="--fc:#2f8cff" data-bind="pad:west">Blue</div>
-          <div class="k fret" style="--fc:#ff8a1f" data-bind="pad:leftshoulder">Orange</div>
+          <div class="k fret" style="--fc:#2fd35a" data-bind="pad:south" data-i18n="tester.guitar.green">Green</div>
+          <div class="k fret" style="--fc:#ff3b3b" data-bind="pad:east" data-i18n="tester.guitar.red">Red</div>
+          <div class="k fret" style="--fc:#ffd32a" data-bind="pad:north" data-i18n="tester.guitar.yellow">Yellow</div>
+          <div class="k fret" style="--fc:#2f8cff" data-bind="pad:west" data-i18n="tester.guitar.blue">Blue</div>
+          <div class="k fret" style="--fc:#ff8a1f" data-bind="pad:leftshoulder" data-i18n="tester.guitar.orange">Orange</div>
         </div>
         <div class="inst-row">
-          <div class="k pad-b" data-bind="pad:dpup">Strum ↑</div>
-          <div class="k pad-b" data-bind="pad:dpdown">Strum ↓</div>
-          <div class="bar-wrap"><span class="lbl">Whammy</span><div class="bar"><div class="fill" id="ax-whammy"></div></div><span class="val" id="val-whammy">0.00</span></div>
-          <div class="k pad-b" data-bind="pad:back">Star Power</div>
-          <div class="k pad-b" data-bind="pad:start">Start</div>
+          <div class="k pad-b" data-bind="pad:dpup" data-i18n="tester.guitar.strumUp">Strum ↑</div>
+          <div class="k pad-b" data-bind="pad:dpdown" data-i18n="tester.guitar.strumDown">Strum ↓</div>
+          <div class="bar-wrap"><span class="lbl" data-i18n="tester.guitar.whammy">Whammy</span><div class="bar"><div class="fill" id="ax-whammy"></div></div><span class="val" id="val-whammy">0.00</span></div>
+          <div class="k pad-b" data-bind="pad:back" data-i18n="tester.guitar.starPower">Star Power</div>
+          <div class="k pad-b" data-bind="pad:start" data-i18n="tester.guitar.start">Start</div>
         </div>
       </div>
 
       <div class="inst-view" id="view-drums" hidden>
         <div class="inst-row">
-          <div class="k drum round" style="--fc:#ff3b3b" data-bind="pad:east">Red</div>
-          <div class="k drum round" style="--fc:#ffd32a" data-bind="pad:north">Yellow</div>
-          <div class="k drum round" style="--fc:#2f8cff" data-bind="pad:west">Blue</div>
-          <div class="k drum round" style="--fc:#2fd35a" data-bind="pad:south">Green</div>
-          <div class="k drum round" style="--fc:#ff8a1f" data-bind="pad:rightshoulder">Cymbal</div>
+          <div class="k drum round" style="--fc:#ff3b3b" data-bind="pad:east" data-i18n="tester.guitar.red">Red</div>
+          <div class="k drum round" style="--fc:#ffd32a" data-bind="pad:north" data-i18n="tester.guitar.yellow">Yellow</div>
+          <div class="k drum round" style="--fc:#2f8cff" data-bind="pad:west" data-i18n="tester.guitar.blue">Blue</div>
+          <div class="k drum round" style="--fc:#2fd35a" data-bind="pad:south" data-i18n="tester.guitar.green">Green</div>
+          <div class="k drum round" style="--fc:#ff8a1f" data-bind="pad:rightshoulder" data-i18n="tester.drums.cymbal">Cymbal</div>
         </div>
         <div class="inst-row">
-          <div class="k pad-b" style="--fc:#ff8a1f;border-color:var(--fc)" data-bind="pad:leftshoulder">Kick Pedal</div>
-          <div class="k pad-b" data-bind="pad:start">Start</div>
+          <div class="k pad-b" style="--fc:#ff8a1f;border-color:var(--fc)" data-bind="pad:leftshoulder" data-i18n="tester.drums.kick">Kick Pedal</div>
+          <div class="k pad-b" data-bind="pad:start" data-i18n="tester.guitar.start">Start</div>
         </div>
       </div>
       <div class="raw" id="raw-box">
-        <span class="lbl">Raw inputs (guitars / drums / adapters):</span>
-        <div class="raw-chips" id="raw-chips"><span class="muted">None yet</span></div>
+        <span class="lbl" data-i18n="tester.rawLabel">Raw inputs (guitars / drums / adapters):</span>
+        <div class="raw-chips" id="raw-chips"><span class="muted" data-i18n="tester.noneYet">None yet</span></div>
       </div>
     </div>
   </section>
 
+  <script src="/i18n.js"></script>
   <script src="/mapping.js"></script>
   <script src="/tester.js"></script>
 </body>

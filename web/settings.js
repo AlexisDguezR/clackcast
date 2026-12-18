@@ -4,9 +4,22 @@
 // app then pushes it to the overlay in OBS.
 
 (() => {
+  const { t, applyDom, setLang, layoutInfo, onChange } = window.ClackI18n;
+  applyDom();
   const $ = (id) => document.getElementById(id);
   const PAD = 8; // keep in sync with overlay.js
   const DEFAULTS = { accent: "#b04cff", cap: "#14121c", capAlpha: 0.78, text: "#f6f3ff", bg: "#000000", body: "#141418" };
+
+  function updateLangPill() {
+    const cur = window.ClackI18n.lang;
+    for (const s of document.querySelectorAll("#lang-toggle [data-lang]")) {
+      s.classList.toggle("on", s.dataset.lang === cur);
+    }
+  }
+  updateLangPill();
+  $("lang-toggle")?.addEventListener("click", () => {
+    setLang(window.ClackI18n.lang === "es" ? "en" : "es");
+  });
 
   const devices = new Map();
   let overlays = [];
@@ -203,14 +216,14 @@
     const prev = undoStack.pop();
     redoStack.push(lastSnapshot);
     await applySnapshot(prev);
-    showNotice("Undone");
+    showNotice(t("notice.undone"));
   }
   async function redo() {
     if (!redoStack.length || !current) return;
     const next = redoStack.pop();
     undoStack.push(lastSnapshot);
     await applySnapshot(next);
-    showNotice("Redone");
+    showNotice(t("notice.redone"));
   }
 
   function changed({ redraw = true, record = true } = {}) {
@@ -256,7 +269,7 @@
       tab.addEventListener("click", () => openOverlay(o.id));
       tabs.append(tab);
     }
-    const add = el("button", { type: "button", className: "tab add", textContent: "+ New overlay" });
+    const add = el("button", { type: "button", className: "tab add", textContent: t("tabs.new") });
     add.addEventListener("click", () => openPicker({ create: true }));
     tabs.append(add);
   }
@@ -303,7 +316,7 @@
 
   $("ov-name").addEventListener("input", () => {
     current.name = $("ov-name").value;
-    for (const t of $("tabs").querySelectorAll(".tab.active")) t.textContent = current.name || "Untitled";
+    for (const tEl of $("tabs").querySelectorAll(".tab.active")) tEl.textContent = current.name || t("ov.untitled");
     changed({ redraw: false });
   });
 
@@ -312,12 +325,12 @@
   function resetDelete() {
     clearTimeout(deleteArmed);
     deleteArmed = null;
-    $("ov-delete").textContent = "Delete";
+    $("ov-delete").textContent = t("ov.delete");
     $("ov-delete").classList.remove("danger");
   }
   $("ov-delete").addEventListener("click", async () => {
     if (!deleteArmed) {
-      $("ov-delete").textContent = "Click again to delete";
+      $("ov-delete").textContent = t("ov.deleteConfirm");
       $("ov-delete").classList.add("danger");
       deleteArmed = setTimeout(resetDelete, 3000);
       return;
@@ -337,10 +350,10 @@
       $("ov-url").select();
       document.execCommand("copy");
     }
-    btn.textContent = "Copied";
+    btn.textContent = t("ov.copied");
     btn.classList.add("done");
     setTimeout(() => {
-      btn.textContent = "Copy link";
+      btn.textContent = t("ov.copy");
       btn.classList.remove("done");
     }, 1400);
   });
@@ -365,22 +378,22 @@
     if (!bar) return;
     bar.innerHTML = "";
     const tools = [
-      ["left", "Align left edges", 2],
-      ["centerH", "Align centers horizontally", 2],
-      ["right", "Align right edges", 2],
+      ["left", t("tb.left"), 2],
+      ["centerH", t("tb.centerH"), 2],
+      ["right", t("tb.right"), 2],
       null,
-      ["top", "Align top edges", 2],
-      ["centerV", "Align centers vertically", 2],
-      ["bottom", "Align bottom edges", 2],
+      ["top", t("tb.top"), 2],
+      ["centerV", t("tb.centerV"), 2],
+      ["bottom", t("tb.bottom"), 2],
       null,
-      ["spreadH", "Spread evenly horizontally (3+ keys)", 3],
-      ["spreadV", "Spread evenly vertically (3+ keys)", 3],
+      ["spreadH", t("tb.spreadH"), 3],
+      ["spreadV", t("tb.spreadV"), 3],
       null,
-      ["boardX", "Center selection on controller", 1],
+      ["boardX", t("tb.boardX"), 1],
     ];
-    for (const t of tools) {
-      if (!t) { bar.append(el("span", { className: "tb-sep" })); continue; }
-      const [mode, title, min] = t;
+    for (const tool of tools) {
+      if (!tool) { bar.append(el("span", { className: "tb-sep" })); continue; }
+      const [mode, title, min] = tool;
       const b = el("button", { type: "button", className: "tb-btn", title, "aria-label": title });
       b.innerHTML = TB_ICONS[mode];
       b.dataset.min = String(min);
@@ -392,7 +405,7 @@
       });
       bar.append(b);
     }
-    const addBtn = el("button", { type: "button", className: "tb-btn tb-add", textContent: "+ Add key", title: "Add a new key" });
+    const addBtn = el("button", { type: "button", className: "tb-btn tb-add", textContent: t("tb.addKey"), title: t("tb.addKeyTitle") });
     addBtn.addEventListener("click", () => addKey().catch(console.error));
     bar.append(addBtn);
     updateEditorBar();
@@ -640,13 +653,13 @@
     const mine = picked.filter((i) => isAdded(i));
     panel.append(
       el("div", { className: "item-head" },
-        el("h2", { textContent: `${picked.length} keys selected` }),
-        el("span", { className: "tag", textContent: "Group" })),
-      el("p", { className: "hint", textContent: "Drag any of them to move them all (snaps to edges and centers; hold Alt to free-move)." }),
+        el("h2", { textContent: t("item.groupTitle", { n: picked.length }) }),
+        el("span", { className: "tag", textContent: t("item.groupTag") })),
+      el("p", { className: "hint", textContent: t("item.groupHint") }),
     );
     if (own.length) {
       const allHidden = own.every((i) => editOf(i).hidden);
-      panel.append(toggle("Show on the overlay", !allHidden, (on) => {
+      panel.append(toggle(t("item.showOnOverlay"), !allHidden, (on) => {
         for (const i of own) {
           const ed = edit(i);
           if (on) delete ed.hidden; else ed.hidden = true;
@@ -658,7 +671,7 @@
     const actions = el("div", { className: "group-actions" });
     if (mine.length) {
       const remove = el("button", { type: "button", className: "quiet",
-        textContent: mine.length === 1 ? "Remove the added key" : `Remove the ${mine.length} added keys` });
+        textContent: mine.length === 1 ? t("item.removeAddedOne") : t("item.removeAddedMany", { n: mine.length }) });
       remove.addEventListener("click", () => {
         // Highest first, so the earlier positions stay put.
         for (const i of [...mine].sort((a, b) => b - a)) removeKey(i);
@@ -666,12 +679,12 @@
       });
       actions.append(remove);
     }
-    const clear = el("button", { type: "button", className: "quiet", textContent: "Clear selection" });
+    const clear = el("button", { type: "button", className: "quiet", textContent: t("item.clearSelection") });
     clear.addEventListener("click", () => select(-1));
     actions.append(clear);
     panel.append(actions);
     if (picked.some((i) => Object.keys(editOf(i)).length)) {
-      const reset = el("button", { type: "button", className: "link", textContent: "Undo my changes to these keys" });
+      const reset = el("button", { type: "button", className: "link", textContent: t("item.undoGroup") });
       reset.addEventListener("click", () => {
         for (const i of picked) delete edits()[i];
         changed();
@@ -692,7 +705,7 @@
     renderSize();
   }
 
-  const TYPE_NAMES = { button: "Key", bar: "Meter", stick: "Stick", kps: "Presses per second", total: "Total presses" };
+  const typeName = (type) => t("type." + type);
 
   function prettyBind(b) {
     const [kind, a, c] = b.split(":");
@@ -700,18 +713,22 @@
       code
         .replace(/^Key/, "")
         .replace(/^Digit/, "")
-        .replace(/^Arrow(\w+)/, "$1 arrow")
+        .replace(/^Arrow(\w+)/, (_, d) => t("bind.arrow", { dir: d }))
         .replace(/^Numpad/, "Num ")
         .replace(/(Left|Right)$/, " $1")
         .trim();
     switch (kind) {
       case "key": return keyName(a);
-      case "mouse": return "Mouse " + a;
-      case "pad": return "Controller " + ({ leftshoulder: "left bumper", rightshoulder: "right bumper", leftstick: "left stick click", rightstick: "right stick click", back: "back / share", start: "start / options", guide: "home button", misc1: "mute / capture", dpup: "d-pad up", dpdown: "d-pad down", dpleft: "d-pad left", dpright: "d-pad right" }[a] || a);
-      case "axis": return "Controller " + a;
-      case "jbtn": return "Button " + a;
-      case "jhat": return `Hat ${a} ${c}`;
-      case "jaxis": return "Axis " + a;
+      case "mouse": return t("bind.mouse", { btn: a });
+      case "pad": {
+        const padKey = "pad." + a;
+        const translated = t(padKey);
+        return t("bind.controller", { name: translated !== padKey ? translated : a });
+      }
+      case "axis": return t("bind.controller", { name: a });
+      case "jbtn": return t("bind.button", { n: a });
+      case "jhat": return t("bind.hat", { a, c });
+      case "jaxis": return t("bind.axis", { a });
       default: return b;
     }
   }
@@ -732,31 +749,31 @@
     const base = allItems()[selected];
     if (!base) {
       panel.append(
-        el("h2", { textContent: "Selected key" }),
-        el("p", { className: "hint", textContent: "Click a key in the preview to rename it, change which key it listens to, resize it, or remove it. Drag keys to move them, or drag empty space to select several." }),
+        el("h2", { textContent: t("item.selectedTitle") }),
+        el("p", { className: "hint", textContent: t("item.selectedHint") }),
         addKeyButton(),
       );
       const hiddenBuiltins = (layout?.items || [])
         .map((it, i) => ({ it, i }))
         .filter(({ it, i }) => it.type !== "kps" && it.type !== "total" && editOf(i).hidden);
       if (hiddenBuiltins.length) {
-        panel.append(field("Hidden default keys (click to restore)", el("div", { className: "align-grid" },
+        panel.append(field(t("item.hiddenTitle"), el("div", { className: "align-grid" },
           ...hiddenBuiltins.map(({ it, i }) => {
-            const lbl = labelText(it.label) || prettyBind(bindsOf(it)[0] || "") || `Key ${i + 1}`;
+            const lbl = labelText(it.label) || prettyBind(bindsOf(it)[0] || "") || t("item.keyFallback", { n: i + 1 });
             const b = el("button", { type: "button", className: "quiet", textContent: "+ " + lbl });
             b.addEventListener("click", () => setEdit(i, { hidden: false }));
             return b;
           }))));
       }
       if (Object.keys(edits()).length || added().length) {
-        const resetAll = el("button", { type: "button", className: "link", textContent: "Reset layout to default" });
+        const resetAll = el("button", { type: "button", className: "link", textContent: t("item.resetLayout") });
         resetAll.addEventListener("click", () => {
           if (current.edits) delete current.edits[current.layout];
           if (current.added) delete current.added[current.layout];
           selected = -1;
           selection = [];
           changed();
-          showNotice("Layout reset to default");
+          showNotice(t("item.resetLayoutDone"));
         });
         panel.append(resetAll);
       }
@@ -769,12 +786,12 @@
     const brandLabel = base.label && typeof base.label === "object";
 
     const firstBind = bindsOf(item)[0];
-    const fallbackName = firstBind ? prettyBind(firstBind).replace(/^Controller /, "") : TYPE_NAMES[type];
+    const fallbackName = firstBind ? prettyBind(firstBind) : typeName(type);
     const nameOf = (label) => label || fallbackName.charAt(0).toUpperCase() + fallbackName.slice(1);
     panel.append(
       el("div", { className: "item-head" },
         el("h2", { textContent: nameOf(labelText(item.label)) }),
-        el("span", { className: "tag", textContent: TYPE_NAMES[type] || type })),
+        el("span", { className: "tag", textContent: typeName(type) || type })),
     );
 
     // Label
@@ -784,16 +801,16 @@
       panel.querySelector(".item-head h2").textContent = nameOf(label.value);
     });
     label.addEventListener("change", renderItemPanel);
-    panel.append(field("Label", label, brandLabel ? "Follows the controller (Xbox, PlayStation, Switch) until you change it." : null));
+    panel.append(field(t("item.label"), label, brandLabel ? t("item.labelBrandHint") : null));
 
     // What it listens to
     if (type === "button") {
       const binds = bindsOf(item);
       if (binds.length > 1) {
         // Several inputs (e.g. strum up / strum down): change each one on its own.
-        const names = base.rock ? ["Up", "Down"] : [];
+        const names = base.rock ? [t("item.up"), t("item.down")] : [];
         const rows = binds.map((b, n) => {
-          const change = el("button", { type: "button", className: "quiet", textContent: "Change…" });
+          const change = el("button", { type: "button", className: "quiet", textContent: t("panel.change") });
           change.addEventListener("click", async () => {
             const bind = await captureBind(names[n] ? `${nameOf(labelText(item.label))}: ${names[n].toLowerCase()}` : null);
             if (!bind) return;
@@ -802,46 +819,46 @@
             setEdit(selected, { bind: next });
           });
           return el("div", { className: "bind-row" },
-            el("span", { className: "bind-name", textContent: names[n] || `Input ${n + 1}` }),
+            el("span", { className: "bind-name", textContent: names[n] || t("item.inputN", { n: n + 1 }) }),
             el("span", { className: "chip", textContent: prettyBind(b) }),
             change);
         });
-        panel.append(field(base.rock ? "Moves with" : "Lights up with", el("div", { className: "bind-rows" }, ...rows)));
+        panel.append(field(base.rock ? t("item.movesWith") : t("item.lightsUpWith"), el("div", { className: "bind-rows" }, ...rows)));
       } else {
         const chips = el("div", { className: "binds" }, ...binds.map((b) => el("span", { className: "chip", textContent: prettyBind(b) })));
-        const change = el("button", { type: "button", className: "quiet", textContent: "Change…" });
+        const change = el("button", { type: "button", className: "quiet", textContent: t("panel.change") });
         change.addEventListener("click", async () => {
           const bind = await captureBind();
           if (bind) setEdit(selected, { bind: bind });
         });
-        panel.append(field("Lights up with", el("div", { className: "bind-row" }, chips, change)));
+        panel.append(field(t("item.lightsUpWith"), el("div", { className: "bind-row" }, chips, change)));
       }
       const baseColor = typeof base.color === "string" ? base.color : (base.color?.default || base.color?.xbox || "");
       const kc = el("input", { id: "item-color", type: "color", value: ed.color || baseColor || style().accent || layout?.theme?.accent || DEFAULTS.accent });
       kc.addEventListener("input", () => setEdit(selected, { color: kc.value }));
       const kcWrap = el("span", { style: "display:flex;gap:8px;align-items:center" }, kc);
       if (ed.color) {
-        const kcReset = el("button", { type: "button", className: "link", textContent: "Reset" });
+        const kcReset = el("button", { type: "button", className: "link", textContent: t("item.reset") });
         kcReset.addEventListener("click", () => setEdit(selected, { color: null }));
         kcWrap.append(kcReset);
       }
-      panel.append(field("Key color", kcWrap));
+      panel.append(field(t("item.keyColor"), kcWrap));
       const shapeSel = el("select", {},
-        el("option", { value: "", textContent: "Default" }),
-        el("option", { value: "square", textContent: "Square" }),
-        el("option", { value: "round", textContent: "Round" }));
+        el("option", { value: "", textContent: t("item.shapeDefault") }),
+        el("option", { value: "square", textContent: t("item.shapeSquare") }),
+        el("option", { value: "round", textContent: t("item.shapeRound") }));
       shapeSel.value = ed.shape ?? "";
       shapeSel.addEventListener("change", () => setEdit(selected, { shape: shapeSel.value || null }));
-      panel.append(field("Shape", shapeSel));
+      panel.append(field(t("item.shape"), shapeSel));
       const trailsOn = (!layout?.art || typeof layout?.trails === "boolean") && !style().art &&
         (typeof style().trails === "boolean" ? style().trails : !!layout?.trails);
       if (trailsOn) {
         const hasTrail = typeof ed.trail === "boolean" ? ed.trail : base.trail !== false;
-        panel.append(toggle("Show key trail", hasTrail, (on) => setEdit(selected, { trail: on ? null : false })));
+        panel.append(toggle(t("item.showTrail"), hasTrail, (on) => setEdit(selected, { trail: on ? null : false })));
       }
     } else if (type === "stick" || type === "bar") {
       const what = type === "stick" ? (item.axes || []).map(prettyBind).join(" + ") : prettyBind(item.axis || "");
-      panel.append(field("Follows", el("span", { className: "chip", textContent: what })));
+      panel.append(field(t("item.follows"), el("span", { className: "chip", textContent: what })));
     }
 
     const bw = base.w || 1, bh = base.h || 1;
@@ -849,7 +866,7 @@
     const curH = typeof ed.h === "number" ? ed.h : bh;
     const round20 = (n) => Math.round(n * 20) / 20;
     const presets = [["S", 0.75], ["M", 1], ["L", 1.35], ["XL", 1.75]];
-    panel.append(field("Size", el("div", { className: "align-grid" },
+    panel.append(field(t("item.size"), el("div", { className: "align-grid" },
       ...presets.map(([lbl, mult]) => {
         const pw = round20(bw * mult), ph = round20(bh * mult);
         const on = Math.abs(curW - pw) < 0.03 && Math.abs(curH - ph) < 0.03;
@@ -861,19 +878,19 @@
     const hIn = el("input", { type: "range", min: 0.4, max: 4, step: 0.05, value: curH });
     wIn.addEventListener("input", () => setEdit(selected, { w: parseFloat(wIn.value) }, { redraw: false }));
     hIn.addEventListener("input", () => setEdit(selected, { h: parseFloat(hIn.value) }, { redraw: false }));
-    panel.append(field("Width", wIn), field("Height", hIn));
+    panel.append(field(t("item.width"), wIn), field(t("item.height"), hIn));
 
     // Show / hide, or remove a key the user added
     if (isAdded(selected)) {
-      const remove = el("button", { type: "button", className: "quiet", textContent: "Remove this key" });
+      const remove = el("button", { type: "button", className: "quiet", textContent: t("item.removeThis") });
       remove.addEventListener("click", () => removeKey(selected));
       panel.append(remove);
     } else {
-      panel.append(toggle("Show on the overlay", !ed.hidden, (on) => setEdit(selected, { hidden: !on })));
+      panel.append(toggle(t("item.showOnOverlay"), !ed.hidden, (on) => setEdit(selected, { hidden: !on })));
     }
 
     if (Object.keys(ed).length) {
-      const reset = el("button", { type: "button", className: "link", textContent: "Undo my changes to this key" });
+      const reset = el("button", { type: "button", className: "link", textContent: t("item.undoKey") });
       reset.addEventListener("click", () => {
         delete edits()[selected];
         changed();
@@ -884,7 +901,7 @@
   }
 
   function addKeyButton() {
-    const btn = el("button", { type: "button", className: "add-key", textContent: "+ Add key" });
+    const btn = el("button", { type: "button", className: "add-key", textContent: t("tb.addKey") });
     btn.addEventListener("click", () => addKey().catch(console.error));
     return btn;
   }
@@ -919,7 +936,7 @@
   // picked in Look.
   function openPicker({ create = false } = {}) {
     creatingOverlay = create;
-    $("picker-title").textContent = create ? "New overlay — pick a layout" : "Pick a layout";
+    $("picker-title").textContent = create ? t("picker.newTitle") : t("picker.title");
     // Live mini previews, only while the picker is open.
     for (const card of $("layouts").querySelectorAll(".layout-opt")) {
       const frame = el("iframe", { className: "layout-thumb", tabIndex: -1, title: "",
@@ -1009,8 +1026,8 @@
   $("custom-modal")?.addEventListener("keydown", (ev) => { if (ev.key === "Escape") closeCustomGuide(); });
   $("custom-copy-path")?.addEventListener("click", async () => {
     await navigator.clipboard.writeText($("custom-path").value);
-    $("custom-copy-path").textContent = "Copied!";
-    setTimeout(() => ($("custom-copy-path").textContent = "Copy path"), 1400);
+    $("custom-copy-path").textContent = t("custom.copiedPath");
+    setTimeout(() => ($("custom-copy-path").textContent = t("custom.copyPath")), 1400);
   });
 
   function exportLayout() {
@@ -1056,9 +1073,9 @@
         const w = await handle.createWritable();
         await w.write(text);
         await w.close();
-        showNotice(`Exported ${handle.name}`);
+        showNotice(t("notice.exported", { name: handle.name }));
       }).catch((err) => {
-        if (err?.name !== "AbortError") showNotice("Export failed");
+        if (err?.name !== "AbortError") showNotice(t("notice.exportFailed"));
       });
       return;
     }
@@ -1069,7 +1086,7 @@
     }).then(async (r) => {
       if (r.ok) {
         const { path } = await r.json();
-        showNotice(`Exported to ${path}`);
+        showNotice(t("notice.exportedTo", { path }));
       }
     }).catch(() => {});
   }
@@ -1112,7 +1129,7 @@
     $("learn-modal").hidden = true;
     document.documentElement.classList.remove("no-scroll");
     if (!save || !keys.length) {
-      if (save) showNotice("No keys were pressed");
+      if (save) showNotice(t("learn.nonePressed"));
       return;
     }
     const kbBinds = keys.filter((b) => b.startsWith("key:") && KB_POS[b.slice(4)]);
@@ -1186,8 +1203,8 @@
     items.push({ type: "kps", label: "KPS", x: 0, y: maxKbY + 0.2, w: Math.round((statW / 2) * 50) / 50, h: 0.55 });
     items.push({ type: "total", label: "TOTAL", x: Math.round((statW / 2) * 50) / 50, y: maxKbY + 0.2, w: Math.round((statW / 2) * 50) / 50, h: 0.55 });
     const learned = {
-      name: "Learned layout",
-      description: `Built from ${keys.length} inputs you pressed.`,
+      name: t("learn.name"),
+      description: t("learn.desc", { n: keys.length }),
       unit: 64,
       gap: 6,
       trails: true,
@@ -1199,7 +1216,7 @@
       headers: { "x-filename": fname },
       body: JSON.stringify(learned, null, 2),
     }).then(async (r) => {
-      if (!r.ok) return showNotice("Could not save learned layout");
+      if (!r.ok) return showNotice(t("learn.saveErr"));
       const { id } = await r.json();
       layoutCache.delete(id);
       layouts = await getJSON("/api/layouts");
@@ -1208,15 +1225,15 @@
       creatingOverlay = false;
       if (isCreate) await addOverlay(id);
       else await useLayout(id);
-      showNotice(`Built layout with ${keys.length} keys!`);
+      showNotice(t("learn.built", { n: keys.length }));
     }).catch(() => {});
   }
 
   function startLearn() {
     if (learn) return;
     learn = { left: 30, keys: new Map(), timer: null, startedAt: performance.now() };
-    $("learn-sec").textContent = "30";
-    $("learn-chips").innerHTML = '<span class="empty">Waiting for input…</span>';
+    $("learn-title").innerHTML = t("learn.title", { sec: 30 });
+    $("learn-chips").innerHTML = `<span class="empty">${t("learn.waiting")}</span>`;
     $("learn-modal").hidden = false;
     document.documentElement.classList.add("no-scroll");
     $("learn-finish").focus();
@@ -1268,7 +1285,7 @@
   let pendingDeleteLayout = null;
   function askDeleteLayout(l) {
     pendingDeleteLayout = l;
-    $("del-layout-msg").textContent = `This will permanently delete "${l.id}.json" from your custom layouts folder.`;
+    $("del-layout-msg").textContent = t("delLayout.msg", { id: l.id });
     $("del-layout-modal").hidden = false;
     $("del-layout-cancel").focus();
   }
@@ -1284,7 +1301,7 @@
     if (!l) return;
     closeDeleteLayout();
     const res = await fetch(`/api/layouts/${encodeURIComponent(l.id)}`, { method: "DELETE" });
-    if (!res.ok) return showNotice("Could not delete layout");
+    if (!res.ok) return showNotice(t("notice.deleteLayoutFailed"));
     layoutCache.delete(l.id);
     layouts = await getJSON("/api/layouts");
     if (current?.layout === l.id) {
@@ -1292,7 +1309,7 @@
       await useLayout(fallback);
     }
     renderLayouts();
-    showNotice(`Deleted ${l.id}.json`);
+    showNotice(t("notice.deletedLayout", { id: l.id }));
   });
 
   $("layout-export")?.addEventListener("click", exportLayout);
@@ -1307,7 +1324,7 @@
       body: file,
     });
     if (!res.ok) {
-      showNotice("Import failed: " + (await res.text()));
+      showNotice(t("notice.importFailed", { err: await res.text() }));
       return;
     }
     const { id } = await res.json();
@@ -1319,7 +1336,7 @@
     closePicker();
     if (isCreate) await addOverlay(id);
     else await useLayout(id);
-    showNotice(`Imported ${id}.json`);
+    showNotice(t("notice.imported", { id }));
   });
 
   async function sha256Base64(text) {
@@ -1336,12 +1353,12 @@
     const inputName = "Clackcast - " + (current?.name || "Overlay");
     const btn = $("ov-obs");
     btn.disabled = true;
-    btn.textContent = "Connecting…";
+    btn.textContent = t("ov.obsConnecting");
 
     const finish = (ok, msg) => {
       btn.disabled = false;
-      btn.textContent = "Add to OBS";
-      if (ok) showNotice(msg || "Added to OBS!");
+      btn.textContent = t("ov.addObs");
+      if (ok) showNotice(msg || t("obs.added"));
       else openObsHelp(msg);
     };
 
@@ -1351,14 +1368,14 @@
       if (done) return;
       done = true;
       try { ws?.close(); } catch {}
-      finish(false, "Couldn't reach OBS WebSocket on port 4455. Enable it in OBS → Tools → WebSocket Server Settings, or add it manually:");
+      finish(false, t("obs.unreachable"));
     }, 3000);
 
     try {
       ws = new WebSocket("ws://127.0.0.1:4455");
     } catch {
       clearTimeout(timer);
-      return finish(false, "Couldn't connect to OBS WebSocket. Follow the manual steps below:");
+      return finish(false, t("obs.connectErr"));
     }
 
     let reqId = 0;
@@ -1372,7 +1389,7 @@
       if (done) return;
       done = true;
       clearTimeout(timer);
-      finish(false, "Couldn't reach OBS WebSocket on port 4455. Enable it in OBS → Tools → WebSocket Server Settings, or add it manually:");
+      finish(false, t("obs.unreachable"));
     };
 
     ws.onmessage = async (ev) => {
@@ -1382,7 +1399,7 @@
         let authentication;
         if (msg.d?.authentication) {
           const { challenge, salt } = msg.d.authentication;
-          const pw = prompt("Enter your OBS WebSocket password (from OBS → Tools → WebSocket Server Settings):") ?? "";
+          const pw = prompt(t("obs.promptPw")) ?? "";
           const secret = await sha256Base64(pw + salt);
           authentication = await sha256Base64(secret + challenge);
         }
@@ -1394,7 +1411,7 @@
           const sceneName = msg.d?.responseData?.currentProgramSceneName;
           if (!sceneName) {
             done = true; clearTimeout(timer); ws.close();
-            return finish(false, "No active OBS scene found. Add it manually:");
+            return finish(false, t("obs.noScene"));
           }
           sendReq("CreateInput", {
             sceneName,
@@ -1408,11 +1425,11 @@
           clearTimeout(timer);
           ws.close();
           if (msg.d?.requestStatus?.result) {
-            finish(true, `Added "${inputName}" to OBS!`);
+            finish(true, t("obs.addedNamed", { name: inputName }));
           } else {
             const code = msg.d?.requestStatus?.code;
-            const err = msg.d?.requestStatus?.comment || "OBS rejected the request";
-            finish(false, code === 601 ? `"${inputName}" already exists in OBS.` : `${err}. You can add it manually:`);
+            const err = msg.d?.requestStatus?.comment || t("obs.rejected");
+            finish(false, code === 601 ? t("obs.exists", { name: inputName }) : t("obs.manualSuffix", { err }));
           }
         }
       }
@@ -1423,9 +1440,10 @@
   function renderLayouts() {
     // The one in use, shown in the side panel.
     const now = layouts.find((l) => l.id === current.layout);
+    const nowInfo = layoutInfo(now);
     $("layout-now").replaceChildren(
-      el("span", { textContent: now?.group ? `Layout · ${now.variant || ""}` : "Layout" }),
-      el("strong", { textContent: now ? now.groupName || now.name : current.layout }));
+      el("span", { textContent: now?.group ? t("panel.layoutVariant", { variant: nowInfo.variant || "" }) : t("panel.layout") }),
+      el("strong", { textContent: now ? nowInfo.groupName || nowInfo.name : current.layout }));
     const wrap = $("layouts");
     wrap.innerHTML = "";
     const seen = new Set();
@@ -1434,9 +1452,10 @@
       if (l.group) seen.add(l.group);
       const members = l.group ? layouts.filter((m) => m.group === l.group) : [l];
       const on = members.some((m) => m.id === current.layout);
+      const lInfo = layoutInfo(l);
       const btn = el("button", { type: "button", className: "layout-opt" + (on ? " on" : ""), role: "radio", ariaChecked: String(on) },
-        el("strong", { textContent: l.groupName || l.name }),
-        el("span", { textContent: l.group ? `${l.description} ${members.length} styles: pick one in Look.` : l.description }));
+        el("strong", { textContent: lInfo.groupName || lInfo.name }),
+        el("span", { textContent: l.group ? t("picker.stylesNote", { desc: lInfo.description, n: members.length }) : lInfo.description }));
       const last0 = l.group && localStorage.getItem("clackcast.style." + l.group);
       btn.dataset.id = on ? current.layout : members.some((m) => m.id === last0) ? last0 : l.id;
       btn.addEventListener("click", () => {
@@ -1449,7 +1468,7 @@
         else if (!on) useLayout(pickId).catch(console.error);
       });
       if (l.custom) {
-        const del = el("button", { type: "button", className: "layout-del", textContent: "✕", title: `Delete ${l.id}.json` });
+        const del = el("button", { type: "button", className: "layout-del", textContent: "✕", title: t("picker.deleteTitle", { id: l.id }) });
         del.addEventListener("click", (ev) => {
           ev.stopPropagation();
           askDeleteLayout(l);
@@ -1484,48 +1503,52 @@
     // Style of the picture (e.g. which guitar).
     const entry = layouts.find((l) => l.id === current.layout);
     if (entry?.group) {
+      const entryInfo = layoutInfo(entry);
       const pickStyle = el("select", {}, ...layouts.filter((l) => l.group === entry.group)
-        .map((l) => el("option", { value: l.id, textContent: l.variant || l.name })));
+        .map((l) => {
+          const mInfo = layoutInfo(l);
+          return el("option", { value: l.id, textContent: mInfo.variant || mInfo.name });
+        }));
       pickStyle.value = current.layout;
       pickStyle.addEventListener("change", () => useLayout(pickStyle.value).catch(console.error));
-      look.append(el("label", { className: "row" }, el("span", { textContent: (entry.groupName || "Picture") + " style" }), pickStyle));
+      look.append(el("label", { className: "row" }, el("span", { textContent: t("look.styleLabel", { group: entryInfo.groupName || t("look.picture") }) }), pickStyle));
     }
 
     if (layout?.flippable) {
-      look.append(toggle("Flip (left-handed)", !!st.flip, (on) => {
+      look.append(toggle(t("look.flip"), !!st.flip, (on) => {
         st.flip = on || undefined;
         changed();
       }));
     }
 
-    if (layout?.art) look.append(colorRow("Controller color", "body", theme.body || DEFAULTS.body));
-    look.append(colorRow("Pressed color", "accent", theme.accent || DEFAULTS.accent));
-    if (!layout?.art) look.append(colorRow("Key color", "cap", DEFAULTS.cap));
+    if (layout?.art) look.append(colorRow(t("look.controllerColor"), "body", theme.body || DEFAULTS.body));
+    look.append(colorRow(t("look.pressedColor"), "accent", theme.accent || DEFAULTS.accent));
+    if (!layout?.art) look.append(colorRow(t("look.keyColor"), "cap", DEFAULTS.cap));
 
     const alpha = el("input", { type: "range", min: 0, max: 1, step: 0.02, value: st.capAlpha ?? DEFAULTS.capAlpha });
     alpha.addEventListener("input", () => {
       st.capAlpha = parseFloat(alpha.value);
       changed({ redraw: false });
     });
-    if (!layout?.art) look.append(el("label", { className: "row" }, el("span", { textContent: "Key opacity" }), alpha));
-    look.append(colorRow("Text color", "text", DEFAULTS.text));
+    if (!layout?.art) look.append(el("label", { className: "row" }, el("span", { textContent: t("look.keyOpacity") }), alpha));
+    look.append(colorRow(t("look.textColor"), "text", DEFAULTS.text));
 
     const bgMode = el("select", {},
-      el("option", { value: "none", textContent: "See-through" }),
-      el("option", { value: "color", textContent: "Solid color" }));
+      el("option", { value: "none", textContent: t("look.bgNone") }),
+      el("option", { value: "color", textContent: t("look.bgColor") }));
     bgMode.value = st.bg ? "color" : "none";
     bgMode.addEventListener("change", () => {
       st.bg = bgMode.value === "color" ? st.lastBg || DEFAULTS.bg : null;
       changed();
     });
-    look.append(el("label", { className: "row" }, el("span", { textContent: "Background" }), bgMode));
+    look.append(el("label", { className: "row" }, el("span", { textContent: t("look.background") }), bgMode));
     if (st.bg) {
       const bg = el("input", { type: "color", value: st.bg });
       bg.addEventListener("input", () => {
         st.bg = st.lastBg = bg.value;
         changed({ redraw: false });
       });
-      look.append(el("label", { className: "row sub" }, el("span", { textContent: "Background color" }), bg));
+      look.append(el("label", { className: "row sub" }, el("span", { textContent: t("look.bgPick") }), bg));
     }
 
     // Key trails -> #trails-panel
@@ -1536,7 +1559,7 @@
     trailsPanel.hidden = !canTrails;
     if (canTrails) {
       const on = typeof st.trails === "boolean" ? st.trails : !!layout?.trails;
-      trailsBox.append(toggle("Key trails (presses flow up)", on, (v) => {
+      trailsBox.append(toggle(t("trails.toggle"), on, (v) => {
         st.trails = v;
         changed();
         renderLook();
@@ -1550,28 +1573,28 @@
           });
           return el("label", { className: "row sub" }, el("span", { textContent: name }), input);
         };
-        trailsBox.append(slider("Trail length", "trailLength", 1, 10, 0.5, layout?.trailLength ?? 4));
-        trailsBox.append(slider("Trail speed", "trailSpeed", 1, 15, 0.5, 5));
+        trailsBox.append(slider(t("trails.length"), "trailLength", 1, 10, 0.5, layout?.trailLength ?? 4));
+        trailsBox.append(slider(t("trails.speed"), "trailSpeed", 1, 15, 0.5, 5));
         const tDir = el("select", {},
-          el("option", { value: "up", textContent: "Up" }),
-          el("option", { value: "down", textContent: "Down" }),
-          el("option", { value: "left", textContent: "Left" }),
-          el("option", { value: "right", textContent: "Right" }));
+          el("option", { value: "up", textContent: t("trails.up") }),
+          el("option", { value: "down", textContent: t("trails.down") }),
+          el("option", { value: "left", textContent: t("trails.left") }),
+          el("option", { value: "right", textContent: t("trails.right") }));
         tDir.value = st.trailDir || layout?.trailDir || "up";
         tDir.addEventListener("change", () => {
           st.trailDir = tDir.value === (layout?.trailDir || "up") ? undefined : tDir.value;
           changed();
         });
-        trailsBox.append(el("label", { className: "row sub" }, el("span", { textContent: "Trail direction" }), tDir));
+        trailsBox.append(el("label", { className: "row sub" }, el("span", { textContent: t("trails.dir") }), tDir));
         const tShape = el("select", {},
-          el("option", { value: "pill", textContent: "Rounded (pill)" }),
-          el("option", { value: "bar", textContent: "Flat (bar)" }));
+          el("option", { value: "pill", textContent: t("trails.pill") }),
+          el("option", { value: "bar", textContent: t("trails.bar") }));
         tShape.value = st.trailShape || layout?.trailShape || "pill";
         tShape.addEventListener("change", () => {
           st.trailShape = tShape.value === (layout?.trailShape || "pill") ? undefined : tShape.value;
           changed({ redraw: false });
         });
-        trailsBox.append(el("label", { className: "row sub" }, el("span", { textContent: "Trail shape" }), tShape));
+        trailsBox.append(el("label", { className: "row sub" }, el("span", { textContent: t("trails.shape") }), tShape));
         const tc = el("input", { type: "color", value: st.trailColor || st.accent || theme.accent || DEFAULTS.accent });
         tc.addEventListener("input", () => {
           st.trailColor = tc.value;
@@ -1580,7 +1603,7 @@
         });
         const tcWrap = el("span", { style: "display:flex;gap:8px;align-items:center" }, tc);
         if (st.trailColor) {
-          const auto = el("button", { type: "button", className: "link", textContent: "Match key" });
+          const auto = el("button", { type: "button", className: "link", textContent: t("trails.matchKey") });
           auto.addEventListener("click", () => {
             delete st.trailColor;
             changed({ redraw: false });
@@ -1588,14 +1611,14 @@
           });
           tcWrap.append(auto);
         }
-        trailsBox.append(el("div", { className: "row sub" }, el("span", { textContent: "Trail color" }), tcWrap));
+        trailsBox.append(el("div", { className: "row sub" }, el("span", { textContent: t("trails.color") }), tcWrap));
       }
     }
 
     const usesController = (layout?.items || []).some((i) => i.label && typeof i.label === "object");
     if (usesController) {
       const brand = el("select", {},
-        el("option", { value: "auto", textContent: "Match my controller" }),
+        el("option", { value: "auto", textContent: t("look.brandAuto") }),
         el("option", { value: "xbox", textContent: "Xbox" }),
         el("option", { value: "ps", textContent: "PlayStation" }),
         el("option", { value: "switch", textContent: "Nintendo" }));
@@ -1604,7 +1627,7 @@
         current.brand = brand.value;
         changed({ redraw: false });
       });
-      look.append(el("label", { className: "row" }, el("span", { textContent: "Button labels" }), brand));
+      look.append(el("label", { className: "row" }, el("span", { textContent: t("look.buttonLabels") }), brand));
     }
 
     const skinBox = $("skin");
@@ -1635,11 +1658,11 @@
       }
       fileInput.value = "";
     });
-    const pickImg = el("button", { type: "button", className: "btn", textContent: st.art ? "Change image" : "Upload PNG" });
+    const pickImg = el("button", { type: "button", className: "btn", textContent: st.art ? t("skin.change") : t("skin.upload") });
     pickImg.addEventListener("click", () => fileInput.click());
     const imgControls = el("span", { style: "display:flex;gap:6px;align-items:center" }, fileInput, pickImg);
     if (st.art) {
-      const clearImg = el("button", { type: "button", className: "link", textContent: "Clear" });
+      const clearImg = el("button", { type: "button", className: "link", textContent: t("skin.clear") });
       clearImg.addEventListener("click", () => {
         const prev = st.art;
         delete st.art;
@@ -1648,17 +1671,17 @@
       });
       imgControls.append(clearImg);
     }
-    skinBox.append(el("div", { className: "row" }, el("span", { textContent: "Controller image" }), imgControls));
+    skinBox.append(el("div", { className: "row" }, el("span", { textContent: t("skin.image") }), imgControls));
 
     const hideRest = el("input", { type: "checkbox", checked: !!st.hideRest });
     hideRest.addEventListener("change", () => {
       st.hideRest = hideRest.checked || undefined;
       changed({ redraw: false });
     });
-    skinBox.append(el("label", { className: "row" }, el("span", { textContent: "Hide unpressed buttons" }), hideRest));
+    skinBox.append(el("label", { className: "row" }, el("span", { textContent: t("skin.hideRest") }), hideRest));
 
     if (Object.keys(st).some((k) => st[k] != null) || current.brand) {
-      const reset = el("button", { type: "button", className: "link", textContent: "Reset look" });
+      const reset = el("button", { type: "button", className: "link", textContent: t("look.reset") });
       reset.addEventListener("click", () => {
         const prev = st.art;
         current.style = {};
@@ -1674,16 +1697,16 @@
     const box = $("counters");
     box.innerHTML = "";
     const perKey = typeof current.counts === "boolean" ? current.counts : !!layout?.counts;
-    box.append(toggle("Press count on each key", perKey, (on) => {
+    box.append(toggle(t("counters.perKey"), perKey, (on) => {
       current.counts = on;
       changed();
     }));
     allItems().forEach((it, i) => {
       if (it.type !== "kps" && it.type !== "total") return;
-      box.append(toggle(TYPE_NAMES[it.type], !editOf(i).hidden, (on) => setEdit(i, { hidden: !on })));
+      box.append(toggle(typeName(it.type), !editOf(i).hidden, (on) => setEdit(i, { hidden: !on })));
     });
     if (box.children.length === 1) {
-      box.append(el("p", { className: "hint small", textContent: "This layout has no presses-per-second or total counters." }));
+      box.append(el("p", { className: "hint small", textContent: t("counters.none") }));
     }
   }
 
@@ -1717,7 +1740,7 @@
     }
     const w = Math.ceil((maxX - minX) * unit + PAD * 2);
     const h = Math.ceil((maxY - minY) * unit + PAD * 2);
-    out.textContent = `Sharpest OBS size: ${w} × ${h}.`;
+    out.textContent = t("ov.sharpestSize", { w, h });
   }
 
   // ---------- "press the new key" ----------
@@ -1733,7 +1756,7 @@
   });
 
   function captureBind(what) {
-    $("capture-title").textContent = what ? `Press the new key for ${what}` : "Press the new key";
+    $("capture-title").textContent = what ? t("capture.titleFor", { what }) : t("capture.title");
     $("capture").hidden = false;
     $("capture-cancel").focus();
     return new Promise((resolve) => (capture = { resolve }));
@@ -1777,27 +1800,27 @@
   // ---------- "Set up buttons": press each part of the guitar once ----------
 
   // `to` is the name the guitar layouts use for that part.
-  const GUITAR_STEPS = [
-    { to: "pad:south", name: "Green fret", color: "#2fd35a", accept: "button" },
-    { to: "pad:east", name: "Red fret", color: "#ff3b3b", accept: "button" },
-    { to: "pad:north", name: "Yellow fret", color: "#ffd32a", accept: "button" },
-    { to: "pad:west", name: "Blue fret", color: "#2f8cff", accept: "button" },
-    { to: "pad:leftshoulder", name: "Orange fret", color: "#ff8a1f", accept: "button" },
-    { to: "pad:dpdown", name: "Strum down", glyph: "↓", accept: "either", hint: "Strum down once." },
-    { to: "pad:dpup", name: "Strum up", glyph: "↑", accept: "either", hint: "Strum up once." },
-    { to: "axis:rightx", name: "Whammy", glyph: "〰", color: "#a77bff", accept: "axis", hint: "Push the whammy bar all the way, then let it go." },
-    { to: "pad:back", name: "Star power", glyph: "★", color: "#5ee7ff", accept: "either", hint: "Tilt the guitar up and back down, or press the star power button." },
-    { to: "pad:start", name: "Start", glyph: "+", accept: "button", hint: "The start / pause button." },
+  const GUITAR_STEPS = () => [
+    { to: "pad:south", name: t("setup.guitar.south"), color: "#2fd35a", accept: "button" },
+    { to: "pad:east", name: t("setup.guitar.east"), color: "#ff3b3b", accept: "button" },
+    { to: "pad:north", name: t("setup.guitar.north"), color: "#ffd32a", accept: "button" },
+    { to: "pad:west", name: t("setup.guitar.west"), color: "#2f8cff", accept: "button" },
+    { to: "pad:leftshoulder", name: t("setup.guitar.leftshoulder"), color: "#ff8a1f", accept: "button" },
+    { to: "pad:dpdown", name: t("setup.guitar.dpdown"), glyph: "↓", accept: "either", hint: t("setup.guitar.dpdownHint") },
+    { to: "pad:dpup", name: t("setup.guitar.dpup"), glyph: "↑", accept: "either", hint: t("setup.guitar.dpupHint") },
+    { to: "axis:rightx", name: t("setup.guitar.rightx"), glyph: "〰", color: "#a77bff", accept: "axis", hint: t("setup.guitar.rightxHint") },
+    { to: "pad:back", name: t("setup.guitar.back"), glyph: "★", color: "#5ee7ff", accept: "either", hint: t("setup.guitar.backHint") },
+    { to: "pad:start", name: t("setup.guitar.start"), glyph: "+", accept: "button", hint: t("setup.guitar.startHint") },
   ];
 
-  const DRUM_STEPS = [
-    { to: "pad:east", name: "Red pad", color: "#ff3b3b", accept: "button", hint: "Hit the red drum pad once." },
-    { to: "pad:north", name: "Yellow pad / hi-hat", color: "#ffd32a", accept: "button", hint: "Hit the yellow pad once." },
-    { to: "pad:west", name: "Blue pad", color: "#2f8cff", accept: "button", hint: "Hit the blue pad once." },
-    { to: "pad:south", name: "Green pad", color: "#2fd35a", accept: "button", hint: "Hit the green pad once." },
-    { to: "pad:rightshoulder", name: "Orange cymbal", color: "#ff8a1f", accept: "button", hint: "Hit the orange cymbal once." },
-    { to: "pad:leftshoulder", name: "Kick pedal", color: "#ff8a1f", accept: "either", hint: "Press the kick pedal once." },
-    { to: "pad:start", name: "Start", glyph: "+", accept: "button", hint: "The start / pause button." },
+  const DRUM_STEPS = () => [
+    { to: "pad:east", name: t("setup.drums.east"), color: "#ff3b3b", accept: "button", hint: t("setup.drums.eastHint") },
+    { to: "pad:north", name: t("setup.drums.north"), color: "#ffd32a", accept: "button", hint: t("setup.drums.northHint") },
+    { to: "pad:west", name: t("setup.drums.west"), color: "#2f8cff", accept: "button", hint: t("setup.drums.westHint") },
+    { to: "pad:south", name: t("setup.drums.south"), color: "#2fd35a", accept: "button", hint: t("setup.drums.southHint") },
+    { to: "pad:rightshoulder", name: t("setup.drums.rightshoulder"), color: "#ff8a1f", accept: "button", hint: t("setup.drums.rightshoulderHint") },
+    { to: "pad:leftshoulder", name: t("setup.drums.leftshoulder"), color: "#ff8a1f", accept: "either", hint: t("setup.drums.leftshoulderHint") },
+    { to: "pad:start", name: t("setup.drums.start"), glyph: "+", accept: "button", hint: t("setup.drums.startHint") },
   ];
 
   let setup = null; // { device, key, steps, i, picks: [], axes: Map, busy, testing }
@@ -1805,16 +1828,16 @@
   function rawName(key) {
     const [kind, a, b] = key.split(":");
     if (kind === "pad") return prettyBind(key);
-    if (kind === "axis") return "Controller " + a;
-    if (kind === "jbtn") return "Button " + a;
-    if (kind === "jhat") return `Hat ${a} ${b}`;
-    if (kind === "jaxis") return "Axis " + a;
+    if (kind === "axis") return t("bind.controller", { name: a });
+    if (kind === "jbtn") return t("bind.button", { n: a });
+    if (kind === "jhat") return t("bind.hat", { a, c: b });
+    if (kind === "jaxis") return t("bind.axis", { a });
     return key;
   }
 
   function openSetup(device) {
     const key = ClackMap.deviceKey(device);
-    const steps = device.kind === "drums" ? DRUM_STEPS : GUITAR_STEPS;
+    const steps = device.kind === "drums" ? DRUM_STEPS() : GUITAR_STEPS();
     setup = { device, key, steps, i: 0, picks: [], axes: new Map(), busy: false, testing: false };
     $("setup-device").textContent = device.name;
     $("setup").hidden = false;
@@ -1837,19 +1860,19 @@
     $("setup-got").className = "setup-got";
     $("setup-summary").hidden = !done;
     $("setup-swatch").hidden = done;
-    $("setup-skip").textContent = "Skip";
+    $("setup-skip").textContent = t("setup.skip");
     $("setup-skip").hidden = done;
     $("setup-save").hidden = !done;
     $("setup-back").disabled = i === 0;
     setup.axes = new Map();
     if (done) {
-      $("setup-title").textContent = "All set!";
-      $("setup-hint").textContent = "Check the list, then save. Every overlay uses it right away.";
+      $("setup-title").textContent = t("setup.allSet");
+      $("setup-hint").textContent = t("setup.allSetHint");
       $("setup-summary").replaceChildren(
         ...steps.map((st, n) =>
           el("li", {},
             el("span", { textContent: st.name }),
-            el("span", { className: picks[n] ? "" : "muted", textContent: picks[n] ? rawName(picks[n].src) : "skipped" }),
+            el("span", { className: picks[n] ? "" : "muted", textContent: picks[n] ? rawName(picks[n].src) : t("setup.skipped") }),
           ),
         ),
       );
@@ -1861,8 +1884,8 @@
     sw.className = "setup-swatch";
     sw.style.setProperty("--c", st.color || "var(--accent)");
     sw.textContent = st.glyph || "";
-    $("setup-title").textContent = st.accept === "axis" ? st.name : "Press: " + st.name;
-    $("setup-hint").textContent = st.hint || "Press it once on the guitar.";
+    $("setup-title").textContent = st.accept === "axis" ? st.name : t("setup.pressPrefix", { name: st.name });
+    $("setup-hint").textContent = st.hint || t("setup.defaultHint");
   }
 
   function pickStep(pick, label) {
@@ -1870,7 +1893,7 @@
     setup.picks[setup.i] = pick;
     setup.busy = true;
     $("setup-swatch").classList.add("got");
-    $("setup-got").textContent = "Got it: " + label;
+    $("setup-got").textContent = t("setup.gotIt", { label });
     setTimeout(() => {
       if (!setup) return;
       setup.busy = false;
@@ -1904,7 +1927,7 @@
         if (!r.down || st.accept === "axis") continue;
         const used = setup.picks.findIndex((p, n) => p && n !== setup.i && p.src === r.key);
         if (used >= 0) {
-          $("setup-got").textContent = `That one is already ${setup.steps[used].name}. Press a different one, or Skip.`;
+          $("setup-got").textContent = t("setup.alreadyUsed", { name: setup.steps[used].name });
           $("setup-got").className = "setup-got warn";
           continue;
         }
@@ -1921,7 +1944,7 @@
       clearTimeout(a.timer);
       if (a.max - a.min > 0.6) {
         if (Math.abs(r.v - a.first) > 0.25) {
-          $("setup-got").textContent = "Now let it go…";
+          $("setup-got").textContent = t("setup.letGo");
           $("setup-got").className = "setup-got";
         }
         a.timer = setTimeout(() => settleAxis(r.key, st), 250);
@@ -1952,7 +1975,7 @@
       body: JSON.stringify({ name: setup.device.name, kind: setup.device.kind === "drums" ? "drums" : "guitar", map }),
     });
     if (!res.ok) {
-      $("setup-got").textContent = "Could not save: " + (await res.text());
+      $("setup-got").textContent = t("setup.saveErr", { err: await res.text() });
       $("setup-got").className = "setup-got warn";
       return;
     }
@@ -1963,19 +1986,19 @@
     $("setup-swatch").className = "setup-swatch";
     $("setup-swatch").style.setProperty("--c", "var(--accent)");
     $("setup-swatch").textContent = "✓";
-    $("setup-title").textContent = "Test your buttons";
-    $("setup-hint").textContent = "Saved! Press any button or pad to verify it lights up.";
+    $("setup-title").textContent = t("setup.testTitle");
+    $("setup-hint").textContent = t("setup.testHint");
     $("setup-got").textContent = "";
     $("setup-got").className = "setup-got";
-    $("setup-skip").textContent = "Done";
+    $("setup-skip").textContent = t("setup.done");
     $("setup-skip").hidden = false;
     $("setup-skip").focus();
-    showNotice("Buttons saved");
+    showNotice(t("setup.savedNotice"));
   }
 
   async function resetSetup(device) {
     await fetch("/api/mappings/" + encodeURIComponent(ClackMap.deviceKey(device)), { method: "DELETE" });
-    showNotice("Back to the default buttons");
+    showNotice(t("setup.resetNotice"));
   }
 
   $("setup-back").addEventListener("click", () => {
@@ -1998,6 +2021,7 @@
 
   // ---------- live status ----------
 
+  const lastStatus = {};
   function setPill(id, state, text) {
     const pill = $(id);
     pill.dataset.state = state;
@@ -2005,47 +2029,48 @@
   }
 
   function setStatus(name, value) {
+    lastStatus[name] = value;
     if (name === "keyboard") {
       const map = {
-        ok: ["ok", "Keyboard + mouse"],
-        "needs-permission": ["warn", "Keyboard: needs permission"],
-        error: ["bad", "Keyboard: error"],
-        unsupported: ["bad", "Keyboard: not supported"],
+        ok: ["ok", t("kb.ok")],
+        "needs-permission": ["warn", t("kb.needsPerm")],
+        error: ["bad", t("kb.error")],
+        unsupported: ["bad", t("kb.unsupported")],
       };
-      const [state, text] = map[value] || ["wait", "Keyboard"];
+      const [state, text] = map[value] || ["wait", t("kb.label")];
       setPill("pill-kb", state, text);
       $("perm-banner").hidden = value !== "needs-permission";
     }
-    if (name === "controllers" && value === "error") setPill("pill-pads", "bad", "Controllers: error");
+    if (name === "controllers" && value === "error") setPill("pill-pads", "bad", t("pads.error"));
   }
 
   function renderDevices() {
     const ul = $("devices");
     ul.innerHTML = "";
     if (!devices.size) {
-      const ref = el("button", { type: "button", className: "link", textContent: "Refresh" });
+      const ref = el("button", { type: "button", className: "link", textContent: t("devices.refresh") });
       ref.addEventListener("click", () => location.reload());
       ul.append(el("li", { className: "empty" },
-        el("span", { textContent: "None plugged in — if you just connected one, try " }),
+        el("span", { textContent: t("devices.emptyPre") }),
         ref,
-        el("span", { textContent: " or reopen Clackcast." })));
+        el("span", { textContent: t("devices.emptyPost") })));
     }
-    const kinds = { gamepad: "Controller", guitar: "Guitar", drums: "Drum kit", wheel: "Wheel", arcade: "Arcade stick", flight: "Flight stick", dance: "Dance pad" };
-    const brands = { xbox: "Xbox", ps: "PlayStation", switch: "Nintendo", generic: "Generic" };
+    const kinds = { gamepad: t("kind.gamepad"), guitar: t("kind.guitar"), drums: t("kind.drums"), wheel: t("kind.wheel"), arcade: t("kind.arcade"), flight: t("kind.flight"), dance: t("kind.dance") };
+    const brands = { xbox: "Xbox", ps: "PlayStation", switch: "Nintendo", generic: t("brand.generic") };
     for (const d of devices.values()) {
       const meta = [kinds[d.kind] || d.kind, brands[d.brand] || d.brand];
       const saved = ClackMap.setupFor(d);
-      if (!d.mapped && !saved) meta.push("raw buttons");
+      if (!d.mapped && !saved) meta.push(t("devices.rawButtons"));
       const li = el("li", {}, el("span", { className: "name", textContent: d.name }), el("span", { className: "meta", textContent: meta.join(" · ") }));
       // Guitars, drums, and controllers SDL doesn't know (often through an adapter).
       if (d.kind === "guitar" || d.kind === "drums" || !d.mapped || saved) {
         const actions = el("div", { className: "device-actions" });
-        const go = el("button", { type: "button", className: "quiet", textContent: saved ? "Redo setup" : "Set up buttons" });
+        const go = el("button", { type: "button", className: "quiet", textContent: saved ? t("devices.redoSetup") : t("devices.setupButtons") });
         go.addEventListener("click", () => openSetup(d));
         actions.append(go);
         if (saved) {
-          actions.append(el("span", { className: "set", textContent: "✓ Set up" }));
-          const reset = el("button", { type: "button", className: "link", textContent: "Reset" });
+          actions.append(el("span", { className: "set", textContent: t("devices.isSetUp") }));
+          const reset = el("button", { type: "button", className: "link", textContent: t("devices.reset") });
           reset.addEventListener("click", () => resetSetup(d).catch(console.error));
           actions.append(reset);
         }
@@ -2054,8 +2079,79 @@
       ul.append(li);
     }
     const n = devices.size;
-    setPill("pill-pads", n ? "ok" : "wait", n ? `${n} controller${n > 1 ? "s" : ""}` : "No controllers");
+    setPill("pill-pads", n ? "ok" : "wait", n === 0 ? t("pads.none") : n === 1 ? t("pads.one") : t("pads.many", { n }));
   }
+
+  let updateState = { status: "idle" };
+  let manualUpdateCheck = false;
+  let updateDismissed = false;
+
+  function renderUpdate() {
+    const btn = $("check-update");
+    const banner = $("update-banner");
+    const installBtn = $("update-install");
+    const st = updateState || { status: "idle" };
+    if (btn) {
+      btn.disabled = st.status === "checking" || st.status === "downloading";
+      btn.textContent = st.status === "checking" ? t("update.checking") : t("update.check");
+    }
+    if (!banner) return;
+    if ((st.status === "available" || st.status === "downloading") && !updateDismissed) {
+      $("update-title").textContent = t("update.available", { version: st.version || "" });
+      $("update-desc").textContent = t("update.availableDesc");
+      if (installBtn) {
+        installBtn.disabled = st.status === "downloading";
+        if (st.status === "downloading") {
+          const pct = st.total ? Math.min(100, Math.round((st.downloaded / st.total) * 100)) : null;
+          installBtn.textContent = pct != null ? t("update.downloadingPct", { pct }) : t("update.downloading");
+        } else {
+          installBtn.textContent = t("update.install");
+        }
+      }
+      banner.hidden = false;
+    } else {
+      banner.hidden = true;
+    }
+  }
+
+  function applyUpdateState(st) {
+    if (!st) return;
+    const prev = updateState?.status;
+    updateState = st;
+    if (st.status === "available") updateDismissed = false;
+    if (manualUpdateCheck && prev === "checking" && st.status !== "checking") {
+      manualUpdateCheck = false;
+      if (st.status === "up-to-date") showNotice(t("update.upToDate"));
+      else if (st.status === "error") showNotice(t("update.failed", { err: st.error || "unknown" }));
+    }
+    renderUpdate();
+  }
+
+  $("check-update")?.addEventListener("click", async () => {
+    manualUpdateCheck = true;
+    updateDismissed = false;
+    applyUpdateState({ status: "checking" });
+    try {
+      const st = await getJSON("/api/update/check", { method: "POST" });
+      applyUpdateState(st);
+    } catch (e) {
+      manualUpdateCheck = false;
+      applyUpdateState({ status: "error", error: e.message });
+    }
+  });
+
+  $("update-install")?.addEventListener("click", async () => {
+    try {
+      await fetch("/api/update/install", { method: "POST" });
+    } catch (e) {
+      showNotice(t("update.failed", { err: e.message }));
+    }
+  });
+
+  $("update-dismiss")?.addEventListener("click", () => {
+    updateDismissed = true;
+    renderUpdate();
+  });
 
   function handle(e) {
     if (learn) learnEvent(e);
@@ -2069,6 +2165,12 @@
         renderDevices();
         ClackMap.load().then(renderDevices);
         break;
+      case "lang":
+        setLang(e.lang, { sync: false });
+        break;
+      case "update":
+        applyUpdateState(e.update);
+        break;
       case "mappings":
         ClackMap.set(e.mappings);
         renderDevices();
@@ -2077,7 +2179,7 @@
         setStatus(e.name, e.value);
         break;
       case "notice":
-        showNotice(e.message);
+        showNotice(e.message === "Clackcast is already running" ? t("notice.alreadyRunning") : e.message);
         break;
       case "device":
         if (e.connected) devices.set(e.id, e);
@@ -2106,46 +2208,74 @@
   }
 
   let connectedOnce = false;
+  let wsUp = false;
   const connWatchdog = setTimeout(() => {
     if (connectedOnce) return;
-    setPill("pill-conn", "bad", "Not connected — refresh or reopen Clackcast");
-    showNotice("Couldn't connect — please refresh or close and reopen Clackcast");
+    setPill("pill-conn", "bad", t("conn.notConnected"));
+    showNotice(t("conn.connectErr"));
   }, 4000);
   addEventListener("error", () => {
-    if (!connectedOnce) showNotice("Page error — please refresh or close and reopen Clackcast");
+    if (!connectedOnce) showNotice(t("conn.pageErr"));
   });
 
   function connect(delay = 500) {
     const ws = new WebSocket(`ws://${location.host}/ws`);
     ws.onopen = () => {
       connectedOnce = true;
+      wsUp = true;
       clearTimeout(connWatchdog);
-      setPill("pill-conn", "ok", "Running");
+      setPill("pill-conn", "ok", t("conn.running"));
       delay = 500;
     };
     ws.onmessage = (m) => handle(JSON.parse(m.data));
     ws.onclose = () => {
-      setPill("pill-conn", "bad", "Clackcast is not running");
+      wsUp = false;
+      setPill("pill-conn", "bad", t("conn.notRunning"));
       setTimeout(() => connect(Math.min(delay * 2, 5000)), delay);
     };
   }
 
+  let cachedInfo = null;
+  function renderLayoutsDir() {
+    if (!cachedInfo?.layoutsDir) return;
+    if ($("custom-path")) $("custom-path").value = cachedInfo.layoutsDir;
+    const guideLink = el("button", { type: "button", className: "link", textContent: t("panel.howToMake") });
+    guideLink.addEventListener("click", openCustomGuide);
+    $("layouts-dir").innerHTML = "";
+    $("layouts-dir").append(
+      t("panel.layoutsDirPre"),
+      el("code", { textContent: cachedInfo.layoutsDir }),
+      t("panel.layoutsDirPost"),
+      guideLink,
+    );
+  }
+
   async function loadInfo() {
     const info = await getJSON("/api/info");
+    cachedInfo = info;
     $("version").textContent = "v" + info.version;
-    if (info.layoutsDir) {
-      if ($("custom-path")) $("custom-path").value = info.layoutsDir;
-      const guideLink = el("button", { type: "button", className: "link", textContent: "How to make one…" });
-      guideLink.addEventListener("click", openCustomGuide);
-      $("layouts-dir").innerHTML = "";
-      $("layouts-dir").append(
-        "Your own layouts: put .json files in ",
-        el("code", { textContent: info.layoutsDir }),
-        " (tray menu → Open custom layouts folder) · ",
-        guideLink,
-      );
+    if (info.langExplicit) {
+      setLang(info.lang, { sync: false });
+    } else if (window.ClackI18n.lang !== info.lang) {
+      setLang(window.ClackI18n.lang, { sync: true });
     }
+    renderLayoutsDir();
+    getJSON("/api/update").then(applyUpdateState).catch(() => {});
   }
+
+  onChange(() => {
+    updateLangPill();
+    renderUpdate();
+    initEditorBar();
+    renderTabs();
+    resetDelete();
+    if (current) renderPanels();
+    renderDevices();
+    renderLayoutsDir();
+    for (const [k, v] of Object.entries(lastStatus)) setStatus(k, v);
+    if (connectedOnce) setPill("pill-conn", wsUp ? "ok" : "bad", t(wsUp ? "conn.running" : "conn.notRunning"));
+    if (learn) $("learn-title").innerHTML = t("learn.title", { sec: Math.max(0, learn.left) });
+  });
 
   async function start() {
     layouts = await getJSON("/api/layouts");
