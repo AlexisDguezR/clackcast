@@ -228,6 +228,7 @@
     if (moving) trails.raf = requestAnimationFrame(drawTrails);
   }
 
+  let curIsoMode = null;
   function render() {
     const prevTrails = new Map();
     for (const v of views) {
@@ -347,6 +348,7 @@
     }
     const rawAngle = st.keyAngle || (["keycap", "iso-l", "iso-r"].includes(st.keyStyle) ? st.keyStyle : null);
     const isoMode = !art && (rawAngle === "iso-l" || rawAngle === "iso-r") ? rawAngle : null;
+    curIsoMode = isoMode;
     const isKeycap = rawAngle === "keycap" || st.keyStyle === "keycap";
     const cssFinish = ["pudding", "glass", "neon", "pixel"].includes(st.keyStyle) ? st.keyStyle : "";
     board.className = "board"
@@ -528,8 +530,13 @@
             return best;
           };
           const onMove = (mv) => {
-            let dx = (mv.clientX - sx) / (unit * boardScale);
-            let dy = (mv.clientY - sy) / (unit * boardScale);
+            const sdx = (mv.clientX - sx) / (unit * boardScale);
+            const sdy = (mv.clientY - sy) / (unit * boardScale);
+            let [dx, dy] = curIsoMode === "iso-r"
+              ? [sdx / 1.73205 - sdy, sdx / 1.73205 + sdy]
+              : curIsoMode === "iso-l"
+              ? [sdy + sdx / 1.73205, sdy - sdx / 1.73205]
+              : [sdx, sdy];
             if (!moved && Math.hypot(mv.clientX - sx, mv.clientY - sy) > 3) moved = true;
             if (!moved) return;
             lineV.remove();
@@ -538,24 +545,37 @@
               const sxHit = snapAxis(dx, [gx0, gcx, gx1], xTargets);
               if (sxHit) {
                 dx = sxHit.delta;
-                lineV.style.left = PAD + (sxHit.pos - minX) * unit + "px";
-                board.appendChild(lineV);
+                if (!curIsoMode) {
+                  lineV.style.left = PAD + (sxHit.pos - minX) * unit + "px";
+                  board.appendChild(lineV);
+                }
               }
               const syHit = snapAxis(dy, [gy0, gcy, gy1], yTargets);
               if (syHit) {
                 dy = syHit.delta;
-                lineH.style.top = PAD + (syHit.pos - minY) * unit + "px";
-                board.appendChild(lineH);
+                if (!curIsoMode) {
+                  lineH.style.top = PAD + (syHit.pos - minY) * unit + "px";
+                  board.appendChild(lineH);
+                }
               }
             }
             lastDx = dx; lastDy = dy;
+            const [isoPx, isoPy] = curIsoMode === "iso-r"
+              ? [(dx + dy) * 0.866025 * unit, (dy - dx) * 0.5 * unit]
+              : curIsoMode === "iso-l"
+              ? [(dx - dy) * 0.866025 * unit, (dx + dy) * 0.5 * unit]
+              : [dx * unit, dy * unit];
             for (const g of group) {
-              g.v.el.style.left = PAD + (g.x + dx - minX) * unit + gap / 2 + "px";
-              g.v.el.style.top = PAD + (g.y + dy - minY) * unit + gap / 2 + "px";
+              if (g.v.el instanceof SVGElement) {
+                g.v.el.setAttribute("transform", `translate(${isoPx.toFixed(1)}, ${isoPy.toFixed(1)})`);
+              } else {
+                g.v.el.style.left = PAD + (g.x + dx - minX) * unit + gap / 2 + "px";
+                g.v.el.style.top = PAD + (g.y + dy - minY) * unit + gap / 2 + "px";
+              }
             }
             if (gBox) {
-              gBox.style.left = gBoxLeft + dx * unit + "px";
-              gBox.style.top = gBoxTop + dy * unit + "px";
+              gBox.style.left = gBoxLeft + isoPx + "px";
+              gBox.style.top = gBoxTop + isoPy + "px";
             }
           };
           const onUp = (up) => {
@@ -1339,14 +1359,30 @@
 
       const box = document.createElement("div");
       box.className = "group-box";
-      const setBox = (bx, by, bw, bh) => {
-        const pad = 6;
-        box.style.left = PAD + (bx - bMinX) * unit + gap / 2 - pad + "px";
-        box.style.top = PAD + (by - bMinY) * unit + gap / 2 - pad + "px";
-        box.style.width = bw * unit - gap + pad * 2 + "px";
-        box.style.height = bh * unit - gap + pad * 2 + "px";
+      const pad = 6;
+      const bRect = board.getBoundingClientRect();
+      const bScale = (fit && boardW && innerWidth && innerHeight)
+        ? Math.min(innerWidth / boardW, innerHeight / boardH) : scale;
+      let sX0 = PAD + (gx0 - bMinX) * unit + gap / 2;
+      let sY0 = PAD + (gy0 - bMinY) * unit + gap / 2;
+      let sW0 = gw0 * unit - gap;
+      let sH0 = gh0 * unit - gap;
+      if (curIsoMode && bRect.width > 0) {
+        const rects = sel.map((v) => v.el.getBoundingClientRect()).filter((r) => r.width > 0);
+        if (rects.length) {
+          sX0 = (Math.min(...rects.map((r) => r.left)) - bRect.left) / bScale;
+          sY0 = (Math.min(...rects.map((r) => r.top)) - bRect.top) / bScale;
+          sW0 = (Math.max(...rects.map((r) => r.right)) - bRect.left) / bScale - sX0;
+          sH0 = (Math.max(...rects.map((r) => r.bottom)) - bRect.top) / bScale - sY0;
+        }
+      }
+      const setBoxPx = (bx, by, bw, bh) => {
+        box.style.left = bx - pad + "px";
+        box.style.top = by - pad + "px";
+        box.style.width = bw + pad * 2 + "px";
+        box.style.height = bh + pad * 2 + "px";
       };
-      setBox(gx0, gy0, gw0, gh0);
+      setBoxPx(sX0, sY0, sW0, sH0);
 
       for (const corner of ["nw", "ne", "sw", "se"]) {
         const handle = document.createElement("div");
@@ -1363,21 +1399,25 @@
           const ax = isLeft ? gx1 : gx0, ay = isTop ? gy1 : gy0;
           let nw = gw0, nh = gh0;
           const onMove = (mv) => {
-            const dx = (mv.clientX - sx) / (unit * boardScale);
-            const dy = (mv.clientY - sy) / (unit * boardScale);
-            nw = Math.max(0.5, Math.min(24, gw0 + (isLeft ? -dx : dx)));
-            nh = Math.max(0.5, Math.min(24, mv.shiftKey ? gh0 * (nw / gw0) : gh0 + (isTop ? -dy : dy)));
-            const kx = nw / gw0, ky = nh / gh0;
-            const bx = isLeft ? gx1 - nw : gx0;
-            const by = isTop ? gy1 - nh : gy0;
-            setBox(bx, by, nw, nh);
-            for (const g of itemsBox) {
-              const gx = ax + (g.x - ax) * kx;
-              const gy = ay + (g.y - ay) * ky;
-              g.v.el.style.left = PAD + (gx - bMinX) * unit + gap / 2 + "px";
-              g.v.el.style.top = PAD + (gy - bMinY) * unit + gap / 2 + "px";
-              g.v.el.style.width = Math.max(4, g.w * kx * unit - gap) + "px";
-              g.v.el.style.height = Math.max(4, g.h * ky * unit - gap) + "px";
+            const sdx = (mv.clientX - sx) / (unit * boardScale);
+            const sdy = (mv.clientY - sy) / (unit * boardScale);
+            const pxW = Math.max(20, sW0 + (isLeft ? -sdx * unit : sdx * unit));
+            const pxH = Math.max(20, mv.shiftKey ? sH0 * (pxW / sW0) : sH0 + (isTop ? -sdy * unit : sdy * unit));
+            const kx = pxW / sW0, ky = pxH / sH0;
+            nw = Math.max(0.5, Math.min(24, gw0 * kx));
+            nh = Math.max(0.5, Math.min(24, gh0 * ky));
+            const bx = isLeft ? sX0 + sW0 - pxW : sX0;
+            const by = isTop ? sY0 + sH0 - pxH : sY0;
+            setBoxPx(bx, by, pxW, pxH);
+            if (!curIsoMode) {
+              for (const g of itemsBox) {
+                const gx = ax + (g.x - ax) * kx;
+                const gy = ay + (g.y - ay) * ky;
+                g.v.el.style.left = PAD + (gx - bMinX) * unit + gap / 2 + "px";
+                g.v.el.style.top = PAD + (gy - bMinY) * unit + gap / 2 + "px";
+                g.v.el.style.width = Math.max(4, g.w * kx * unit - gap) + "px";
+                g.v.el.style.height = Math.max(4, g.h * ky * unit - gap) + "px";
+              }
             }
           };
           const onUp = () => {
@@ -1469,6 +1509,8 @@
     document.addEventListener("pointerdown", (ev) => {
       if (ctxEl && !ctxEl.contains(ev.target)) closeCtxMenu();
       if (ev.button !== 0) return;
+      if (ev.target.closest(".ctx-menu, .resize-handle")) return;
+      boxDrawn = false;
       ev.preventDefault();
       const sx = ev.clientX, sy = ev.clientY;
       const add = ev.shiftKey || ev.metaKey || ev.ctrlKey;
@@ -1492,6 +1534,7 @@
       const onUp = (up) => {
         removeEventListener("pointermove", onMove);
         removeEventListener("pointerup", onUp);
+        removeEventListener("pointercancel", onUp);
         box.remove();
         if (!drawing) return;
         boxDrawn = true;
@@ -1500,6 +1543,7 @@
       };
       addEventListener("pointermove", onMove);
       addEventListener("pointerup", onUp);
+      addEventListener("pointercancel", onUp);
     });
     document.addEventListener("click", (ev) => {
       closeCtxMenu();

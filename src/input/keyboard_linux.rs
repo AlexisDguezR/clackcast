@@ -16,6 +16,7 @@ use crate::hub::Hub;
 pub fn run(hub: Arc<Hub>) {
     let active = Arc::new(Mutex::new(HashSet::<PathBuf>::new()));
     let mut reported_perm = false;
+    let mut reported_ok = false;
 
     loop {
         let mut saw_perm_denied = false;
@@ -64,12 +65,14 @@ pub fn run(hub: Arc<Hub>) {
         }
 
         if opened_any {
-            if reported_perm {
+            if !reported_ok || reported_perm {
+                reported_ok = true;
                 reported_perm = false;
-                hub.set_status("keyboard", json!("ready"));
+                hub.set_status("keyboard", json!("ok"));
             }
         } else if saw_perm_denied && !reported_perm {
             reported_perm = true;
+            reported_ok = false;
             log::warn!("Cannot read /dev/input/event* (add user to the 'input' group)");
             hub.set_status("keyboard", json!("needs-permission"));
         }

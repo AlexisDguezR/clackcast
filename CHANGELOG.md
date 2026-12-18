@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Editor & UI polish**: Fixed isometric key dragging and 3D selection bounding boxes, added group sizing/color/shape/trail controls with automatic non-overlapping key spacing, converted settings into single-row collapsible sections, and added a searchable Google Fonts dropdown with a separate custom font override.
+- **Linux permissions fix**: Fixed the Linux `keyboard` status indicator (`ok`) and updated the permission banner to show `sudo usermod -aG input $USER` instructions on Linux.
+
 - **In-app auto-updater**: Added automatic startup update checks, **Check for updates** in Settings and the tray menu, one-click download/install/restart via signed GitHub Releases (`latest.json`), and MIT `LICENSE`.
 - **English / Spanish localization**: Added full English and Spanish translations for Settings, Input Tester, edit-mode context menus, built-in layout descriptions, and the system tray menu, with an instant `EN / ES` switcher in the header.
 - **Windows Portable (`-portable.exe`)**: Renamed the standalone Windows binary to `Clackcast_<version>_x64-portable.exe` and documented both the installer and portable options in the release notes.

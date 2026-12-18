@@ -545,6 +545,7 @@
   function select(index) {
     selection = Array.isArray(index) ? index : index >= 0 ? [index] : [];
     selected = selection.length === 1 ? selection[0] : -1;
+    if (selection.length && $("acc-item")) $("acc-item").open = true;
     $("preview").contentWindow?.postMessage({ clackcast: "select", index: selected, indices: selection }, location.origin);
     updateEditorBar();
     renderItemPanel();
@@ -653,12 +654,127 @@
     const picked = selection.filter((i) => all[i]);
     const own = picked.filter((i) => !isAdded(i));
     const mine = picked.filter((i) => isAdded(i));
+    const setGroupEdit = (patch, opts) => {
+      for (const i of picked) {
+        const ed = edit(i);
+        for (const [k, v] of Object.entries(patch)) {
+          if (v === null || v === undefined) delete ed[k];
+          else ed[k] = v;
+        }
+        if (!Object.keys(ed).length) delete edits()[i];
+      }
+      changed(opts);
+    };
     panel.append(
       el("div", { className: "item-head" },
         el("h2", { textContent: t("item.groupTitle", { n: picked.length }) }),
         el("span", { className: "tag", textContent: t("item.groupTag") })),
       el("p", { className: "hint", textContent: t("item.groupHint") }),
     );
+    const anyColor = picked.some((i) => editOf(i).color);
+    const kcWrap = el("span", { style: "display:flex;gap:8px;align-items:center" });
+    const addReset = () => {
+      if (kcWrap.querySelector(".link")) return;
+      const kcReset = el("button", { type: "button", className: "link", textContent: t("item.reset") });
+      kcReset.addEventListener("click", () => setGroupEdit({ color: null }));
+      kcWrap.append(kcReset);
+    };
+    const firstColor = picked.map((i) => editOf(i).color).find(Boolean) || style().accent || layout?.theme?.accent || DEFAULTS.accent;
+    kcWrap.append(colorControl(firstColor, (val) => { setGroupEdit({ color: val }, { redraw: false }); addReset(); }, { id: "group-color" }));
+    if (anyColor) addReset();
+    panel.append(field(t("item.keyColor"), kcWrap));
+
+    const shapeSel = el("select", {},
+      el("option", { value: "", textContent: t("item.shapeDefault") }),
+      el("option", { value: "square", textContent: t("item.shapeSquare") }),
+      el("option", { value: "round", textContent: t("item.shapeRound") }));
+    const shapes = new Set(picked.map((i) => editOf(i).shape || ""));
+    shapeSel.value = shapes.size === 1 ? [...shapes][0] : "";
+    shapeSel.addEventListener("change", () => setGroupEdit({ shape: shapeSel.value || null }));
+    panel.append(field(t("item.shape"), shapeSel));
+
+    const trailsOn = (!layout?.art || typeof layout?.trails === "boolean") && !style().art &&
+      (typeof style().trails === "boolean" ? style().trails : !!layout?.trails);
+    if (trailsOn) {
+      const allTrail = picked.every((i) => (typeof editOf(i).trail === "boolean" ? editOf(i).trail : all[i]?.trail !== false));
+      panel.append(toggle(t("item.showTrail"), allTrail, (on) => setGroupEdit({ trail: on ? null : false })));
+    }
+
+    const round20 = (n) => Math.round(n * 20) / 20;
+    const round50 = (n) => Math.round(n * 50) / 50;
+    const presets = [["S", 0.75], ["M", 1], ["L", 1.35], ["XL", 1.75]];
+    panel.append(field(t("item.size"), el("div", { className: "align-grid" },
+      ...presets.map(([lbl, mult]) => {
+        const on = picked.every((i) => {
+          const b = all[i] || {}, ed = editOf(i);
+          const curW = typeof ed.w === "number" ? ed.w : (b.w || 1);
+          const curH = typeof ed.h === "number" ? ed.h : (b.h || 1);
+          return Math.abs(curW - round20((b.w || 1) * mult)) < 0.03 && Math.abs(curH - round20((b.h || 1) * mult)) < 0.03;
+        });
+        const b = el("button", { type: "button", className: "quiet" + (on ? " on" : ""), textContent: lbl });
+        b.addEventListener("click", () => {
+          const placedNow = picked.map((i) => {
+            const base = all[i] || {}, ed = editOf(i);
+            const cw = typeof ed.w === "number" ? ed.w : (base.w || 1);
+            const ch = typeof ed.h === "number" ? ed.h : (base.h || 1);
+            const cx = typeof ed.x === "number" ? ed.x : (base.x || 0);
+            const cy = typeof ed.y === "number" ? ed.y : (base.y || 0);
+            const nw = mult === 1 ? (base.w || 1) : round20((base.w || 1) * mult);
+            const nh = mult === 1 ? (base.h || 1) : round20((base.h || 1) * mult);
+            return { i, base, cx, cy, cw, ch, nw, nh };
+          });
+          const gx0 = Math.min(...placedNow.map((p) => p.cx));
+          const gy0 = Math.min(...placedNow.map((p) => p.cy));
+          const avgKx = placedNow.reduce((s, p) => s + p.nw / p.cw, 0) / placedNow.length;
+          const avgKy = placedNow.reduce((s, p) => s + p.nh / p.ch, 0) / placedNow.length;
+          for (const p of placedNow) {
+            const ed = edit(p.i);
+            if (mult === 1) { delete ed.w; delete ed.h; }
+            else { ed.w = p.nw; ed.h = p.nh; }
+            const nx = round50(gx0 + (p.cx - gx0) * avgKx);
+            const ny = round50(gy0 + (p.cy - gy0) * avgKy);
+            if (Math.abs(nx - (p.base.x || 0)) < 0.01) delete ed.x; else ed.x = nx;
+            if (Math.abs(ny - (p.base.y || 0)) < 0.01) delete ed.y; else ed.y = ny;
+            if (!Object.keys(ed).length) delete edits()[p.i];
+          }
+          changed();
+        });
+        return b;
+      }))));
+    const firstBase = all[picked[0]] || {}, firstEd = editOf(picked[0]);
+    const wIn = el("input", { type: "range", min: 0.4, max: 4, step: 0.05, value: typeof firstEd.w === "number" ? firstEd.w : (firstBase.w || 1) });
+    const hIn = el("input", { type: "range", min: 0.4, max: 4, step: 0.05, value: typeof firstEd.h === "number" ? firstEd.h : (firstBase.h || 1) });
+    const scaleDim = (axis, val) => {
+      const placedNow = picked.map((i) => {
+        const base = all[i] || {}, ed = editOf(i);
+        return {
+          i, base,
+          cx: typeof ed.x === "number" ? ed.x : (base.x || 0),
+          cy: typeof ed.y === "number" ? ed.y : (base.y || 0),
+          cw: typeof ed.w === "number" ? ed.w : (base.w || 1),
+          ch: typeof ed.h === "number" ? ed.h : (base.h || 1),
+        };
+      });
+      const gx0 = Math.min(...placedNow.map((p) => p.cx));
+      const gy0 = Math.min(...placedNow.map((p) => p.cy));
+      const curRef = axis === "w" ? placedNow[0].cw : placedNow[0].ch;
+      const k = val / (curRef || 1);
+      for (const p of placedNow) {
+        const ed = edit(p.i);
+        if (axis === "w") {
+          ed.w = val;
+          ed.x = round50(gx0 + (p.cx - gx0) * k);
+        } else {
+          ed.h = val;
+          ed.y = round50(gy0 + (p.cy - gy0) * k);
+        }
+      }
+      changed({ redraw: false });
+    };
+    wIn.addEventListener("input", () => scaleDim("w", parseFloat(wIn.value)));
+    hIn.addEventListener("input", () => scaleDim("h", parseFloat(hIn.value)));
+    panel.append(field(t("item.width"), wIn), field(t("item.height"), hIn));
+
     if (own.length) {
       const allHidden = own.every((i) => editOf(i).hidden);
       panel.append(toggle(t("item.showOnOverlay"), !allHidden, (on) => {
@@ -920,6 +1036,7 @@
     const curW = typeof ed.w === "number" ? ed.w : bw;
     const curH = typeof ed.h === "number" ? ed.h : bh;
     const round20 = (n) => Math.round(n * 20) / 20;
+    const round50 = (n) => Math.round(n * 50) / 50;
     const presets = [["S", 0.75], ["M", 1], ["L", 1.35], ["XL", 1.75]];
     panel.append(field(t("item.size"), el("div", { className: "align-grid" },
       ...presets.map(([lbl, mult]) => {
@@ -1625,8 +1742,39 @@
 
     if (layout?.art) look.append(colorRow(t("look.controllerColor"), "body", theme.body || DEFAULTS.body));
     look.append(colorRow(t("look.pressedColor"), "accent", theme.accent || DEFAULTS.accent));
+    if (!layout?.art) look.append(colorRow(t("look.keyColor"), "cap", DEFAULTS.cap));
+
+    const alpha = el("input", { type: "range", min: 0, max: 1, step: 0.02, value: st.capAlpha ?? DEFAULTS.capAlpha });
+    alpha.addEventListener("input", () => {
+      st.capAlpha = parseFloat(alpha.value);
+      changed({ redraw: false });
+    });
+    if (!layout?.art) look.append(el("label", { className: "row" }, el("span", { textContent: t("look.keyOpacity") }), alpha));
+    look.append(colorRow(t("look.textColor"), "text", DEFAULTS.text));
+
+    const bgMode = el("select", {},
+      el("option", { value: "none", textContent: t("look.bgNone") }),
+      el("option", { value: "color", textContent: t("look.bgColor") }));
+    bgMode.value = st.bg ? "color" : "none";
+    bgMode.addEventListener("change", () => {
+      st.bg = bgMode.value === "color" ? st.lastBg || DEFAULTS.bg : null;
+      changed();
+    });
+    look.append(el("label", { className: "row" }, el("span", { textContent: t("look.background") }), bgMode));
+    if (st.bg) {
+      const bg = colorControl(st.bg, (val) => {
+        st.bg = st.lastBg = val;
+        changed({ redraw: false });
+      });
+      look.append(el("label", { className: "row sub" }, el("span", { textContent: t("look.bgPick") }), bg));
+    }
+
+    // Key style & typography -> #keystyle-panel
+    const ksPanel = $("keystyle-panel");
+    const ksBox = $("keystyle");
+    ksBox.innerHTML = "";
+    ksPanel.hidden = false;
     if (!layout?.art) {
-      look.append(colorRow(t("look.keyColor"), "cap", DEFAULTS.cap));
       const keyAngleSel = el("select", {},
         el("option", { value: "flat", textContent: t("look.keyAngleStraight") }),
         el("option", { value: "keycap", textContent: t("look.keyStyleKeycap") }),
@@ -1639,7 +1787,7 @@
         if (["keycap", "iso-l", "iso-r"].includes(st.keyStyle)) delete st.keyStyle;
         changed({ redraw: false });
       });
-      look.append(el("label", { className: "row" }, el("span", { textContent: t("look.keyAngle") }), keyAngleSel));
+      ksBox.append(el("label", { className: "row" }, el("span", { textContent: t("look.keyAngle") }), keyAngleSel));
 
       const keyStyleSel = el("select", {},
         el("option", { value: "flat", textContent: t("look.keyStyleFlat") }),
@@ -1652,7 +1800,7 @@
         st.keyStyle = keyStyleSel.value === "flat" ? undefined : keyStyleSel.value;
         changed();
       });
-      look.append(el("label", { className: "row" }, el("span", { textContent: t("look.keyStyle") }), keyStyleSel));
+      ksBox.append(el("label", { className: "row" }, el("span", { textContent: t("look.keyStyle") }), keyStyleSel));
       if (st.keyStyle === "pudding") {
         const pcWrap = el("span", { style: "display:flex;gap:8px;align-items:center" });
         const addReset = () => {
@@ -1671,25 +1819,18 @@
         });
         pcWrap.append(pc);
         if (st.puddingColor) addReset();
-        look.append(el("div", { className: "row sub" }, el("span", { textContent: t("look.puddingColor") }), pcWrap));
+        ksBox.append(el("div", { className: "row sub" }, el("span", { textContent: t("look.puddingColor") }), pcWrap));
       }
-      look.append(toggle(t("look.moldedLegend"), !!st.moldedLegend, (on) => {
+      ksBox.append(toggle(t("look.moldedLegend"), !!st.moldedLegend, (on) => {
         st.moldedLegend = on || undefined;
         changed({ redraw: false });
       }));
-      look.append(toggle(t("look.tapRipple"), !!st.tapRipple, (on) => {
+      ksBox.append(toggle(t("look.tapRipple"), !!st.tapRipple, (on) => {
         st.tapRipple = on || undefined;
         changed({ redraw: false });
       }));
     }
 
-    const alpha = el("input", { type: "range", min: 0, max: 1, step: 0.02, value: st.capAlpha ?? DEFAULTS.capAlpha });
-    alpha.addEventListener("input", () => {
-      st.capAlpha = parseFloat(alpha.value);
-      changed({ redraw: false });
-    });
-    if (!layout?.art) look.append(el("label", { className: "row" }, el("span", { textContent: t("look.keyOpacity") }), alpha));
-    look.append(colorRow(t("look.textColor"), "text", DEFAULTS.text));
     const gFontScale = el("input", { type: "range", min: 0.5, max: 2, step: 0.05, value: st.fontScale ?? 1 });
     const gFontVal = el("span", { className: "tag", textContent: Math.round((st.fontScale ?? 1) * 100) + "%" });
     gFontScale.addEventListener("input", () => {
@@ -1698,7 +1839,7 @@
       st.fontScale = Math.abs(v - 1) < 0.01 ? undefined : v;
       changed({ redraw: false });
     });
-    look.append(el("label", { className: "row" }, el("span", { textContent: t("look.fontSize") }), el("span", { style: "display:flex;gap:8px;align-items:center" }, gFontScale, gFontVal)));
+    ksBox.append(el("label", { className: "row" }, el("span", { textContent: t("look.fontSize") }), el("span", { style: "display:flex;gap:8px;align-items:center" }, gFontScale, gFontVal)));
 
     const GOOGLE_FONTS = [
       "Inter", "Space Grotesk", "Outfit", "Plus Jakarta Sans", "Poppins", "Montserrat", "Roboto",
@@ -1707,79 +1848,99 @@
       "Orbitron", "Rajdhani", "Chakra Petch", "Audiowide", "Syne",
       "Bebas Neue", "Oswald", "Anton", "Bangers", "Fredoka", "Rubik", "Nunito", "Comfortaa",
     ];
-    const fontPicker = el("div", { className: "font-picker" });
-    const fontSearch = el("input", { type: "search", className: "font-search", placeholder: t("look.fontSearch") });
-    const fontList = el("div", { className: "font-list" });
-    const customFontIn = el("input", {
-      type: "text",
-      placeholder: t("look.fontCustom"),
-      value: st.font && !GOOGLE_FONTS.includes(st.font) ? st.font : "",
-    });
-    const customFontBtn = el("button", { type: "button", className: "quiet", textContent: t("look.fontApply") });
-    const setFont = (name) => {
-      const clean = (name || "").trim();
-      st.font = clean || undefined;
-      changed({ redraw: false });
-      renderFontList();
-    };
-    const renderFontList = () => {
-      fontList.innerHTML = "";
-      const q = fontSearch.value.trim().toLowerCase();
-      if (!q || t("look.fontDefault").toLowerCase().includes(q)) {
-        const defBtn = el("button", {
-          type: "button",
-          className: "font-opt" + (!st.font ? " on" : ""),
-          textContent: t("look.fontDefault"),
-        });
-        defBtn.addEventListener("click", () => {
-          customFontIn.value = "";
-          setFont("");
-        });
-        fontList.append(defBtn);
-      }
-      for (const f of GOOGLE_FONTS) {
-        if (q && !f.toLowerCase().includes(q)) continue;
-        const b = el("button", {
-          type: "button",
-          className: "font-opt" + (st.font === f ? " on" : ""),
-          textContent: f,
-        });
-        b.addEventListener("click", () => {
-          customFontIn.value = "";
-          setFont(f);
-        });
-        fontList.append(b);
-      }
-    };
-    fontSearch.addEventListener("input", renderFontList);
-    customFontBtn.addEventListener("click", () => setFont(customFontIn.value));
-    customFontIn.addEventListener("keydown", (e) => {
-      if (e.key === "Enter") { e.preventDefault(); setFont(customFontIn.value); }
-    });
-    renderFontList();
-    fontPicker.append(
-      el("span", { style: "font-size:13.5px;color:var(--muted)", textContent: t("look.font") }),
-      fontSearch,
-      fontList,
-      el("div", { className: "font-custom" }, customFontIn, customFontBtn),
-    );
-    if (st.keyStyle !== "pixel") look.append(fontPicker);
-
-    const bgMode = el("select", {},
-      el("option", { value: "none", textContent: t("look.bgNone") }),
-      el("option", { value: "color", textContent: t("look.bgColor") }));
-    bgMode.value = st.bg ? "color" : "none";
-    bgMode.addEventListener("change", () => {
-      st.bg = bgMode.value === "color" ? st.lastBg || DEFAULTS.bg : null;
-      changed();
-    });
-    look.append(el("label", { className: "row" }, el("span", { textContent: t("look.background") }), bgMode));
-    if (st.bg) {
-      const bg = colorControl(st.bg, (val) => {
-        st.bg = st.lastBg = val;
-        changed({ redraw: false });
+    if (st.keyStyle !== "pixel") {
+      const isPresetFont = !st.font || GOOGLE_FONTS.includes(st.font);
+      const dd = el("div", { className: "font-dd" });
+      const labelSpan = el("span", { textContent: isPresetFont ? (st.font || t("look.fontDefault")) : t("look.fontDefault") });
+      const chev = el("span", { textContent: "▾", style: "color:var(--muted);font-size:12px;flex-shrink:0" });
+      const btn = el("button", { type: "button", className: "font-dd-btn", ariaExpanded: "false" }, labelSpan, chev);
+      let menu = null;
+      const customIn = el("input", {
+        type: "text",
+        placeholder: t("look.fontCustom"),
+        value: !isPresetFont ? st.font : "",
+        style: "min-width:140px;flex:1",
       });
-      look.append(el("label", { className: "row sub" }, el("span", { textContent: t("look.bgPick") }), bg));
+      const closeMenu = () => {
+        if (!menu) return;
+        menu.remove();
+        menu = null;
+        btn.setAttribute("aria-expanded", "false");
+        document.removeEventListener("pointerdown", onDocDown, true);
+        document.removeEventListener("keydown", onKey, true);
+      };
+      const onDocDown = (ev) => {
+        if (menu && !menu.contains(ev.target) && !btn.contains(ev.target)) closeMenu();
+      };
+      const onKey = (ev) => {
+        if (ev.key === "Escape") closeMenu();
+      };
+      const pickPreset = (name) => {
+        const clean = (name || "").trim();
+        st.font = clean || undefined;
+        customIn.value = "";
+        labelSpan.textContent = clean || t("look.fontDefault");
+        changed({ redraw: false });
+        closeMenu();
+      };
+      btn.addEventListener("click", () => {
+        if (menu) return closeMenu();
+        menu = el("div", { className: "font-dd-menu" });
+        const search = el("input", { type: "search", className: "font-dd-search", placeholder: t("look.fontSearch") });
+        const list = el("div", { className: "font-dd-list" });
+        const drawOpts = () => {
+          list.innerHTML = "";
+          const q = search.value.trim().toLowerCase();
+          if (!q || t("look.fontDefault").toLowerCase().includes(q)) {
+            const b = el("button", { type: "button", className: "font-dd-opt" + (!st.font ? " on" : ""), textContent: t("look.fontDefault") });
+            b.addEventListener("click", () => pickPreset(""));
+            list.append(b);
+          }
+          for (const f of GOOGLE_FONTS) {
+            if (q && !f.toLowerCase().includes(q)) continue;
+            const b = el("button", { type: "button", className: "font-dd-opt" + (st.font === f ? " on" : ""), textContent: f });
+            b.addEventListener("click", () => pickPreset(f));
+            list.append(b);
+          }
+        };
+        search.addEventListener("input", drawOpts);
+        search.addEventListener("keydown", (ev) => {
+          if (ev.key === "Enter") {
+            ev.preventDefault();
+            const first = list.querySelector(".font-dd-opt");
+            if (first) first.click();
+          }
+        });
+        drawOpts();
+        menu.append(search, list);
+        dd.append(menu);
+        const r = btn.getBoundingClientRect();
+        if (r.bottom + 265 > innerHeight && r.top > 265) menu.classList.add("up");
+        btn.setAttribute("aria-expanded", "true");
+        search.focus();
+        document.addEventListener("pointerdown", onDocDown, true);
+        document.addEventListener("keydown", onKey, true);
+      });
+      dd.append(btn);
+
+      const applyBtn = el("button", { type: "button", className: "quiet", textContent: t("look.fontApply") });
+      const applyCustom = () => {
+        const clean = customIn.value.trim();
+        st.font = clean || undefined;
+        labelSpan.textContent = !clean || GOOGLE_FONTS.includes(clean) ? (clean || t("look.fontDefault")) : t("look.fontDefault");
+        changed({ redraw: false });
+      };
+      applyBtn.addEventListener("click", applyCustom);
+      customIn.addEventListener("keydown", (ev) => {
+        if (ev.key === "Enter") { ev.preventDefault(); applyCustom(); }
+      });
+
+      ksBox.append(
+        el("div", { className: "row" }, el("span", { textContent: t("look.font") }), dd),
+        el("div", { className: "row" },
+          el("span", { textContent: t("look.fontOverride") }),
+          el("span", { className: "font-custom" }, customIn, applyBtn)),
+      );
     }
 
     // Key trails -> #trails-panel
@@ -1914,7 +2075,7 @@
     skinBox.append(el("label", { className: "row" }, el("span", { textContent: t("skin.hideRest") }), hideRest));
 
     if (Object.keys(st).some((k) => st[k] != null) || current.brand) {
-      const reset = el("button", { type: "button", className: "link", textContent: t("look.reset") });
+      const reset = el("button", { type: "button", className: "quiet", textContent: t("look.reset") });
       reset.addEventListener("click", () => {
         const prev = st.art;
         current.style = {};
@@ -2272,6 +2433,9 @@
       };
       const [state, text] = map[value] || ["wait", t("kb.label")];
       setPill("pill-kb", state, text);
+      const isLinux = /Linux/i.test(navigator.platform || navigator.userAgent || "");
+      const bodyEl = $("perm-banner")?.querySelector("[data-i18n-html='perm.body']");
+      if (bodyEl && isLinux) bodyEl.innerHTML = t("perm.bodyLinux");
       $("perm-banner").hidden = value !== "needs-permission";
     }
     if (name === "controllers" && value === "error") setPill("pill-pads", "bad", t("pads.error"));
@@ -2514,6 +2678,19 @@
     layouts = await getJSON("/api/layouts");
     await loadOverlays();
   }
+
+  // Remember which settings accordions the user leaves open.
+  try {
+    const savedAcc = JSON.parse(localStorage.getItem("clackcast.acc") || "{}");
+    for (const d of document.querySelectorAll("details.acc[id]")) {
+      if (typeof savedAcc[d.id] === "boolean") d.open = savedAcc[d.id];
+      d.addEventListener("toggle", () => {
+        const cur = JSON.parse(localStorage.getItem("clackcast.acc") || "{}");
+        cur[d.id] = d.open;
+        localStorage.setItem("clackcast.acc", JSON.stringify(cur));
+      });
+    }
+  } catch {}
 
   loadInfo().catch(console.error);
   start().catch(console.error);

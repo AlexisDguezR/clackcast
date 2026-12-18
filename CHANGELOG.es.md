@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Mejoras del editor e interfaz**: Se corrigió el arrastre y la caja de selección en vista isométrica, se añadieron controles grupales de tamaño/color/forma/estelas con auto-espaciado sin traslapes, se organizaron los ajustes en secciones colapsables de una fila y se agregó un selector de Google Fonts con búsqueda más campo independiente de fuente personalizada.
+- **Corrección de permisos en Linux**: Se corrigió el indicador de estado del teclado en Linux (`ok`) y el banner de permisos ahora muestra las instrucciones de `sudo usermod -aG input $USER` en Linux.
+
 - **Actualizaciones automáticas**: Verificación automática al iniciar, botón **Buscar actualizaciones** en Ajustes y en la bandeja del sistema, e instalación y reinicio con un clic mediante lanzamientos firmados en GitHub (`latest.json`), además de licencia MIT.
 - **Idioma Español / Inglés**: Traducción completa al español e inglés para Ajustes, Probador de entradas, menús contextuales de edición, descripciones de diseños integrados y menú de bandeja del sistema, con selector instantáneo `EN / ES` en el encabezado.
 - **Windows Portable (`-portable.exe`)**: Se renombró el ejecutable independiente de Windows a `Clackcast_<versión>_x64-portable.exe` y se diferenciaron el instalador y la versión portable en las notas de lanzamiento.

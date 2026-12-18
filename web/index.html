@@ -73,27 +73,35 @@
         </div>
       </section>
 
-      <section class="panel" id="item-panel"></section>
+      <details class="panel acc" id="acc-item" open>
+        <summary data-i18n="panel.selectedKey">Selected key</summary>
+        <div id="item-panel"></div>
+      </details>
 
-      <section class="panel">
-        <h2 data-i18n="panel.colors">Colors</h2>
-        <div class="rows" id="look"></div>
-      </section>
+      <details class="panel acc" id="acc-colors">
+        <summary data-i18n="panel.colors">Colors</summary>
+        <div class="rows acc-grid" id="look"></div>
+      </details>
 
-      <section class="panel" id="trails-panel">
-        <h2 data-i18n="panel.trails">Key trails</h2>
-        <div class="rows" id="trails"></div>
-      </section>
+      <details class="panel acc" id="keystyle-panel">
+        <summary data-i18n="look.keyStyle">Key style</summary>
+        <div class="rows acc-grid" id="keystyle"></div>
+      </details>
 
-      <section class="panel">
-        <h2 data-i18n="panel.skin">Custom skin</h2>
-        <div class="rows" id="skin"></div>
-      </section>
+      <details class="panel acc" id="trails-panel">
+        <summary data-i18n="panel.trails">Key trails</summary>
+        <div class="rows acc-grid" id="trails"></div>
+      </details>
 
-      <section class="panel">
-        <h2 data-i18n="panel.counters">Counters</h2>
-        <div class="rows" id="counters"></div>
-      </section>
+      <details class="panel acc" id="acc-skin">
+        <summary data-i18n="panel.skin">Custom skin</summary>
+        <div class="rows acc-grid" id="skin"></div>
+      </details>
+
+      <details class="panel acc" id="acc-counters">
+        <summary data-i18n="panel.counters">Counters</summary>
+        <div class="rows acc-grid" id="counters"></div>
+      </details>
 
       <p class="hint" id="layouts-dir"></p>
     </aside>

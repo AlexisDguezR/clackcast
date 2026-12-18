@@ -41,6 +41,7 @@
     // Permission banner (macOS)
     "perm.title": "Keyboard needs permission.",
     "perm.body": "macOS asked for <em>Input Monitoring</em>. Turn it on for Clackcast in System Settings → Privacy &amp; Security → Input Monitoring. Keys start showing up right after.",
+    "perm.bodyLinux": "Clackcast needs permission to read <code>/dev/input/event*</code>. Run <code>sudo usermod -aG input $USER</code> in a terminal, then log out and back in.",
 
     // Overlay tabs & header
     "tabs.aria": "Your overlays",
@@ -77,6 +78,7 @@
     // Inspector panels
     "panel.export": "Export",
     "panel.change": "Change…",
+    "panel.selectedKey": "Selected key",
     "panel.colors": "Colors",
     "panel.trails": "Key trails",
     "panel.skin": "Custom skin",
@@ -175,6 +177,7 @@
     "look.font": "Font (Google Fonts)",
     "look.fontDefault": "Default (System)",
     "look.fontSearch": "Search fonts...",
+    "look.fontOverride": "Custom Google Font (overrides above)",
     "look.fontCustom": "Custom Google Font name...",
     "look.fontApply": "Apply",
     "look.fontSize": "Text size",
@@ -455,6 +458,7 @@
     // Permission banner (macOS)
     "perm.title": "El teclado necesita permiso.",
     "perm.body": "macOS pidió acceso a <em>Monitorización de entrada</em>. Actívalo para Clackcast en Ajustes del Sistema → Privacidad y seguridad → Monitorización de entrada. Las teclas aparecerán enseguida.",
+    "perm.bodyLinux": "Clackcast necesita permiso para leer <code>/dev/input/event*</code>. Ejecuta <code>sudo usermod -aG input $USER</code> en una terminal y vuelve a iniciar sesión.",
 
     // Overlay tabs & header
     "tabs.aria": "Tus overlays",
@@ -491,6 +495,7 @@
     // Inspector panels
     "panel.export": "Exportar",
     "panel.change": "Cambiar…",
+    "panel.selectedKey": "Tecla seleccionada",
     "panel.colors": "Colores",
     "panel.trails": "Estelas de teclas",
     "panel.skin": "Skin personalizada",
@@ -589,6 +594,7 @@
     "look.font": "Fuente (Google Fonts)",
     "look.fontDefault": "Por defecto (Sistema)",
     "look.fontSearch": "Buscar fuentes...",
+    "look.fontOverride": "Fuente de Google personalizada (anula la de arriba)",
     "look.fontCustom": "Nombre de Google Font...",
     "look.fontApply": "Aplicar",
     "look.fontSize": "Tamaño de texto",
