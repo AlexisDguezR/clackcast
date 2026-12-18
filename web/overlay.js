@@ -397,7 +397,7 @@
     for (const { item, index, hidden } of shown) {
       const type = item.type || "button";
       const x = (item.x || 0) - minX, y = (item.y || 0) - minY, w = item.w || 1, h = item.h || 1;
-      const isIsoBtn = !!(isoMode && type === "button" && !String(item.shape || "").startsWith("mouse-"));
+      const isIsoBtn = !!(isoMode && type === "button");
 
       const el = isIsoBtn
         ? document.createElementNS("http://www.w3.org/2000/svg", "g")
@@ -655,8 +655,9 @@
       if (isIsoBtn) {
         const kx = x * unit + gap / 2, ky = y * unit + gap / 2;
         const kw = w * unit - gap, kh = h * unit - gap;
-        const H = Math.round(unit * 0.34);
-        const T = Math.min(7, kw * 0.14, kh * 0.14);
+        const isMousePart = String(item.shape || "").startsWith("mouse-");
+        const H = Math.round(unit * (isMousePart ? 0.2 : 0.34));
+        const T = isMousePart ? Math.min(3, kw * 0.12, kh * 0.12) : Math.min(7, kw * 0.14, kh * 0.14);
         const bTL = isoPt(kx, ky, 0), bTR = isoPt(kx + kw, ky, 0);
         const bBR = isoPt(kx + kw, ky + kh, 0), bBL = isoPt(kx, ky + kh, 0);
         const tTL = isoPt(kx + T, ky + T, H), tTR = isoPt(kx + kw - T, ky + T, H);
@@ -671,6 +672,7 @@
         const wallA = isIsoLeft ? [bTL, bBL, tBL, tTL] : [bBL, bBR, tBR, tBL];
         const wallB = isIsoLeft ? [bBL, bBR, tBR, tBL] : [bBR, bTR, tTR, tBR];
         const [cx, cy] = isoPt(kx + kw / 2, ky + kh / 2, H);
+        view._isoCenter = [cx, cy];
         const mat = isIsoLeft
           ? "matrix(0.866, -0.5, 0.866, 0.5, 0, 0)"
           : "matrix(0.866, 0.5, -0.866, 0.5, 0, 0)";
@@ -822,6 +824,7 @@
     boardW = (maxX - minX) * unit + PAD * 2;
     boardH = (maxY - minY) * unit + PAD * 2;
     if (isoMode && isoMaxX > -Infinity) {
+      if (trails.on) isoMinY -= trails.length * unit;
       const isoW = Math.ceil(isoMaxX - isoMinX + PAD * 2);
       const isoH = Math.ceil(isoMaxY - isoMinY + PAD * 2);
       isoSvg.setAttribute("viewBox", `${(isoMinX - PAD).toFixed(1)} ${(isoMinY - PAD).toFixed(1)} ${isoW} ${isoH}`);
@@ -829,6 +832,23 @@
       isoSvg.setAttribute("height", String(isoH));
       boardW = isoW;
       boardH = isoH;
+      if (trails.on) {
+        const laneW = Math.max(6, Math.round(unit * 0.42));
+        for (const v of views) {
+          if (!v.lane || !v._isoCenter) continue;
+          const [cx, cy] = v._isoCenter;
+          const sx = cx - isoMinX + PAD;
+          const sy = cy - isoMinY + PAD;
+          v.lane = {
+            ...v.lane,
+            dir: "up",
+            x: sx - laneW / 2,
+            w: laneW,
+            start: sy,
+            end: PAD,
+          };
+        }
+      }
     }
     board.style.width = boardW + "px";
     board.style.height = boardH + "px";
