@@ -206,6 +206,12 @@
   }
 
   function render() {
+    const prevTrails = new Map();
+    for (const v of views) {
+      if (v.lane && (v.bars?.length || v.down)) {
+        prevTrails.set(v.index, { bars: v.bars, down: v.down });
+      }
+    }
     board.innerHTML = "";
     views.length = 0;
     byBind.clear();
@@ -228,12 +234,13 @@
     const shown = [];
     allItems().forEach((base, index) => {
       const ed = editOf(index);
-      if (ed.hidden && !editing) return;
+      if (ed.hidden) return;
       const item = { ...base };
       if (typeof ed.label === "string") item.label = ed.label;
       if (ed.bind != null) item.bind = ed.bind;
       if (typeof ed.color === "string") { item.color = ed.color; item._ownColor = ed.color; }
       if (typeof ed.shape === "string") item.shape = ed.shape;
+      if (typeof ed.trail === "boolean") item.trail = ed.trail;
       if (typeof ed.trailDir === "string") item.trailDir = ed.trailDir;
       if (typeof ed.trailShape === "string") item.trailShape = ed.trailShape;
       if (typeof ed.x === "number") item.x = ed.x;
@@ -488,39 +495,61 @@
           ev.preventDefault();
           ev.stopPropagation();
           if (!selection.has(index)) parent.postMessage({ clackcast: "pick", index }, location.origin);
+          const multi = selection.size > 1 && selection.has(index);
+          const n = multi ? selection.size : 1;
           const isCustom = index >= (layout?.items?.length || 0);
           const curDir = item.trailDir || trails.dir;
           const curShape = item.trailShape || trails.shape;
           const curKeyShape = item.shape || "";
           const check = (on, txt) => (on ? "✓ " : "   ") + txt;
+          const alignSub = multi
+            ? [
+                ["Left", () => parent.postMessage({ clackcast: "ctxAlign", index, mode: "left" }, location.origin)],
+                ["Center ↔", () => parent.postMessage({ clackcast: "ctxAlign", index, mode: "centerH" }, location.origin)],
+                ["Right", () => parent.postMessage({ clackcast: "ctxAlign", index, mode: "right" }, location.origin)],
+                ["Top", () => parent.postMessage({ clackcast: "ctxAlign", index, mode: "top" }, location.origin)],
+                ["Middle ↕", () => parent.postMessage({ clackcast: "ctxAlign", index, mode: "centerV" }, location.origin)],
+                ["Bottom", () => parent.postMessage({ clackcast: "ctxAlign", index, mode: "bottom" }, location.origin)],
+                ...(n >= 3 ? [
+                  ["Spread ↔", () => parent.postMessage({ clackcast: "ctxAlign", index, mode: "spreadH" }, location.origin)],
+                  ["Spread ↕", () => parent.postMessage({ clackcast: "ctxAlign", index, mode: "spreadV" }, location.origin)],
+                ] : []),
+              ]
+            : [
+                ["Center ↔", () => parent.postMessage({ clackcast: "ctxAlign", index, mode: "boardX" }, location.origin)],
+                ["Middle ↕", () => parent.postMessage({ clackcast: "ctxAlign", index, mode: "boardY" }, location.origin)],
+              ];
           const opts = [
-            ...(type === "button" ? [
-              ["Change key…", () => parent.postMessage({ clackcast: "ctxRebind", index }, location.origin)],
-              ["Key color…", () => parent.postMessage({ clackcast: "ctxColor", index }, location.origin)],
+            ...(!multi && type === "button" ? [["Change key…", () => parent.postMessage({ clackcast: "ctxRebind", index }, location.origin)]] : []),
+            ...(multi || type === "button" ? [
+              [multi ? `Key color (${n})…` : "Key color…", () => parent.postMessage({ clackcast: "ctxColor", index }, location.origin)],
               ["Shape", [
-                [check(curKeyShape === "", "Default"), () => parent.postMessage({ clackcast: "ctxShape", index, shape: "" }, location.origin)],
-                [check(curKeyShape === "square", "Square"), () => parent.postMessage({ clackcast: "ctxShape", index, shape: "square" }, location.origin)],
-                [check(curKeyShape === "round", "Round"), () => parent.postMessage({ clackcast: "ctxShape", index, shape: "round" }, location.origin)],
+                [check(!multi && curKeyShape === "", "Default"), () => parent.postMessage({ clackcast: "ctxShape", index, shape: "" }, location.origin)],
+                [check(!multi && curKeyShape === "square", "Square"), () => parent.postMessage({ clackcast: "ctxShape", index, shape: "square" }, location.origin)],
+                [check(!multi && curKeyShape === "round", "Round"), () => parent.postMessage({ clackcast: "ctxShape", index, shape: "round" }, location.origin)],
               ]],
             ] : []),
-            ...(trails.on && type === "button" ? [
+            ...(trails.on && (multi || type === "button") ? [
+              ...(multi ? [
+                ["Trail: Show all", () => parent.postMessage({ clackcast: "ctxTrail", index, trail: true }, location.origin)],
+                ["Trail: Hide all", () => parent.postMessage({ clackcast: "ctxTrail", index, trail: false }, location.origin)],
+              ] : [
+                [item.trail === false ? "Show trail" : "Hide trail", () => parent.postMessage({ clackcast: "ctxTrail", index, trail: item.trail === false }, location.origin)],
+              ]),
               ["Trail direction", [
                 ...["up", "down", "left", "right"].map((d) => [
-                  check(curDir === d, d[0].toUpperCase() + d.slice(1)),
+                  check(!multi && curDir === d, d[0].toUpperCase() + d.slice(1)),
                   () => parent.postMessage({ clackcast: "ctxTrailDir", index, dir: d }, location.origin),
                 ]),
               ]],
               ["Trail shape", [
-                [check(curShape !== "bar", "Rounded (pill)"), () => parent.postMessage({ clackcast: "ctxTrailShape", index, shape: "pill" }, location.origin)],
-                [check(curShape === "bar", "Flat (bar)"), () => parent.postMessage({ clackcast: "ctxTrailShape", index, shape: "bar" }, location.origin)],
+                [check(!multi && curShape !== "bar", "Rounded (pill)"), () => parent.postMessage({ clackcast: "ctxTrailShape", index, shape: "pill" }, location.origin)],
+                [check(!multi && curShape === "bar", "Flat (bar)"), () => parent.postMessage({ clackcast: "ctxTrailShape", index, shape: "bar" }, location.origin)],
               ]],
             ] : []),
-            ["Align", [
-              ["Center ↔", () => parent.postMessage({ clackcast: "ctxAlign", index, mode: "boardX" }, location.origin)],
-              ["Middle ↕", () => parent.postMessage({ clackcast: "ctxAlign", index, mode: "boardY" }, location.origin)],
-            ]],
-            ["Duplicate", () => parent.postMessage({ clackcast: "ctxDuplicate", index }, location.origin)],
-            [isCustom ? "Delete key" : (hidden ? "Show key" : "Hide key"), () => parent.postMessage({ clackcast: isCustom ? "ctxDelete" : "ctxHide", index, hidden: !hidden }, location.origin), isCustom],
+            ["Align", alignSub],
+            [multi ? `Duplicate (${n})` : "Duplicate", () => parent.postMessage({ clackcast: "ctxDuplicate", index }, location.origin)],
+            [multi ? `Remove (${n})` : (isCustom ? "Delete key" : "Remove key"), () => parent.postMessage({ clackcast: multi ? "ctxRemoveMany" : (isCustom ? "ctxDelete" : "ctxHide"), index, hidden: true }, location.origin), true],
           ];
           showCtxMenu(ev.clientX, ev.clientY, opts);
         });
@@ -636,7 +665,9 @@
         } else {
           view.lane = { ...common, x: bx + bw * 0.2, w: laneW, start: by - 3, end: PAD };
         }
-        view.bars = [];
+        const prev = prevTrails.get(index);
+        view.bars = prev ? prev.bars : [];
+        view.down = prev ? prev.down : false;
       }
 
       const deps = view.binds.map((b) => b.key);
@@ -1095,6 +1126,7 @@
       const y = Math.round((gy + minBoardY - 0.5) * 50) / 50;
       showCtxMenu(ev.clientX, ev.clientY, [
         ["Add key here", () => parent.postMessage({ clackcast: "addAt", x, y }, location.origin)],
+        ["Add mouse here", () => parent.postMessage({ clackcast: "addMouseAt", x, y }, location.origin)],
         ["Select all", () => parent.postMessage({ clackcast: "pickMany", indices: views.map((v) => v.index), add: false }, location.origin)],
         ["Undo", () => parent.postMessage({ clackcast: "undo" }, location.origin)],
         ["Redo", () => parent.postMessage({ clackcast: "redo" }, location.origin)],

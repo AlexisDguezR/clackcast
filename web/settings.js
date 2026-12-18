@@ -57,7 +57,7 @@
   function setEdit(i, patch, opts) {
     const all = edits();
     const next = { ...(all[i] || {}), ...patch };
-    for (const k of Object.keys(next)) if (next[k] == null || next[k] === false) delete next[k];
+    for (const k of Object.keys(next)) if (next[k] == null || (k === "hidden" && next[k] === false)) delete next[k];
     if (Object.keys(next).length) all[i] = next;
     else delete all[i];
     changed(opts);
@@ -121,7 +121,7 @@
     select(allItems().length - 1);
   }
 
-  function duplicateKey(i) {
+  function duplicateKey(i, { silent = false } = {}) {
     const base = allItems()[i];
     if (!base) return;
     const ed = editOf(i);
@@ -130,6 +130,7 @@
     if (ed.bind != null) copy.bind = ed.bind;
     if (typeof ed.color === "string") copy.color = ed.color;
     if (typeof ed.shape === "string") copy.shape = ed.shape;
+    if (typeof ed.trail === "boolean") copy.trail = ed.trail;
     if (typeof ed.trailDir === "string") copy.trailDir = ed.trailDir;
     if (typeof ed.trailShape === "string") copy.trailShape = ed.trailShape;
     if (typeof ed.w === "number") copy.w = ed.w;
@@ -137,8 +138,10 @@
     copy.x = Math.round(((typeof ed.x === "number" ? ed.x : (base.x || 0)) + 0.25) * 50) / 50;
     copy.y = Math.round(((typeof ed.y === "number" ? ed.y : (base.y || 0)) + 0.25) * 50) / 50;
     added(true).push(copy);
-    changed();
-    select(allItems().length - 1);
+    if (!silent) {
+      changed();
+      select(allItems().length - 1);
+    }
   }
 
   function removeKey(i) {
@@ -254,7 +257,7 @@
       tabs.append(tab);
     }
     const add = el("button", { type: "button", className: "tab add", textContent: "+ New overlay" });
-    add.addEventListener("click", addOverlay);
+    add.addEventListener("click", () => openPicker({ create: true }));
     tabs.append(add);
   }
 
@@ -284,11 +287,13 @@
     renderPanels();
   }
 
-  async function addOverlay() {
+  let creatingOverlay = false;
+
+  async function addOverlay(layoutId) {
     const o = await getJSON("/api/overlays", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ layout: current?.layout || "osu" }),
+      body: JSON.stringify({ layout: layoutId || current?.layout || "osu" }),
     });
     overlays.push(o);
     await openOverlay(o.id);
@@ -430,6 +435,12 @@
       setEdit(d.index, { ...(typeof d.x === "number" ? { x: d.x } : {}), ...(typeof d.y === "number" ? { y: d.y } : {}), w: d.w, h: d.h });
     } else if (d?.clackcast === "addAt") {
       addKey({ x: d.x, y: d.y }).catch(console.error);
+    } else if (d?.clackcast === "addMouseAt") {
+      const mItems = mouseClusterItems(["mouse:left", "mouse:middle", "mouse:right", "mouse:back", "mouse:forward"], d.x, d.y);
+      const baseLen = allItems().length;
+      added(true).push(...mItems);
+      changed();
+      select(mItems.map((_, k) => baseLen + k));
     } else if (d?.clackcast === "ctxDelete") {
       removeKey(d.index);
     } else if (d?.clackcast === "ctxHide") {
@@ -440,16 +451,57 @@
       select(d.index);
       captureBind().then((bind) => { if (bind) setEdit(d.index, { bind }); });
     } else if (d?.clackcast === "ctxColor") {
-      select(d.index);
-      $("item-color")?.click();
+      const targets = selection.length > 1 && selection.includes(d.index) ? [...selection] : [d.index];
+      if (targets.length === 1) {
+        select(d.index);
+        $("item-color")?.click();
+      } else {
+        const picker = el("input", { type: "color", value: style().accent || layout?.theme?.accent || DEFAULTS.accent, style: "position:fixed;opacity:0;pointer-events:none" });
+        document.body.append(picker);
+        picker.addEventListener("input", () => {
+          for (const idx of targets) edit(idx).color = picker.value;
+          changed({ redraw: false });
+        });
+        picker.addEventListener("change", () => picker.remove());
+        picker.click();
+      }
     } else if (d?.clackcast === "ctxTrailDir") {
-      setEdit(d.index, { trailDir: d.dir });
+      const targets = selection.length > 1 && selection.includes(d.index) ? [...selection] : [d.index];
+      for (const idx of targets) edit(idx).trailDir = d.dir;
+      changed();
     } else if (d?.clackcast === "ctxTrailShape") {
-      setEdit(d.index, { trailShape: d.shape });
+      const targets = selection.length > 1 && selection.includes(d.index) ? [...selection] : [d.index];
+      for (const idx of targets) edit(idx).trailShape = d.shape;
+      changed();
+    } else if (d?.clackcast === "ctxTrail") {
+      const targets = selection.length > 1 && selection.includes(d.index) ? [...selection] : [d.index];
+      for (const idx of targets) {
+        if (d.trail) delete edit(idx).trail;
+        else edit(idx).trail = false;
+      }
+      changed();
     } else if (d?.clackcast === "ctxShape") {
-      setEdit(d.index, { shape: d.shape || null });
+      const targets = selection.length > 1 && selection.includes(d.index) ? [...selection] : [d.index];
+      for (const idx of targets) {
+        if (d.shape) edit(idx).shape = d.shape;
+        else delete edit(idx).shape;
+      }
+      changed();
     } else if (d?.clackcast === "ctxDuplicate") {
-      duplicateKey(d.index);
+      const targets = selection.length > 1 && selection.includes(d.index) ? [...selection] : [d.index];
+      const baseLen = allItems().length;
+      for (const idx of targets) duplicateKey(idx, { silent: true });
+      changed();
+      const newIds = Array.from({ length: targets.length }, (_, k) => baseLen + k);
+      select(newIds.length === 1 ? newIds[0] : newIds);
+    } else if (d?.clackcast === "ctxRemoveMany") {
+      const targets = [...selection].sort((a, b) => b - a);
+      for (const idx of targets) {
+        if (isAdded(idx)) removeKey(idx);
+        else edit(idx).hidden = true;
+      }
+      select(-1);
+      changed();
     } else if (d?.clackcast === "duplicate") {
       if (selected >= 0) duplicateKey(selected);
     } else if (d?.clackcast === "undo") {
@@ -676,9 +728,33 @@
     if (!base) {
       panel.append(
         el("h2", { textContent: "Selected key" }),
-        el("p", { className: "hint", textContent: "Click a key in the preview to rename it, change which key it listens to, or hide it. Drag keys to move them. Drag on an empty spot to pick several at once." }),
+        el("p", { className: "hint", textContent: "Click a key in the preview to rename it, change which key it listens to, resize it, or remove it. Drag keys to move them, or drag empty space to select several." }),
         addKeyButton(),
       );
+      const hiddenBuiltins = (layout?.items || [])
+        .map((it, i) => ({ it, i }))
+        .filter(({ it, i }) => it.type !== "kps" && it.type !== "total" && editOf(i).hidden);
+      if (hiddenBuiltins.length) {
+        panel.append(field("Hidden default keys (click to restore)", el("div", { className: "align-grid" },
+          ...hiddenBuiltins.map(({ it, i }) => {
+            const lbl = labelText(it.label) || prettyBind(bindsOf(it)[0] || "") || `Key ${i + 1}`;
+            const b = el("button", { type: "button", className: "quiet", textContent: "+ " + lbl });
+            b.addEventListener("click", () => setEdit(i, { hidden: false }));
+            return b;
+          }))));
+      }
+      if (Object.keys(edits()).length || added().length) {
+        const resetAll = el("button", { type: "button", className: "link", textContent: "Reset layout to default" });
+        resetAll.addEventListener("click", () => {
+          if (current.edits) delete current.edits[current.layout];
+          if (current.added) delete current.added[current.layout];
+          selected = -1;
+          selection = [];
+          changed();
+          showNotice("Layout reset to default");
+        });
+        panel.append(resetAll);
+      }
       return;
     }
     const ed = editOf(selected);
@@ -752,6 +828,12 @@
       shapeSel.value = ed.shape ?? "";
       shapeSel.addEventListener("change", () => setEdit(selected, { shape: shapeSel.value || null }));
       panel.append(field("Shape", shapeSel));
+      const trailsOn = (!layout?.art || typeof layout?.trails === "boolean") && !style().art &&
+        (typeof style().trails === "boolean" ? style().trails : !!layout?.trails);
+      if (trailsOn) {
+        const hasTrail = typeof ed.trail === "boolean" ? ed.trail : base.trail !== false;
+        panel.append(toggle("Show key trail", hasTrail, (on) => setEdit(selected, { trail: on ? null : false })));
+      }
     } else if (type === "stick" || type === "bar") {
       const what = type === "stick" ? (item.axes || []).map(prettyBind).join(" + ") : prettyBind(item.axis || "");
       panel.append(field("Follows", el("span", { className: "chip", textContent: what })));
@@ -830,7 +912,9 @@
 
   // Styles of one picture (the two guitars) show as one choice; the style is
   // picked in Look.
-  function openPicker() {
+  function openPicker({ create = false } = {}) {
+    creatingOverlay = create;
+    $("picker-title").textContent = create ? "New overlay — pick a layout" : "Pick a layout";
     // Live mini previews, only while the picker is open.
     for (const card of $("layouts").querySelectorAll(".layout-opt")) {
       const frame = el("iframe", { className: "layout-thumb", tabIndex: -1, title: "",
@@ -846,9 +930,9 @@
     $("picker").hidden = true;
     document.documentElement.classList.remove("no-scroll");
     for (const f of $("layouts").querySelectorAll(".layout-thumb")) f.remove();
-    $("layout-change").focus();
+    if (!creatingOverlay) $("layout-change").focus();
   }
-  $("layout-change").addEventListener("click", openPicker);
+  $("layout-change").addEventListener("click", () => openPicker({ create: false }));
   $("picker-close").addEventListener("click", closePicker);
   $("picker").addEventListener("click", (ev) => { if (ev.target === $("picker")) closePicker(); });
   $("picker").addEventListener("keydown", (ev) => { if (ev.key === "Escape") closePicker(); });
@@ -904,6 +988,334 @@
   $("obs-close").addEventListener("click", closeObsHelp);
   $("obs-modal").addEventListener("click", (ev) => { if (ev.target === $("obs-modal")) closeObsHelp(); });
   $("obs-modal").addEventListener("keydown", (ev) => { if (ev.key === "Escape") closeObsHelp(); });
+
+  function openCustomGuide() {
+    $("custom-modal").hidden = false;
+    document.documentElement.classList.add("no-scroll");
+    $("custom-close").focus();
+  }
+  function closeCustomGuide() {
+    $("custom-modal").hidden = true;
+    document.documentElement.classList.remove("no-scroll");
+  }
+  $("custom-guide")?.addEventListener("click", () => { closePicker(); openCustomGuide(); });
+  $("custom-close")?.addEventListener("click", closeCustomGuide);
+  $("custom-modal")?.addEventListener("click", (ev) => { if (ev.target === $("custom-modal")) closeCustomGuide(); });
+  $("custom-modal")?.addEventListener("keydown", (ev) => { if (ev.key === "Escape") closeCustomGuide(); });
+  $("custom-copy-path")?.addEventListener("click", async () => {
+    await navigator.clipboard.writeText($("custom-path").value);
+    $("custom-copy-path").textContent = "Copied!";
+    setTimeout(() => ($("custom-copy-path").textContent = "Copy path"), 1400);
+  });
+
+  function exportLayout() {
+    if (!layout || !current) return;
+    const st = style();
+    const items = [];
+    allItems().forEach((base, i) => {
+      const ed = editOf(i);
+      if (ed.hidden) return;
+      const out = { ...base };
+      if (typeof ed.label === "string") out.label = ed.label;
+      if (ed.bind != null) out.bind = ed.bind;
+      if (typeof ed.color === "string") out.color = ed.color;
+      if (typeof ed.shape === "string") out.shape = ed.shape;
+      if (typeof ed.trail === "boolean") out.trail = ed.trail;
+      if (typeof ed.trailDir === "string") out.trailDir = ed.trailDir;
+      if (typeof ed.trailShape === "string") out.trailShape = ed.trailShape;
+      for (const k of ["x", "y", "w", "h"]) if (typeof ed[k] === "number") out[k] = ed[k];
+      items.push(out);
+    });
+    const outLayout = {
+      name: current.name || layout.name || "Custom layout",
+      description: layout.description || "Exported from Clackcast.",
+      unit: layout.unit || 64,
+      gap: layout.gap ?? 6,
+      ...(current.counts ?? layout.counts ? { counts: true } : {}),
+      ...(layout.brand ? { brand: layout.brand } : {}),
+      ...(layout.skin ? { skin: layout.skin } : {}),
+      ...(typeof st.trails === "boolean" ? { trails: st.trails } : layout.trails ? { trails: true } : {}),
+      ...(st.trailLength || layout.trailLength ? { trailLength: st.trailLength ?? layout.trailLength } : {}),
+      ...(st.trailDir || layout.trailDir ? { trailDir: st.trailDir || layout.trailDir } : {}),
+      ...(st.trailShape || layout.trailShape ? { trailShape: st.trailShape || layout.trailShape } : {}),
+      ...(layout.art ? { art: layout.art } : {}),
+      items,
+    };
+    const slug = (outLayout.name || "layout").toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^-|-$/g, "") || "layout";
+    const text = JSON.stringify(outLayout, null, 2) + "\n";
+    if (window.showSaveFilePicker) {
+      window.showSaveFilePicker({
+        suggestedName: `${slug}.json`,
+        types: [{ description: "Clackcast layout", accept: { "application/json": [".json"] } }],
+      }).then(async (handle) => {
+        const w = await handle.createWritable();
+        await w.write(text);
+        await w.close();
+        showNotice(`Exported ${handle.name}`);
+      }).catch((err) => {
+        if (err?.name !== "AbortError") showNotice("Export failed");
+      });
+      return;
+    }
+    fetch("/api/layouts/export", {
+      method: "POST",
+      headers: { "x-filename": `${slug}.json` },
+      body: text,
+    }).then(async (r) => {
+      if (r.ok) {
+        const { path } = await r.json();
+        showNotice(`Exported to ${path}`);
+      }
+    }).catch(() => {});
+  }
+
+  // Keyboard row/column positions for Learn mode so recorded keys match a real keyboard.
+  const KB_POS = {
+    Escape: [0, 0, 1], F1: [0, 1.5, 1], F2: [0, 2.5, 1], F3: [0, 3.5, 1], F4: [0, 4.5, 1],
+    F5: [0, 5.75, 1], F6: [0, 6.75, 1], F7: [0, 7.75, 1], F8: [0, 8.75, 1],
+    F9: [0, 10, 1], F10: [0, 11, 1], F11: [0, 12, 1], F12: [0, 13, 1],
+    Backquote: [1, 0, 1], Digit1: [1, 1, 1], Digit2: [1, 2, 1], Digit3: [1, 3, 1], Digit4: [1, 4, 1], Digit5: [1, 5, 1],
+    Digit6: [1, 6, 1], Digit7: [1, 7, 1], Digit8: [1, 8, 1], Digit9: [1, 9, 1], Digit0: [1, 10, 1], Minus: [1, 11, 1], Equal: [1, 12, 1], Backspace: [1, 13, 1.5],
+    Tab: [2, 0, 1.4], KeyQ: [2, 1.4, 1], KeyW: [2, 2.4, 1], KeyE: [2, 3.4, 1], KeyR: [2, 4.4, 1], KeyT: [2, 5.4, 1],
+    KeyY: [2, 6.4, 1], KeyU: [2, 7.4, 1], KeyI: [2, 8.4, 1], KeyO: [2, 9.4, 1], KeyP: [2, 10.4, 1], BracketLeft: [2, 11.4, 1], BracketRight: [2, 12.4, 1], Backslash: [2, 13.4, 1.1],
+    CapsLock: [3, 0, 1.65], KeyA: [3, 1.65, 1], KeyS: [3, 2.65, 1], KeyD: [3, 3.65, 1], KeyF: [3, 4.65, 1], KeyG: [3, 5.65, 1],
+    KeyH: [3, 6.65, 1], KeyJ: [3, 7.65, 1], KeyK: [3, 8.65, 1], KeyL: [3, 9.65, 1], Semicolon: [3, 10.65, 1], Quote: [3, 11.65, 1], Enter: [3, 12.65, 1.85],
+    ShiftLeft: [4, 0, 2.1], IntlBackslash: [4, 1.2, 1], KeyZ: [4, 2.1, 1], KeyX: [4, 3.1, 1], KeyC: [4, 4.1, 1], KeyV: [4, 5.1, 1], KeyB: [4, 6.1, 1],
+    KeyN: [4, 7.1, 1], KeyM: [4, 8.1, 1], Comma: [4, 9.1, 1], Period: [4, 10.1, 1], Slash: [4, 11.1, 1], ShiftRight: [4, 12.1, 1.4], ArrowUp: [4, 13.6, 1],
+    ControlLeft: [5, 0, 1.2], MetaLeft: [5, 1.2, 1.2], AltLeft: [5, 2.4, 1.2], Space: [5, 3.6, 4.5], AltRight: [5, 8.1, 1.2], MetaRight: [5, 9.3, 1.2], ControlRight: [5, 10.5, 1.2],
+    ArrowLeft: [5, 12.6, 1], ArrowDown: [5, 13.6, 1], ArrowRight: [5, 14.6, 1],
+  };
+
+  function mouseClusterItems(_binds, startX, startY) {
+    const r = (n) => Math.round(n * 50) / 50;
+    return [
+      { label: "", bind: "mouse:left", x: r(startX), y: r(startY), w: 0.86, h: 1.25, shape: "mouse-left" },
+      { label: "", bind: "mouse:middle", x: r(startX + 0.88), y: r(startY + 0.25), w: 0.38, h: 0.85, shape: "mouse-wheel", small: true },
+      { label: "", bind: "mouse:right", x: r(startX + 1.28), y: r(startY), w: 0.86, h: 1.25, shape: "mouse-right" },
+      { label: "", bind: "", x: r(startX), y: r(startY + 1.28), w: 2.14, h: 1.85, shape: "mouse-palm", stat: false, trail: false },
+      { label: "", bind: "mouse:forward", x: r(startX - 0.2), y: r(startY + 1.45), w: 0.24, h: 0.56, shape: "mouse-side", small: true },
+      { label: "", bind: "mouse:back", x: r(startX - 0.2), y: r(startY + 2.06), w: 0.24, h: 0.56, shape: "mouse-side", small: true },
+    ];
+  }
+
+  let learn = null; // { left, timer, keys: Map<bind, count> }
+  function stopLearn(save) {
+    if (!learn) return;
+    clearInterval(learn.timer);
+    const keys = [...learn.keys.keys()];
+    learn = null;
+    $("learn-modal").hidden = true;
+    document.documentElement.classList.remove("no-scroll");
+    if (!save || !keys.length) {
+      if (save) showNotice("No keys were pressed");
+      return;
+    }
+    const kbBinds = keys.filter((b) => b.startsWith("key:") && KB_POS[b.slice(4)]);
+    const mouseBinds = keys.filter((b) => b.startsWith("mouse:"));
+    const otherBinds = keys.filter((b) => !kbBinds.includes(b) && !mouseBinds.includes(b));
+
+    const items = [];
+    let maxKbX = 0, maxKbY = 0;
+    if (kbBinds.length) {
+      // Compress unused vertical columns across all rows so rows keep real keyboard alignment
+      // (e.g. W stays above S, not A) while still collapsing big empty gaps.
+      const usedRows = [...new Set(kbBinds.map((b) => KB_POS[b.slice(4)][0]))].sort((a, b) => a - b);
+      const rowMap = new Map(usedRows.map((r, y) => [r, y]));
+      const spaceAlone = kbBinds.includes("key:Space")
+        && kbBinds.filter((b) => KB_POS[b.slice(4)][0] === 5).length === 1;
+      const spanBinds = spaceAlone ? kbBinds.filter((b) => b !== "key:Space") : kbBinds;
+      const raw = spanBinds
+        .map((b) => {
+          const [r, x, w] = KB_POS[b.slice(4)];
+          return [x, x + w];
+        })
+        .sort((a, b) => a[0] - b[0]);
+      const merged = [];
+      for (const [s, e] of raw) {
+        if (!merged.length || s > merged[merged.length - 1][1] + 0.001) merged.push([s, e]);
+        else merged[merged.length - 1][1] = Math.max(merged[merged.length - 1][1], e);
+      }
+      const compactX = (origX) => {
+        let out = 0;
+        for (const [s, e] of merged) {
+          if (origX >= e) out += e - s;
+          else if (origX > s) { out += origX - s; break; }
+          else break;
+        }
+        return Math.round(out * 50) / 50;
+      };
+      for (const bind of spanBinds) {
+        const [r, origX, w] = KB_POS[bind.slice(4)];
+        const x = compactX(origX);
+        const y = rowMap.get(r);
+        items.push({ label: shortLabel(bind), bind, x, y, ...(w !== 1 ? { w } : {}) });
+        maxKbX = Math.max(maxKbX, x + w);
+      }
+      if (spaceAlone) {
+        const y = rowMap.get(5);
+        const w = Math.max(4.5, Math.round(maxKbX * 50) / 50);
+        items.push({ label: shortLabel("key:Space"), bind: "key:Space", x: 0, y, w });
+        maxKbX = Math.max(maxKbX, w);
+      }
+      maxKbY = usedRows.length;
+    }
+    if (mouseBinds.length) {
+      const mx = kbBinds.length ? Math.round((maxKbX + 0.75) * 50) / 50 : 0.25;
+      const mItems = mouseClusterItems(mouseBinds, mx, 0);
+      items.push(...mItems);
+      for (const m of mItems) {
+        maxKbX = Math.max(maxKbX, m.x + (m.w || 1));
+        maxKbY = Math.max(maxKbY, m.y + (m.h || 1));
+      }
+    }
+    if (otherBinds.length) {
+      const cols = Math.min(6, otherBinds.length);
+      const oy = maxKbY ? maxKbY + 0.25 : 0;
+      otherBinds.forEach((bind, idx) => {
+        items.push({ label: shortLabel(bind), bind, x: idx % cols, y: oy + Math.floor(idx / cols) });
+      });
+      maxKbX = Math.max(maxKbX, cols);
+      maxKbY = oy + Math.ceil(otherBinds.length / cols);
+    }
+    const statW = Math.max(3, maxKbX);
+    items.push({ type: "kps", label: "KPS", x: 0, y: maxKbY + 0.2, w: Math.round((statW / 2) * 50) / 50, h: 0.55 });
+    items.push({ type: "total", label: "TOTAL", x: Math.round((statW / 2) * 50) / 50, y: maxKbY + 0.2, w: Math.round((statW / 2) * 50) / 50, h: 0.55 });
+    const learned = {
+      name: "Learned layout",
+      description: `Built from ${keys.length} inputs you pressed.`,
+      unit: 64,
+      gap: 6,
+      trails: true,
+      items,
+    };
+    const fname = `learned-${Date.now().toString(36)}.json`;
+    fetch("/api/layouts", {
+      method: "POST",
+      headers: { "x-filename": fname },
+      body: JSON.stringify(learned, null, 2),
+    }).then(async (r) => {
+      if (!r.ok) return showNotice("Could not save learned layout");
+      const { id } = await r.json();
+      layoutCache.delete(id);
+      layouts = await getJSON("/api/layouts");
+      renderLayouts();
+      const isCreate = creatingOverlay;
+      creatingOverlay = false;
+      if (isCreate) await addOverlay(id);
+      else await useLayout(id);
+      showNotice(`Built layout with ${keys.length} keys!`);
+    }).catch(() => {});
+  }
+
+  function startLearn() {
+    if (learn) return;
+    learn = { left: 30, keys: new Map(), timer: null, startedAt: performance.now() };
+    $("learn-sec").textContent = "30";
+    $("learn-chips").innerHTML = '<span class="empty">Waiting for input…</span>';
+    $("learn-modal").hidden = false;
+    document.documentElement.classList.add("no-scroll");
+    $("learn-finish").focus();
+    learn.timer = setInterval(() => {
+      if (!learn) return;
+      learn.left--;
+      $("learn-sec").textContent = String(Math.max(0, learn.left));
+      if (learn.left <= 0) stopLearn(true);
+    }, 1000);
+  }
+
+  function learnEvent(e) {
+    if (!learn) return;
+    const addBind = (b) => {
+      if (!b) return;
+      const first = !learn.keys.has(b);
+      learn.keys.set(b, (learn.keys.get(b) || 0) + 1);
+      if (first) {
+        $("learn-chips").querySelector(".empty")?.remove();
+        $("learn-chips").append(el("span", { className: "chip", textContent: shortLabel(b) }));
+      }
+    };
+    if (e.t === "key" && e.down) addBind("key:" + e.code);
+    else if (e.t === "mouse" && e.down) {
+      if (e.btn === "left" && (
+        performance.now() - learn.startedAt < 250
+        || $("learn-finish")?.matches(":hover")
+        || $("learn-cancel")?.matches(":hover")
+      )) return;
+      addBind("mouse:" + e.btn);
+    }
+    else if (e.t === "pad" || e.t === "jbtn" || e.t === "jhat") {
+      for (const r of ClackMap.translate(e, devices.get(e.id))) {
+        if (r.down) addBind(r.key);
+      }
+    }
+  }
+
+  $("layout-learn")?.addEventListener("click", () => {
+    $("picker").hidden = true;
+    document.documentElement.classList.remove("no-scroll");
+    for (const f of $("layouts").querySelectorAll(".layout-thumb")) f.remove();
+    startLearn();
+  });
+  $("learn-finish")?.addEventListener("pointerdown", (ev) => { ev.preventDefault(); stopLearn(true); });
+  $("learn-cancel")?.addEventListener("pointerdown", (ev) => { ev.preventDefault(); stopLearn(false); });
+  $("learn-modal")?.addEventListener("keydown", (ev) => { if (ev.key === "Escape") stopLearn(false); });
+
+  let pendingDeleteLayout = null;
+  function askDeleteLayout(l) {
+    pendingDeleteLayout = l;
+    $("del-layout-msg").textContent = `This will permanently delete "${l.id}.json" from your custom layouts folder.`;
+    $("del-layout-modal").hidden = false;
+    $("del-layout-cancel").focus();
+  }
+  function closeDeleteLayout() {
+    pendingDeleteLayout = null;
+    $("del-layout-modal").hidden = true;
+  }
+  $("del-layout-cancel")?.addEventListener("click", closeDeleteLayout);
+  $("del-layout-modal")?.addEventListener("click", (ev) => { if (ev.target === $("del-layout-modal")) closeDeleteLayout(); });
+  $("del-layout-modal")?.addEventListener("keydown", (ev) => { if (ev.key === "Escape") closeDeleteLayout(); });
+  $("del-layout-confirm")?.addEventListener("click", async () => {
+    const l = pendingDeleteLayout;
+    if (!l) return;
+    closeDeleteLayout();
+    const res = await fetch(`/api/layouts/${encodeURIComponent(l.id)}`, { method: "DELETE" });
+    if (!res.ok) return showNotice("Could not delete layout");
+    layoutCache.delete(l.id);
+    layouts = await getJSON("/api/layouts");
+    if (current?.layout === l.id) {
+      const fallback = layouts[0]?.id || "osu";
+      await useLayout(fallback);
+    }
+    renderLayouts();
+    showNotice(`Deleted ${l.id}.json`);
+  });
+
+  $("layout-export")?.addEventListener("click", exportLayout);
+  $("layout-import")?.addEventListener("click", () => $("layout-import-file").click());
+  $("layout-import-file")?.addEventListener("change", async () => {
+    const file = $("layout-import-file").files?.[0];
+    $("layout-import-file").value = "";
+    if (!file) return;
+    const res = await fetch("/api/layouts", {
+      method: "POST",
+      headers: { "x-filename": file.name },
+      body: file,
+    });
+    if (!res.ok) {
+      showNotice("Import failed: " + (await res.text()));
+      return;
+    }
+    const { id } = await res.json();
+    layoutCache.delete(id);
+    layouts = await getJSON("/api/layouts");
+    renderLayouts();
+    const isCreate = creatingOverlay;
+    creatingOverlay = false;
+    closePicker();
+    if (isCreate) await addOverlay(id);
+    else await useLayout(id);
+    showNotice(`Imported ${id}.json`);
+  });
 
   async function sha256Base64(text) {
     const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
@@ -1023,11 +1435,28 @@
       const last0 = l.group && localStorage.getItem("clackcast.style." + l.group);
       btn.dataset.id = on ? current.layout : members.some((m) => m.id === last0) ? last0 : l.id;
       btn.addEventListener("click", () => {
+        const isCreate = creatingOverlay;
+        creatingOverlay = false;
         closePicker();
-        if (on) return;
         const last = l.group && localStorage.getItem("clackcast.style." + l.group);
-        useLayout(members.some((m) => m.id === last) ? last : l.id).catch(console.error);
+        const pickId = members.some((m) => m.id === last) ? last : l.id;
+        if (isCreate) addOverlay(pickId).catch(console.error);
+        else if (!on) useLayout(pickId).catch(console.error);
       });
+      if (l.custom) {
+        const del = el("button", { type: "button", className: "layout-del", textContent: "✕", title: `Delete ${l.id}.json` });
+        del.addEventListener("click", (ev) => {
+          ev.stopPropagation();
+          askDeleteLayout(l);
+        });
+        btn.append(del);
+      }
+      if (!$("picker").hidden) {
+        const frame = el("iframe", { className: "layout-thumb", tabIndex: -1, title: "",
+          src: `/overlay?layout=${encodeURIComponent(btn.dataset.id)}&fit&nobadge=1` });
+        frame.setAttribute("aria-hidden", "true");
+        btn.prepend(frame);
+      }
       wrap.append(btn);
     }
   }
@@ -1094,10 +1523,15 @@
       look.append(el("label", { className: "row sub" }, el("span", { textContent: "Background color" }), bg));
     }
 
-    // Key trails: presses flow up out of the keys (on by default in rhythm layouts).
-    if ((!layout?.art || typeof layout?.trails === "boolean") && !st.art) {
+    // Key trails -> #trails-panel
+    const trailsPanel = $("trails-panel");
+    const trailsBox = $("trails");
+    trailsBox.innerHTML = "";
+    const canTrails = (!layout?.art || typeof layout?.trails === "boolean") && !st.art;
+    trailsPanel.hidden = !canTrails;
+    if (canTrails) {
       const on = typeof st.trails === "boolean" ? st.trails : !!layout?.trails;
-      look.append(toggle("Key trails (presses flow up)", on, (v) => {
+      trailsBox.append(toggle("Key trails (presses flow up)", on, (v) => {
         st.trails = v;
         changed();
         renderLook();
@@ -1111,8 +1545,8 @@
           });
           return el("label", { className: "row sub" }, el("span", { textContent: name }), input);
         };
-        look.append(slider("Trail length", "trailLength", 1, 10, 0.5, layout?.trailLength ?? 4));
-        look.append(slider("Trail speed", "trailSpeed", 1, 15, 0.5, 5));
+        trailsBox.append(slider("Trail length", "trailLength", 1, 10, 0.5, layout?.trailLength ?? 4));
+        trailsBox.append(slider("Trail speed", "trailSpeed", 1, 15, 0.5, 5));
         const tDir = el("select", {},
           el("option", { value: "up", textContent: "Up" }),
           el("option", { value: "down", textContent: "Down" }),
@@ -1123,7 +1557,7 @@
           st.trailDir = tDir.value === (layout?.trailDir || "up") ? undefined : tDir.value;
           changed();
         });
-        look.append(el("label", { className: "row sub" }, el("span", { textContent: "Trail direction" }), tDir));
+        trailsBox.append(el("label", { className: "row sub" }, el("span", { textContent: "Trail direction" }), tDir));
         const tShape = el("select", {},
           el("option", { value: "pill", textContent: "Rounded (pill)" }),
           el("option", { value: "bar", textContent: "Flat (bar)" }));
@@ -1132,7 +1566,7 @@
           st.trailShape = tShape.value === (layout?.trailShape || "pill") ? undefined : tShape.value;
           changed({ redraw: false });
         });
-        look.append(el("label", { className: "row sub" }, el("span", { textContent: "Trail shape" }), tShape));
+        trailsBox.append(el("label", { className: "row sub" }, el("span", { textContent: "Trail shape" }), tShape));
         const tc = el("input", { type: "color", value: st.trailColor || st.accent || theme.accent || DEFAULTS.accent });
         tc.addEventListener("input", () => {
           st.trailColor = tc.value;
@@ -1149,7 +1583,7 @@
           });
           tcWrap.append(auto);
         }
-        look.append(el("div", { className: "row sub" }, el("span", { textContent: "Trail color" }), tcWrap));
+        trailsBox.append(el("div", { className: "row sub" }, el("span", { textContent: "Trail color" }), tcWrap));
       }
     }
 
@@ -1168,6 +1602,8 @@
       look.append(el("label", { className: "row" }, el("span", { textContent: "Button labels" }), brand));
     }
 
+    const skinBox = $("skin");
+    skinBox.innerHTML = "";
     const cleanupArt = (oldSrc) => {
       if (!oldSrc || !oldSrc.startsWith("/art/")) return;
       const usedElsewhere = overlays.some((o) => o.id !== current.id && o.style?.art === oldSrc);
@@ -1207,14 +1643,14 @@
       });
       imgControls.append(clearImg);
     }
-    look.append(el("div", { className: "row" }, el("span", { textContent: "Controller image" }), imgControls));
+    skinBox.append(el("div", { className: "row" }, el("span", { textContent: "Controller image" }), imgControls));
 
     const hideRest = el("input", { type: "checkbox", checked: !!st.hideRest });
     hideRest.addEventListener("change", () => {
       st.hideRest = hideRest.checked || undefined;
       changed({ redraw: false });
     });
-    look.append(el("label", { className: "row" }, el("span", { textContent: "Hide unpressed buttons" }), hideRest));
+    skinBox.append(el("label", { className: "row" }, el("span", { textContent: "Hide unpressed buttons" }), hideRest));
 
     if (Object.keys(st).some((k) => st[k] != null) || current.brand) {
       const reset = el("button", { type: "button", className: "link", textContent: "Reset look" });
@@ -1617,6 +2053,7 @@
   }
 
   function handle(e) {
+    if (learn) learnEvent(e);
     if (setup) setupEvent(e);
     else if (capture) captureEvent(e);
     switch (e.t) {
@@ -1692,11 +2129,15 @@
     const info = await getJSON("/api/info");
     $("version").textContent = "v" + info.version;
     if (info.layoutsDir) {
+      if ($("custom-path")) $("custom-path").value = info.layoutsDir;
+      const guideLink = el("button", { type: "button", className: "link", textContent: "How to make one…" });
+      guideLink.addEventListener("click", openCustomGuide);
       $("layouts-dir").innerHTML = "";
       $("layouts-dir").append(
         "Your own layouts: put .json files in ",
         el("code", { textContent: info.layoutsDir }),
-        " (tray menu → Open custom layouts folder).",
+        " (tray menu → Open custom layouts folder) · ",
+        guideLink,
       );
     }
   }

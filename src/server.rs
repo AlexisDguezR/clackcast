@@ -63,8 +63,9 @@ pub async fn serve(
         .route("/tester", get(|| async { asset("tester.html") }))
         .route("/ws", get(ws_handler))
         .route("/api/info", get(info))
-        .route("/api/layouts", get(list_layouts))
-        .route("/api/layouts/{id}", get(get_layout))
+        .route("/api/layouts", get(list_layouts).post(import_layout))
+        .route("/api/layouts/export", post(export_layout))
+        .route("/api/layouts/{id}", get(get_layout).delete(delete_layout))
         .route("/api/overlays", get(list_overlays).post(create_overlay))
         .route(
             "/api/overlays/{id}",
@@ -407,11 +408,14 @@ async fn list_layouts() -> impl IntoResponse {
         .iter()
         .filter_map(|id| {
             let layout = load_layout(id)?;
+            let custom = user_layouts_dir()
+                .is_some_and(|d| d.join(format!("{id}.json")).exists());
             Some(json!({
                 "id": id,
                 "name": layout.get("name").cloned().unwrap_or(json!(id)),
                 "description": layout.get("description").cloned().unwrap_or(json!("")),
                 "order": layout.get("order").cloned().unwrap_or(json!(100)),
+                "custom": custom,
                 // Styles of one picture (e.g. two guitars) share a group.
                 "group": layout.get("group").cloned().unwrap_or(Value::Null),
                 "groupName": layout.get("groupName").cloned().unwrap_or(Value::Null),
@@ -428,4 +432,93 @@ async fn get_layout(Path(id): Path<String>) -> Response {
         Some(layout) => axum::Json(layout).into_response(),
         None => (StatusCode::NOT_FOUND, "layout not found").into_response(),
     }
+}
+
+async fn delete_layout(Path(id): Path<String>) -> Response {
+    if !valid_id(&id) {
+        return (StatusCode::BAD_REQUEST, "invalid layout id").into_response();
+    }
+    if let Some(dir) = user_layouts_dir() {
+        let p = dir.join(format!("{id}.json"));
+        if p.exists() && std::fs::remove_file(&p).is_err() {
+            return (StatusCode::INTERNAL_SERVER_ERROR, "could not delete layout").into_response();
+        }
+    }
+    StatusCode::NO_CONTENT.into_response()
+}
+
+async fn import_layout(headers: HeaderMap, body: Bytes) -> Response {
+    if body.is_empty() || body.len() > 512 * 1024 {
+        return (StatusCode::BAD_REQUEST, "layout file is empty or too large").into_response();
+    }
+    let Ok(val) = serde_json::from_slice::<Value>(&body) else {
+        return (StatusCode::BAD_REQUEST, "not valid JSON").into_response();
+    };
+    if !val.get("items").is_some_and(Value::is_array) {
+        return (StatusCode::BAD_REQUEST, "layout must have an items array").into_response();
+    }
+    let raw_name = headers
+        .get("x-filename")
+        .and_then(|v| v.to_str().ok())
+        .or_else(|| val.get("name").and_then(Value::as_str))
+        .unwrap_or("custom-layout");
+    let stem = raw_name.strip_suffix(".json").unwrap_or(raw_name);
+    let clean: String = stem
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() || c == '-' || c == '_' { c } else { '-' })
+        .take(48)
+        .collect();
+    let id = clean.trim_matches('-');
+    let id = if id.is_empty() { "custom-layout" } else { id };
+    if !valid_id(id) {
+        return (StatusCode::BAD_REQUEST, "invalid layout id").into_response();
+    }
+    let Some(dir) = user_layouts_dir() else {
+        return (StatusCode::INTERNAL_SERVER_ERROR, "no config dir").into_response();
+    };
+    if let Err(e) = std::fs::create_dir_all(&dir) {
+        return (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()).into_response();
+    }
+    let pretty = serde_json::to_string_pretty(&val).unwrap_or_default();
+    let tmp = dir.join(format!(".{id}.json.tmp"));
+    let dst = dir.join(format!("{id}.json"));
+    if std::fs::write(&tmp, pretty).is_err() || std::fs::rename(&tmp, &dst).is_err() {
+        let _ = std::fs::remove_file(&tmp);
+        return (StatusCode::INTERNAL_SERVER_ERROR, "could not save layout").into_response();
+    }
+    (StatusCode::CREATED, Json(json!({ "id": id }))).into_response()
+}
+
+async fn export_layout(headers: HeaderMap, body: Bytes) -> Response {
+    if body.is_empty() || body.len() > 512 * 1024 {
+        return (StatusCode::BAD_REQUEST, "empty or too large").into_response();
+    }
+    let raw_name = headers
+        .get("x-filename")
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("layout.json");
+    let stem = raw_name.strip_suffix(".json").unwrap_or(raw_name);
+    let clean: String = stem
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() || c == '-' || c == '_' { c } else { '-' })
+        .take(48)
+        .collect();
+    let id = clean.trim_matches('-');
+    let id = if id.is_empty() { "layout" } else { id };
+    let Some(dir) = dirs::download_dir().or_else(user_layouts_dir) else {
+        return (StatusCode::INTERNAL_SERVER_ERROR, "no downloads folder").into_response();
+    };
+    if let Err(e) = std::fs::create_dir_all(&dir) {
+        return (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()).into_response();
+    }
+    let mut dst = dir.join(format!("{id}.json"));
+    let mut n = 1;
+    while dst.exists() && n < 100 {
+        dst = dir.join(format!("{id}-{n}.json"));
+        n += 1;
+    }
+    if let Err(e) = std::fs::write(&dst, &body) {
+        return (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()).into_response();
+    }
+    (StatusCode::CREATED, Json(json!({ "path": dst }))).into_response()
 }

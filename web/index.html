@@ -54,14 +54,28 @@
     <aside class="inspector">
       <section class="panel layout-bar">
         <div class="layout-now" id="layout-now"></div>
-        <button type="button" id="layout-change" class="quiet">Change…</button>
+        <div style="display:flex;gap:8px;align-items:center;flex-shrink:0">
+          <input type="file" id="layout-import-file" accept=".json,application/json" hidden>
+          <button type="button" id="layout-export" class="quiet" style="padding:6px 11px;font-size:12.5px">Export</button>
+          <button type="button" id="layout-change" class="quiet">Change…</button>
+        </div>
       </section>
 
       <section class="panel" id="item-panel"></section>
 
       <section class="panel">
-        <h2>Look</h2>
+        <h2>Colors</h2>
         <div class="rows" id="look"></div>
+      </section>
+
+      <section class="panel" id="trails-panel">
+        <h2>Key trails</h2>
+        <div class="rows" id="trails"></div>
+      </section>
+
+      <section class="panel">
+        <h2>Custom skin</h2>
+        <div class="rows" id="skin"></div>
       </section>
 
       <section class="panel">
@@ -85,7 +99,12 @@
     <div class="capture-box picker-box" role="dialog" aria-modal="true" aria-labelledby="picker-title">
       <div class="picker-head">
         <h2 id="picker-title">Pick a layout</h2>
-        <button type="button" class="quiet" id="picker-close">Close</button>
+        <div style="display:flex;gap:8px;align-items:center">
+          <button type="button" class="quiet" id="layout-learn" title="Play for 30s and build a layout from the keys you press">Record 30s</button>
+          <button type="button" class="quiet" id="layout-import">Import .json</button>
+          <button type="button" class="quiet" id="custom-guide">Custom .json guide</button>
+          <button type="button" class="quiet" id="picker-close">Close</button>
+        </div>
       </div>
       <div class="layouts" id="layouts" role="radiogroup" aria-label="Layout"></div>
     </div>
@@ -132,6 +151,55 @@
         <li>Any width and height work: the overlay fits inside. Drag it in OBS to resize.</li>
       </ol>
       <p class="hint" style="margin-top:10px">Changes here show up in OBS right away. Use <strong>+ New overlay</strong> for a second OBS source.</p>
+    </div>
+  </div>
+
+  <div class="capture" id="custom-modal" hidden>
+    <div class="capture-box" style="width:min(560px,calc(100vw - 40px));text-align:left" role="dialog" aria-modal="true" aria-labelledby="custom-title">
+      <div class="picker-head">
+        <h2 id="custom-title">Custom .json layouts</h2>
+        <button type="button" class="quiet" id="custom-close">Close</button>
+      </div>
+      <p class="hint" style="margin-bottom:10px">Drop any <code>.json</code> file into your custom layouts folder (use the tray menu → <strong>Open custom layouts folder</strong>). Using the same filename as a built-in layout overrides it.</p>
+      <div class="url-row" style="margin-bottom:12px">
+        <input id="custom-path" readonly aria-label="Custom layouts folder">
+        <button type="button" id="custom-copy-path" class="quiet">Copy path</button>
+      </div>
+      <pre id="custom-example" style="margin:0 0 10px;padding:10px 12px;border-radius:8px;background:#0e0d14;border:1px solid rgba(255,255,255,0.08);font-size:11.5px;overflow-x:auto;color:#e4dfff">{
+  "name": "My layout",
+  "unit": 64,
+  "gap": 6,
+  "trails": true,
+  "items": [
+    { "label": "Z", "bind": "key:KeyZ", "x": 0, "y": 0 },
+    { "label": "X", "bind": "key:KeyX", "x": 1, "y": 0, "shape": "round", "color": "#19dff0" },
+    { "type": "kps", "label": "KPS", "x": 0, "y": 1.1, "w": 2, "h": 0.55 }
+  ]
+}</pre>
+      <p class="hint small">Binds: <code>key:KeyZ</code>, <code>mouse:left</code>, <code>pad:south</code>, <code>axis:righty&gt;0.7</code>, <code>jbtn:3</code>. Or pick <strong>Custom keys</strong> in the layout picker to build one visually without JSON!</p>
+    </div>
+  </div>
+
+  <div class="capture" id="learn-modal" hidden>
+    <div class="capture-box" style="width:min(480px,calc(100vw - 40px));text-align:center" role="dialog" aria-modal="true" aria-labelledby="learn-title">
+      <h2 id="learn-title">Learn mode — <span id="learn-sec">30</span>s</h2>
+      <p class="hint">Play normally! Every key, mouse button, or controller button you press will be added to a new layout.</p>
+      <div class="log" id="learn-chips" style="margin:12px 0;justify-content:center;min-height:40px"><span class="empty">Waiting for input…</span></div>
+      <div style="display:flex;gap:8px;justify-content:center">
+        <button type="button" id="learn-finish">Build layout now</button>
+        <button type="button" id="learn-cancel" class="quiet">Cancel (Esc)</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="capture" id="del-layout-modal" hidden>
+    <div class="capture-box" style="width:min(420px,calc(100vw - 40px));text-align:center" role="dialog" aria-modal="true" aria-labelledby="del-layout-title">
+      <h2 id="del-layout-title">Delete custom layout?</h2>
+      <p class="hint" id="del-layout-msg" style="margin:8px 0 16px"></p>
+      <div style="display:flex;gap:8px;justify-content:center">
+        <button type="button" id="del-layout-confirm" class="quiet danger">Delete</button>
+        <button type="button" id="del-layout-cancel" class="quiet">Cancel</button>
+      </div>
     </div>
   </div>
 
