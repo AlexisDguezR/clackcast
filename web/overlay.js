@@ -393,8 +393,10 @@
           const ax = a.x || 0, ay = a.y || 0, aw = a.w || 1, ah = a.h || 1;
           const bx = b.x || 0, by = b.y || 0, bw = b.w || 1, bh = b.h || 1;
           const aAboveB = ay + ah <= by + 0.01;
+          const bAboveA = by + bh <= ay + 0.01;
           const aFarX = isIsoLeft ? ax >= bx + bw - 0.01 : ax + aw <= bx + 0.01;
-          if (aAboveB || aFarX) {
+          const bFarX = isIsoLeft ? bx >= ax + aw - 0.01 : bx + bw <= ax + 0.01;
+          if ((aAboveB && !bFarX) || (aFarX && !bAboveA)) {
             adj[i].push(j);
             deg[j]++;
           }
