@@ -537,6 +537,7 @@ html, body {
 
 /* Key trails (rhythm games): bars flowing up out of the keys, behind them. */
 .trails { position: absolute; left: 0; top: 0; pointer-events: none; }
+.board.style-iso-l .trails, .board.style-iso-r .trails { z-index: 2; }
 
 /* Flipped (left-handed) guitar: the whammy grows from and tips at the other end. */
 .flipped .shape-whammy .fill { transform-origin: right center; }
