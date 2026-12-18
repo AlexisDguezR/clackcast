@@ -92,7 +92,7 @@ fn show_settings(app: &AppHandle, url: &str) {
         let built = WebviewWindowBuilder::new(&app, WINDOW, WebviewUrl::External(parsed))
             .title("Clackcast")
             .inner_size(1180.0, 820.0)
-            .min_inner_size(720.0, 520.0)
+            .min_inner_size(900.0, 620.0)
             .background_color(tauri::window::Color(15, 13, 21, 255))
             .focused(true)
             .build();

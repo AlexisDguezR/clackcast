@@ -95,10 +95,10 @@ code {
 
 main {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 330px;
+  /* Uses the whole window: the preview takes the extra width, the side panel grows a little. */
+  grid-template-columns: minmax(0, 1fr) clamp(320px, 24vw, 420px);
   gap: 24px;
   padding: 20px 32px 48px;
-  max-width: 1500px;
 }
 @media (max-width: 960px) {
   main { grid-template-columns: 1fr; }
@@ -156,7 +156,7 @@ main {
 /* ---------- preview ---------- */
 
 .stage {
-  height: clamp(240px, 42vh, 440px);
+  height: clamp(240px, 50vh, 820px);
   border-radius: var(--radius);
   border: 1px solid var(--line);
   overflow: hidden;
