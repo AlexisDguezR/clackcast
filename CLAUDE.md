@@ -46,7 +46,7 @@ src/input/keyboard_macos.rs    CGEventTap, listen-only. Needs Input Monitoring p
 src/input/keyboard_windows.rs  Raw Input (RIDEV_INPUTSINK) on a message-only window. Deliberately NOT SetWindowsHookEx (hooks can add lag).
 web/                   overlay.html/js/css (what OBS shows), index.html + settings.js/css (settings window), layouts/*.json (built-in layouts).
                        Settings window = overlay tabs (+ New overlay), clickable preview (`/overlay?o=<id>&edit=1`, talks to the page
-                       by postMessage: pick/select/config), panels: Selected key (label, rebind by pressing, show/hide), Shows (layout),
+                       by postMessage: pick/select/config), panels: Selected key (label, rebind by pressing, show/hide), Layout (current one + "Change layout…" picker dialog #picker),
                        Look, Counters. Edits go to the preview at once and are PUT 250 ms later.
                        Multi-select: drag on an empty spot = selection box (pickMany), shift/⌘/Ctrl-click toggles (pick add:true);
                        dragging a selected key moves the group ({clackcast:"move", index, moves:[{index,x,y}]}); "select" carries indices.

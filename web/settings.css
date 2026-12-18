@@ -438,3 +438,13 @@ select {
 .bind-rows .chip { justify-self: start; }
 
 .group-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+
+/* ---------- layout picker ---------- */
+
+.layout-now { display: flex; flex-direction: column; gap: 2px; margin-bottom: 10px; }
+.layout-now span { color: var(--muted); font-size: 12.5px; line-height: 1.35; }
+#layout-change { width: 100%; }
+.picker-box { width: min(760px, calc(100vw - 40px)); max-height: calc(100vh - 60px); display: flex; flex-direction: column; }
+.picker-head { width: 100%; text-align: left; display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.picker-head h2 { margin: 0; }
+.picker-box .layouts { width: 100%; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; overflow-y: auto; }

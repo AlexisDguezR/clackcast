@@ -71,8 +71,9 @@
       <section class="panel" id="item-panel"></section>
 
       <section class="panel">
-        <h2>Shows</h2>
-        <div class="layouts" id="layouts" role="radiogroup" aria-label="Layout"></div>
+        <h2>Layout</h2>
+        <div class="layout-now" id="layout-now"></div>
+        <button type="button" id="layout-change">Change layout…</button>
       </section>
 
       <section class="panel">
@@ -94,6 +95,16 @@
       <h2 id="capture-title">Press the new key</h2>
       <p class="hint">Any key, mouse button, controller button, fret or pad.</p>
       <button type="button" class="quiet" id="capture-cancel">Cancel (Esc)</button>
+    </div>
+  </div>
+
+  <div class="capture" id="picker" hidden>
+    <div class="capture-box picker-box" role="dialog" aria-modal="true" aria-labelledby="picker-title">
+      <div class="picker-head">
+        <h2 id="picker-title">Pick a layout</h2>
+        <button type="button" class="quiet" id="picker-close">Close</button>
+      </div>
+      <div class="layouts" id="layouts" role="radiogroup" aria-label="Layout"></div>
     </div>
   </div>
 

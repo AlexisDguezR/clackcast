@@ -510,7 +510,25 @@
 
   // Styles of one picture (the two guitars) show as one choice; the style is
   // picked in Look.
+  function openPicker() {
+    $("picker").hidden = false;
+    ($("layouts").querySelector(".on") || $("layouts").firstChild)?.focus();
+  }
+  function closePicker() {
+    $("picker").hidden = true;
+    $("layout-change").focus();
+  }
+  $("layout-change").addEventListener("click", openPicker);
+  $("picker-close").addEventListener("click", closePicker);
+  $("picker").addEventListener("click", (ev) => { if (ev.target === $("picker")) closePicker(); });
+  $("picker").addEventListener("keydown", (ev) => { if (ev.key === "Escape") closePicker(); });
+
   function renderLayouts() {
+    // The one in use, shown in the side panel.
+    const now = layouts.find((l) => l.id === current.layout);
+    $("layout-now").replaceChildren(
+      el("strong", { textContent: now ? now.groupName || now.name : current.layout }),
+      el("span", { textContent: now?.group ? `${now.variant || ""} · change the style in Look` : now?.description || "" }));
     const wrap = $("layouts");
     wrap.innerHTML = "";
     const seen = new Set();
@@ -523,6 +541,7 @@
         el("strong", { textContent: l.groupName || l.name }),
         el("span", { textContent: l.group ? `${l.description} ${members.length} styles: pick one in Look.` : l.description }));
       btn.addEventListener("click", () => {
+        closePicker();
         if (on) return;
         const last = l.group && localStorage.getItem("clackcast.style." + l.group);
         useLayout(members.some((m) => m.id === last) ? last : l.id).catch(console.error);
