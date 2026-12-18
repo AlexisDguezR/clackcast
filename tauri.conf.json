@@ -14,7 +14,11 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["nsis", "app", "dmg"],
+    "targets": [
+      "nsis",
+      "app",
+      "dmg"
+    ],
     "publisher": "Clackcast",
     "category": "Utility",
     "shortDescription": "Input overlay for streamers",
@@ -32,7 +36,14 @@
     "windows": {
       "nsis": {
         "installerIcon": "icons/icon.ico",
-        "installMode": "currentUser"
+        "sidebarImage": "windows/sidebar.bmp",
+        "headerImage": "windows/header.bmp",
+        "installMode": "both",
+        "languages": [
+          "English",
+          "SpanishInternational"
+        ],
+        "displayLanguageSelector": true
       }
     }
   }
