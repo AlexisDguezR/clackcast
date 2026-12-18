@@ -270,6 +270,34 @@ button.link:hover { color: var(--text); }
   background: none;
   cursor: pointer;
 }
+.color-ctrl {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.color-ctrl input[type="color"] {
+  width: 36px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: none;
+  cursor: pointer;
+}
+.color-ctrl input.color-hex {
+  width: 78px;
+  height: 28px;
+  padding: 0 7px;
+  font: 12.5px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+}
+.color-ctrl input.color-hex:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
 select {
   font: 13.5px var(--font);
   color: var(--text);

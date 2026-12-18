@@ -834,14 +834,23 @@
         panel.append(field(t("item.lightsUpWith"), el("div", { className: "bind-row" }, chips, change)));
       }
       const baseColor = typeof base.color === "string" ? base.color : (base.color?.default || base.color?.xbox || "");
-      const kc = el("input", { id: "item-color", type: "color", value: ed.color || baseColor || style().accent || layout?.theme?.accent || DEFAULTS.accent });
-      kc.addEventListener("input", () => setEdit(selected, { color: kc.value }));
-      const kcWrap = el("span", { style: "display:flex;gap:8px;align-items:center" }, kc);
-      if (ed.color) {
+      const kcWrap = el("span", { style: "display:flex;gap:8px;align-items:center" });
+      const addReset = () => {
+        if (kcWrap.querySelector(".link")) return;
         const kcReset = el("button", { type: "button", className: "link", textContent: t("item.reset") });
         kcReset.addEventListener("click", () => setEdit(selected, { color: null }));
         kcWrap.append(kcReset);
-      }
+      };
+      const kc = colorControl(
+        ed.color || baseColor || style().accent || layout?.theme?.accent || DEFAULTS.accent,
+        (val) => {
+          setEdit(selected, { color: val }, { redraw: false });
+          addReset();
+        },
+        { id: "item-color" },
+      );
+      kcWrap.append(kc);
+      if (ed.color) addReset();
       panel.append(field(t("item.keyColor"), kcWrap));
       const shapeSel = el("select", {},
         el("option", { value: "", textContent: t("item.shapeDefault") }),
@@ -1485,13 +1494,58 @@
     }
   }
 
+  function parseHex(str) {
+    const m = String(str || "").trim().match(/^#?([0-9a-fA-F]{6})$/);
+    return m ? "#" + m[1].toLowerCase() : null;
+  }
+
+  function parseHexShort(str) {
+    const m = String(str || "").trim().match(/^#?([0-9a-fA-F]{3})$/);
+    if (!m) return null;
+    const [r, g, b] = m[1].toLowerCase();
+    return `#${r}${r}${g}${g}${b}${b}`;
+  }
+
+  function colorControl(value, onChange, { id } = {}) {
+    const picker = el("input", { ...(id ? { id } : {}), type: "color", value: value || "#000000" });
+    const hex = el("input", {
+      type: "text",
+      className: "color-hex",
+      value: picker.value,
+      maxLength: 7,
+      spellcheck: false,
+      ariaLabel: "Hex color",
+    });
+    picker.addEventListener("input", () => {
+      hex.value = picker.value;
+      onChange(picker.value);
+    });
+    hex.addEventListener("input", () => {
+      const parsed = parseHex(hex.value);
+      if (parsed) {
+        picker.value = parsed;
+        onChange(parsed);
+      }
+    });
+    hex.addEventListener("change", () => {
+      const parsed = parseHex(hex.value) || parseHexShort(hex.value);
+      if (parsed) {
+        picker.value = parsed;
+        hex.value = parsed;
+        onChange(parsed);
+      } else {
+        hex.value = picker.value;
+      }
+    });
+    return el("span", { className: "color-ctrl" }, picker, hex);
+  }
+
   function colorRow(name, key, fallback) {
-    const input = el("input", { type: "color", value: style()[key] || fallback });
-    input.addEventListener("input", () => {
-      style()[key] = input.value;
+    const ctrl = colorControl(style()[key] || fallback, (val) => {
+      style()[key] = val;
       changed({ redraw: false });
     });
-    return el("label", { className: "row" }, el("span", { textContent: name }), input);
+    return el("label", { className: "row" }, el("span", { textContent: name }), ctrl);
   }
 
   function renderLook() {
@@ -1543,9 +1597,8 @@
     });
     look.append(el("label", { className: "row" }, el("span", { textContent: t("look.background") }), bgMode));
     if (st.bg) {
-      const bg = el("input", { type: "color", value: st.bg });
-      bg.addEventListener("input", () => {
-        st.bg = st.lastBg = bg.value;
+      const bg = colorControl(st.bg, (val) => {
+        st.bg = st.lastBg = val;
         changed({ redraw: false });
       });
       look.append(el("label", { className: "row sub" }, el("span", { textContent: t("look.bgPick") }), bg));
@@ -1595,14 +1648,9 @@
           changed({ redraw: false });
         });
         trailsBox.append(el("label", { className: "row sub" }, el("span", { textContent: t("trails.shape") }), tShape));
-        const tc = el("input", { type: "color", value: st.trailColor || st.accent || theme.accent || DEFAULTS.accent });
-        tc.addEventListener("input", () => {
-          st.trailColor = tc.value;
-          changed({ redraw: false });
-          if (!tcWrap.querySelector(".link")) renderLook();
-        });
-        const tcWrap = el("span", { style: "display:flex;gap:8px;align-items:center" }, tc);
-        if (st.trailColor) {
+        const tcWrap = el("span", { style: "display:flex;gap:8px;align-items:center" });
+        const addAuto = () => {
+          if (tcWrap.querySelector(".link")) return;
           const auto = el("button", { type: "button", className: "link", textContent: t("trails.matchKey") });
           auto.addEventListener("click", () => {
             delete st.trailColor;
@@ -1610,7 +1658,14 @@
             renderLook();
           });
           tcWrap.append(auto);
-        }
+        };
+        const tc = colorControl(st.trailColor || st.accent || theme.accent || DEFAULTS.accent, (val) => {
+          st.trailColor = val;
+          changed({ redraw: false });
+          addAuto();
+        });
+        tcWrap.append(tc);
+        if (st.trailColor) addAuto();
         trailsBox.append(el("div", { className: "row sub" }, el("span", { textContent: t("trails.color") }), tcWrap));
       }
     }
