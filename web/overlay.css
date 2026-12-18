@@ -295,7 +295,6 @@ html, body {
 }
 .board.style-pixel .item:not(.stat):not(.stick):not(.bar):not([class*="shape-mouse-"]) {
   border: 2px solid #000000;
-  font-family: "Courier New", Consolas, monospace;
   box-shadow:
     inset 2px 2px 0 rgba(255, 255, 255, 0.32),
     inset -2px -2px 0 rgba(0, 0, 0, 0.45),
@@ -417,9 +416,6 @@ html, body {
   stroke: #000000;
   stroke-width: 2.6px;
   filter: none;
-}
-.board.style-pixel .iso-txt {
-  font-family: "Courier New", Consolas, monospace;
 }
 
 /* Meters: triggers, whammy */
