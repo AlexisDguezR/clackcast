@@ -48,6 +48,9 @@ web/                   overlay.html/js/css (what OBS shows), index.html + settin
                        Settings window = overlay tabs (+ New overlay), clickable preview (`/overlay?o=<id>&edit=1`, talks to the page
                        by postMessage: pick/select/config), panels: Selected key (label, rebind by pressing, show/hide), Shows (layout),
                        Look, Counters. Edits go to the preview at once and are PUT 250 ms later.
+                       Multi-select: drag on an empty spot = selection box (pickMany), shift/⌘/Ctrl-click toggles (pick add:true);
+                       dragging a selected key moves the group ({clackcast:"move", index, moves:[{index,x,y}]}); "select" carries indices.
+                       Several picked = group panel (show/hide, remove added keys, undo changes).
                        Controllers list: "Set up buttons" on guitars and unknown devices opens a press-each-part dialog
                        (GUITAR_STEPS in settings.js: frets, strum, whammy, star power, start; axes need a push-and-release).
                        Test it without hardware: wrap window.WebSocket in an init script and call __ws.onmessage with fake events.

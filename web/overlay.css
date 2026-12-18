@@ -354,3 +354,13 @@ html, body {
 /* Flipped (left-handed) guitar: the whammy grows from and tips at the other end. */
 .flipped .shape-whammy .fill { transform-origin: right center; }
 .flipped .shape-whammy::after { right: auto; left: -4%; }
+
+/* Settings preview: drag-to-select box */
+.select-box {
+  position: fixed;
+  border: 1.5px solid rgba(255, 255, 255, 0.85);
+  background: rgba(194, 107, 255, 0.16);
+  border-radius: 4px;
+  pointer-events: none;
+  z-index: 20;
+}

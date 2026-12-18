@@ -14,7 +14,8 @@
   let layouts = [];          // [{id, name, description}]
   const layoutCache = new Map();
   let layout = null;         // current overlay's layout
-  let selected = -1;         // picked item index
+  let selected = -1;         // picked item index (when exactly one is picked)
+  let selection = [];        // every picked item (drag-to-select, shift-click)
   let capture = null;        // {resolve} while waiting for a key press
 
   function el(tag, props = {}, ...children) {
@@ -44,6 +45,11 @@
   function edits() {
     current.edits ??= {};
     return (current.edits[current.layout] ??= {});
+  }
+  // The edits of one item, created when missing (for changing in place).
+  function edit(i) {
+    const all = edits();
+    return (all[i] ??= {});
   }
   function editOf(i) {
     return current.edits?.[current.layout]?.[i] || {};
@@ -131,6 +137,7 @@
     }
     if (!list.length) delete current.added[current.layout];
     selected = -1;
+    selection = [];
     changed();
     select(-1);
   }
@@ -184,6 +191,7 @@
     localStorage.setItem("clackcast.overlay", id);
     layout = await getLayout(current.layout);
     selected = -1;
+    selection = [];
     const url = `${location.origin}/overlay?o=${id}`;
     $("ov-url").value = url;
     $("ov-name").value = current.name;
@@ -255,21 +263,83 @@
 
   addEventListener("message", (ev) => {
     if (ev.origin !== location.origin) return;
-    if (ev.data?.clackcast === "pick") {
-      select(ev.data.index);
-    } else if (ev.data?.clackcast === "move") {
-      const ed = edit(ev.data.index);
-      ed.x = ev.data.x;
-      ed.y = ev.data.y;
+    const d = ev.data;
+    if (d?.clackcast === "pick") {
+      if (d.add && d.index >= 0) {
+        const has = selection.includes(d.index);
+        select(has ? selection.filter((i) => i !== d.index) : [...selection, d.index]);
+      } else select(d.index);
+    } else if (d?.clackcast === "pickMany") {
+      const ids = (d.indices || []).filter(Number.isInteger);
+      select(d.add ? [...new Set([...selection, ...ids])] : ids);
+    } else if (d?.clackcast === "move") {
+      for (const m of d.moves || [d]) {
+        const ed = edit(m.index);
+        ed.x = m.x;
+        ed.y = m.y;
+      }
       changed({ redraw: false });
-      select(ev.data.index);
+      // Dragging a key that wasn't picked picks it; dragging a group keeps the group.
+      if (!selection.includes(d.index)) select(d.index);
+      else renderItemPanel();
     }
   });
 
+  // index = one item (-1 = none), or a list of items.
   function select(index) {
-    selected = index;
-    $("preview").contentWindow?.postMessage({ clackcast: "select", index }, location.origin);
+    selection = Array.isArray(index) ? index : index >= 0 ? [index] : [];
+    selected = selection.length === 1 ? selection[0] : -1;
+    $("preview").contentWindow?.postMessage({ clackcast: "select", index: selected, indices: selection }, location.origin);
     renderItemPanel();
+  }
+
+  // Several keys picked: change them together.
+  function renderGroupPanel(panel) {
+    const all = allItems();
+    const picked = selection.filter((i) => all[i]);
+    const own = picked.filter((i) => !isAdded(i));
+    const mine = picked.filter((i) => isAdded(i));
+    panel.append(
+      el("div", { className: "item-head" },
+        el("h2", { textContent: `${picked.length} keys selected` }),
+        el("span", { className: "tag", textContent: "Group" })),
+      el("p", { className: "hint", textContent: "Drag any of them to move them all. Shift-click a key to add or drop it." }),
+    );
+    if (own.length) {
+      const allHidden = own.every((i) => editOf(i).hidden);
+      panel.append(toggle("Show on the overlay", !allHidden, (on) => {
+        for (const i of own) {
+          const ed = edit(i);
+          if (on) delete ed.hidden; else ed.hidden = true;
+          if (!Object.keys(ed).length) delete edits()[i];
+        }
+        changed();
+      }));
+    }
+    const actions = el("div", { className: "group-actions" });
+    if (mine.length) {
+      const remove = el("button", { type: "button", className: "quiet",
+        textContent: mine.length === 1 ? "Remove the added key" : `Remove the ${mine.length} added keys` });
+      remove.addEventListener("click", () => {
+        // Highest first, so the earlier positions stay put.
+        for (const i of [...mine].sort((a, b) => b - a)) removeKey(i);
+        select(-1);
+      });
+      actions.append(remove);
+    }
+    const clear = el("button", { type: "button", className: "quiet", textContent: "Clear selection" });
+    clear.addEventListener("click", () => select(-1));
+    actions.append(clear);
+    panel.append(actions);
+    if (picked.some((i) => Object.keys(editOf(i)).length)) {
+      const reset = el("button", { type: "button", className: "link", textContent: "Undo my changes to these keys" });
+      reset.addEventListener("click", () => {
+        for (const i of picked) delete edits()[i];
+        changed();
+      });
+      panel.append(reset);
+    }
+    panel.append(addKeyButton());
   }
 
   // ---------- panels ----------
@@ -318,11 +388,12 @@
   function renderItemPanel() {
     const panel = $("item-panel");
     panel.innerHTML = "";
+    if (selection.length > 1) return renderGroupPanel(panel);
     const base = allItems()[selected];
     if (!base) {
       panel.append(
         el("h2", { textContent: "Selected key" }),
-        el("p", { className: "hint", textContent: "Click a key in the preview to rename it, change which key it listens to, or hide it. Drag keys to move them." }),
+        el("p", { className: "hint", textContent: "Click a key in the preview to rename it, change which key it listens to, or hide it. Drag keys to move them. Drag on an empty spot to pick several at once." }),
         addKeyButton(),
       );
       return;
@@ -431,6 +502,7 @@
     layout = await getLayout(id);
     current.layout = id;
     selected = -1;
+    selection = [];
     const entry = layouts.find((l) => l.id === id);
     if (entry?.group) localStorage.setItem("clackcast.style." + entry.group, id);
     changed();
@@ -558,6 +630,14 @@
       look.append(el("label", { className: "row" }, el("span", { textContent: "Button labels" }), brand));
     }
 
+    const cleanupArt = (oldSrc) => {
+      if (!oldSrc || !oldSrc.startsWith("/art/")) return;
+      const usedElsewhere = overlays.some((o) => o.id !== current.id && o.style?.art === oldSrc);
+      if (!usedElsewhere) {
+        fetch("/api/art/" + encodeURIComponent(oldSrc.slice(5)), { method: "DELETE" }).catch(() => {});
+      }
+    };
+
     const fileInput = el("input", { type: "file", accept: ".png,.webp,.jpg,.jpeg,.svg", hidden: true });
     fileInput.addEventListener("change", async () => {
       const file = fileInput.files?.[0];
@@ -569,7 +649,9 @@
       });
       if (res.ok) {
         const data = await res.json();
+        const prev = st.art;
         st.art = data.src;
+        if (prev && prev !== st.art) cleanupArt(prev);
         changed();
       }
       fileInput.value = "";
@@ -580,7 +662,9 @@
     if (st.art) {
       const clearImg = el("button", { type: "button", className: "link", textContent: "Clear" });
       clearImg.addEventListener("click", () => {
+        const prev = st.art;
         delete st.art;
+        cleanupArt(prev);
         changed();
       });
       imgControls.append(clearImg);
@@ -597,8 +681,10 @@
     if (Object.keys(st).some((k) => st[k] != null) || current.brand) {
       const reset = el("button", { type: "button", className: "link", textContent: "Reset look" });
       reset.addEventListener("click", () => {
+        const prev = st.art;
         current.style = {};
         delete current.brand;
+        cleanupArt(prev);
         changed();
       });
       look.append(reset);
@@ -718,7 +804,17 @@
     { to: "pad:start", name: "Start", glyph: "+", accept: "button", hint: "The start / pause button." },
   ];
 
-  let setup = null; // { device, key, steps, i, picks: [], axes: Map, busy }
+  const DRUM_STEPS = [
+    { to: "pad:east", name: "Red pad", color: "#ff3b3b", accept: "button", hint: "Hit the red drum pad once." },
+    { to: "pad:north", name: "Yellow pad / hi-hat", color: "#ffd32a", accept: "button", hint: "Hit the yellow pad once." },
+    { to: "pad:west", name: "Blue pad", color: "#2f8cff", accept: "button", hint: "Hit the blue pad once." },
+    { to: "pad:south", name: "Green pad", color: "#2fd35a", accept: "button", hint: "Hit the green pad once." },
+    { to: "pad:rightshoulder", name: "Orange cymbal", color: "#ff8a1f", accept: "button", hint: "Hit the orange cymbal once." },
+    { to: "pad:leftshoulder", name: "Kick pedal", color: "#ff8a1f", accept: "either", hint: "Press the kick pedal once." },
+    { to: "pad:start", name: "Start", glyph: "+", accept: "button", hint: "The start / pause button." },
+  ];
+
+  let setup = null; // { device, key, steps, i, picks: [], axes: Map, busy, testing }
 
   function rawName(key) {
     const [kind, a, b] = key.split(":");
@@ -732,7 +828,8 @@
 
   function openSetup(device) {
     const key = ClackMap.deviceKey(device);
-    setup = { device, key, steps: GUITAR_STEPS, i: 0, picks: [], axes: new Map(), busy: false };
+    const steps = device.kind === "drums" ? DRUM_STEPS : GUITAR_STEPS;
+    setup = { device, key, steps, i: 0, picks: [], axes: new Map(), busy: false, testing: false };
     $("setup-device").textContent = device.name;
     $("setup").hidden = false;
     showStep();
@@ -754,6 +851,7 @@
     $("setup-got").className = "setup-got";
     $("setup-summary").hidden = !done;
     $("setup-swatch").hidden = done;
+    $("setup-skip").textContent = "Skip";
     $("setup-skip").hidden = done;
     $("setup-save").hidden = !done;
     $("setup-back").disabled = i === 0;
@@ -797,6 +895,22 @@
 
   function setupEvent(e) {
     if (!setup || setup.busy || e.id !== setup.device.id) return;
+    if (setup.testing) {
+      for (const r of ClackMap.translate(e, setup.device)) {
+        const active = r.v === undefined ? r.down : Math.abs(r.v) > 0.35;
+        if (!active) continue;
+        const st = setup.steps.find((s) => s.to === r.key);
+        if (!st) continue;
+        const sw = $("setup-swatch");
+        sw.style.setProperty("--c", st.color || "var(--accent)");
+        sw.textContent = st.glyph || "";
+        sw.classList.add("got");
+        $("setup-got").textContent = st.name;
+        clearTimeout(setup.testTimer);
+        setup.testTimer = setTimeout(() => sw.classList.remove("got"), 220);
+      }
+      return;
+    }
     const st = setup.steps[setup.i];
     if (!st) return;
     for (const r of ClackMap.raw(e)) {
@@ -849,14 +963,27 @@
     const res = await fetch("/api/mappings/" + encodeURIComponent(setup.key), {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name: setup.device.name, kind: "guitar", map }),
+      body: JSON.stringify({ name: setup.device.name, kind: setup.device.kind === "drums" ? "drums" : "guitar", map }),
     });
     if (!res.ok) {
       $("setup-got").textContent = "Could not save: " + (await res.text());
       $("setup-got").className = "setup-got warn";
       return;
     }
-    closeSetup();
+    setup.testing = true;
+    $("setup-summary").hidden = true;
+    $("setup-save").hidden = true;
+    $("setup-swatch").hidden = false;
+    $("setup-swatch").className = "setup-swatch";
+    $("setup-swatch").style.setProperty("--c", "var(--accent)");
+    $("setup-swatch").textContent = "✓";
+    $("setup-title").textContent = "Test your buttons";
+    $("setup-hint").textContent = "Saved! Press any button or pad to verify it lights up.";
+    $("setup-got").textContent = "";
+    $("setup-got").className = "setup-got";
+    $("setup-skip").textContent = "Done";
+    $("setup-skip").hidden = false;
+    $("setup-skip").focus();
     showNotice("Buttons saved");
   }
 
@@ -868,12 +995,14 @@
   $("setup-back").addEventListener("click", () => {
     if (!setup || setup.i === 0) return;
     setup.busy = false;
+    setup.testing = false;
     setup.i--;
     setup.picks[setup.i] = undefined;
     showStep();
   });
   $("setup-skip").addEventListener("click", () => {
     if (!setup || setup.busy) return;
+    if (setup.testing) return closeSetup();
     setup.picks[setup.i] = null;
     setup.i++;
     showStep();
@@ -915,8 +1044,8 @@
       const saved = ClackMap.setupFor(d);
       if (!d.mapped && !saved) meta.push("raw buttons");
       const li = el("li", {}, el("span", { className: "name", textContent: d.name }), el("span", { className: "meta", textContent: meta.join(" · ") }));
-      // Guitars, and controllers SDL doesn't know (often a guitar through an adapter).
-      if (d.kind === "guitar" || !d.mapped || saved) {
+      // Guitars, drums, and controllers SDL doesn't know (often through an adapter).
+      if (d.kind === "guitar" || d.kind === "drums" || !d.mapped || saved) {
         const actions = el("div", { className: "device-actions" });
         const go = el("button", { type: "button", className: "quiet", textContent: saved ? "Redo setup" : "Set up buttons" });
         go.addEventListener("click", () => openSetup(d));

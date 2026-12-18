@@ -23,6 +23,7 @@
   const board = document.getElementById("board");
   let config = null;            // the user's overlay (?o=), null for plain layouts
   let selected = -1;            // item picked in the settings preview
+  let selection = new Set();     // all picked items (drag-to-select, shift-click)
   let boardW = 0, boardH = 0;
   let themeKeys = [];            // CSS variables the current theme set
 
@@ -225,11 +226,16 @@
     const customArt = config?.style?.art;
     let art = null;
     if (customArt && /^\/art\/[\w.-]+$/.test(customArt)) {
-      art = layout.art
-        ? { ...layout.art, src: customArt }
-        : { src: customArt, x: minX === Infinity ? 0 : minX, y: minY === Infinity ? 0 : minY,
-            w: Math.max(1, maxX - (minX === Infinity ? 0 : minX)),
-            h: Math.max(1, maxY - (minY === Infinity ? 0 : minY)) };
+      if (layout.art) {
+        art = { ...layout.art, src: customArt };
+      } else {
+        const ax = minX === Infinity ? 0 : minX;
+        const ay = minY === Infinity ? 0 : minY;
+        const aw = Math.max(4, maxX - ax);
+        const ratio = artRatioCache.get(customArt);
+        const ah = ratio ? aw * ratio : Math.max(2, maxY - ay);
+        art = { src: customArt, x: ax, y: ay, w: aw, h: ah };
+      }
     } else if (layout.art && layout.artSvg) {
       art = layout.art;
     }
@@ -289,6 +295,14 @@
         const img = document.createElement("img");
         img.src = art.src;
         img.draggable = false;
+        if (!layout.art && !artRatioCache.has(art.src)) {
+          img.addEventListener("load", () => {
+            if (img.naturalWidth && img.naturalHeight) {
+              artRatioCache.set(art.src, img.naturalHeight / img.naturalWidth);
+              render();
+            }
+          });
+        }
         a.appendChild(img);
       }
       board.appendChild(a);
@@ -329,16 +343,19 @@
       if (hidden) el.classList.add("ghost");
       if (editing) {
         el.classList.add("pickable");
-        if (index === selected) el.classList.add("selected");
+        if (index === selected || selection.has(index)) el.classList.add("selected");
         let moved = false;
         el.addEventListener("pointerdown", (ev) => {
           if (ev.button !== 0) return;
           ev.stopPropagation();
           moved = false;
           const sx = ev.clientX, sy = ev.clientY;
-          const origX = item.x || 0, origY = item.y || 0;
           const boardScale = (fit && boardW && innerWidth && innerHeight)
             ? Math.min(innerWidth / boardW, innerHeight / boardH) : scale;
+          // Dragging one of several selected keys moves them all.
+          const group = (selection.size > 1 && selection.has(index) ? views.filter((v) => selection.has(v.index)) : [])
+            .map((v) => ({ v, x: v.item.x || 0, y: v.item.y || 0 }));
+          if (!group.length) group.push({ v: { index, item, el }, x: item.x || 0, y: item.y || 0 });
           el.setPointerCapture(ev.pointerId);
           el.classList.add("dragging");
           const onMove = (mv) => {
@@ -346,8 +363,10 @@
             const dy = (mv.clientY - sy) / (unit * boardScale);
             if (!moved && Math.hypot(mv.clientX - sx, mv.clientY - sy) > 3) moved = true;
             if (!moved) return;
-            el.style.left = PAD + (origX + dx - minX) * unit + gap / 2 + "px";
-            el.style.top = PAD + (origY + dy - minY) * unit + gap / 2 + "px";
+            for (const g of group) {
+              g.v.el.style.left = PAD + (g.x + dx - minX) * unit + gap / 2 + "px";
+              g.v.el.style.top = PAD + (g.y + dy - minY) * unit + gap / 2 + "px";
+            }
           };
           const onUp = (up) => {
             el.classList.remove("dragging");
@@ -357,13 +376,15 @@
             if (!moved) return;
             const dx = (up.clientX - sx) / (unit * boardScale);
             const dy = (up.clientY - sy) / (unit * boardScale);
-            // Saved positions are always unflipped.
-            let nx = origX + dx;
-            if (flip && item.flipShift !== undefined) nx -= item.flipShift;
-            else if (flip && item.mirror !== false) nx = mirrorX(nx, item.w || 1);
-            nx = Math.round(nx * 50) / 50;
-            const ny = Math.round((origY + dy) * 50) / 50;
-            parent.postMessage({ clackcast: "move", index, x: nx, y: ny }, location.origin);
+            const moves = group.map((g) => {
+              const it = g.v.item;
+              // Saved positions are always unflipped.
+              let nx = g.x + dx;
+              if (flip && it.flipShift !== undefined) nx -= it.flipShift;
+              else if (flip && it.mirror !== false) nx = mirrorX(nx, it.w || 1);
+              return { index: g.v.index, x: Math.round(nx * 50) / 50, y: Math.round((g.y + dy) * 50) / 50 };
+            });
+            parent.postMessage({ clackcast: "move", index, moves }, location.origin);
           };
           el.addEventListener("pointermove", onMove);
           el.addEventListener("pointerup", onUp);
@@ -371,7 +392,8 @@
         });
         el.addEventListener("click", (ev) => {
           ev.stopPropagation();
-          if (!moved) parent.postMessage({ clackcast: "pick", index }, location.origin);
+          const add = ev.shiftKey || ev.metaKey || ev.ctrlKey;
+          if (!moved) parent.postMessage({ clackcast: "pick", index, add }, location.origin);
         });
       }
 
@@ -709,6 +731,7 @@
 
   const layoutCache = new Map();
   const customSvgCache = new Map();
+  const artRatioCache = new Map();
   async function fetchLayout(id) {
     if (!layoutCache.has(id)) {
       const res = await fetch(`/api/layouts/${encodeURIComponent(id)}`);
@@ -772,10 +795,51 @@
       if (kind === "config") useConfig(ev.data.config);
       if (kind === "select") {
         selected = ev.data.index;
-        for (const v of views) v.el.classList.toggle("selected", v.index === selected);
+        selection = new Set(ev.data.indices || (selected >= 0 ? [selected] : []));
+        for (const v of views) v.el.classList.toggle("selected", selection.has(v.index));
       }
     });
-    document.addEventListener("click", () => parent.postMessage({ clackcast: "pick", index: -1 }, location.origin));
+
+    // Drag on an empty spot to draw a box: every key it touches gets selected.
+    let boxDrawn = false;
+    document.addEventListener("pointerdown", (ev) => {
+      if (ev.button !== 0) return;
+      const sx = ev.clientX, sy = ev.clientY;
+      const add = ev.shiftKey || ev.metaKey || ev.ctrlKey;
+      const box = document.createElement("div");
+      box.className = "select-box";
+      let drawing = false;
+      const rectOf = (x, y) => ({ left: Math.min(sx, x), top: Math.min(sy, y), right: Math.max(sx, x), bottom: Math.max(sy, y) });
+      const hits = (r) => views.filter((v) => {
+        const b = v.el.getBoundingClientRect();
+        return b.right > r.left && b.left < r.right && b.bottom > r.top && b.top < r.bottom;
+      });
+      const onMove = (mv) => {
+        if (!drawing && Math.hypot(mv.clientX - sx, mv.clientY - sy) < 4) return;
+        if (!drawing) document.body.appendChild(box);
+        drawing = true;
+        const r = rectOf(mv.clientX, mv.clientY);
+        Object.assign(box.style, { left: r.left + "px", top: r.top + "px", width: r.right - r.left + "px", height: r.bottom - r.top + "px" });
+        const inside = new Set(hits(r).map((v) => v.index));
+        for (const v of views) v.el.classList.toggle("selected", inside.has(v.index) || (add && selection.has(v.index)));
+      };
+      const onUp = (up) => {
+        removeEventListener("pointermove", onMove);
+        removeEventListener("pointerup", onUp);
+        box.remove();
+        if (!drawing) return;
+        boxDrawn = true;
+        const picked = hits(rectOf(up.clientX, up.clientY)).map((v) => v.index);
+        parent.postMessage({ clackcast: "pickMany", indices: picked, add }, location.origin);
+      };
+      addEventListener("pointermove", onMove);
+      addEventListener("pointerup", onUp);
+    });
+    document.addEventListener("click", (ev) => {
+      if (boxDrawn) return void (boxDrawn = false);
+      if (ev.shiftKey || ev.metaKey || ev.ctrlKey) return;
+      parent.postMessage({ clackcast: "pick", index: -1 }, location.origin);
+    });
   }
 
   start();
