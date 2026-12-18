@@ -82,6 +82,10 @@ code {
 .pill[data-state="ok"]::before { background: var(--ok); }
 .pill[data-state="warn"]::before { background: var(--warn); }
 .pill[data-state="bad"]::before { background: var(--bad); }
+.lang-pill::before { display: none; }
+.lang-pill { gap: 4px; color: var(--muted); }
+.lang-pill [data-lang].on { color: var(--text); }
+.lang-pill .lang-sep { opacity: 0.45; }
 
 .banner {
   margin: 20px 32px 0;

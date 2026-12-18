@@ -1,4 +1,6 @@
 (() => {
+  const { t, applyDom, setLang, onChange } = window.ClackI18n;
+  applyDom();
   const isMac = /Mac/i.test(navigator.platform || navigator.userAgent);
   const bottomRow = isMac
     ? [["ControlLeft","Ctrl",1.25],["AltLeft","Option",1.25],["MetaLeft","Cmd",1.25],["Space","Space",4.75],["MetaRight","Cmd",1.25],["AltRight","Option",1.25],["ArrowLeft","←",1],["ArrowDown","↓",1],["ArrowRight","→",1]]
@@ -141,7 +143,7 @@
     rawState.clear();
     renderRaw();
     for (const k of byBind.keys()) paint(k);
-    lastEv.textContent = "Reset";
+    lastEv.textContent = t("tester.reset");
   });
 
   latchEl.addEventListener("change", () => {
@@ -193,7 +195,7 @@
   function renderRaw() {
     const box = document.getElementById("raw-chips");
     if (!rawState.size) {
-      box.innerHTML = '<span class="muted">None yet</span>';
+      box.innerHTML = `<span class="muted">${t("tester.noneYet")}</span>`;
       return;
     }
     box.replaceChildren(...[...rawState.entries()].map(([k, v]) => {
@@ -204,14 +206,16 @@
     }));
   }
 
+  onChange(() => renderRaw());
+
   const axes = new Map();
   function updateAxis(key, v) {
     axes.set(key, v);
     if (key === "axis:lefttrigger" || key === "axis:righttrigger") {
       const name = key.slice(5);
-      const t = Math.min(1, Math.max(0, v));
-      document.getElementById("ax-" + name).style.transform = `scaleX(${t})`;
-      document.getElementById("val-" + name).textContent = t.toFixed(2);
+      const tVal = Math.min(1, Math.max(0, v));
+      document.getElementById("ax-" + name).style.transform = `scaleX(${tVal})`;
+      document.getElementById("val-" + name).textContent = tVal.toFixed(2);
     }
     if (key === "axis:leftx" || key === "axis:lefty") {
       const x = axes.get("axis:leftx") || 0, y = axes.get("axis:lefty") || 0;
@@ -223,8 +227,8 @@
       document.getElementById("st-right").style.transform = `translate(${x * 16}px, ${y * 16}px)`;
       document.getElementById("val-rs").textContent = `${x.toFixed(2)}, ${y.toFixed(2)}`;
       if (key === "axis:rightx") {
-        const t = Math.min(1, Math.max(0, (x + 1) / 2));
-        document.getElementById("ax-whammy").style.transform = `scaleX(${t})`;
+        const tVal = Math.min(1, Math.max(0, (x + 1) / 2));
+        document.getElementById("ax-whammy").style.transform = `scaleX(${tVal})`;
         document.getElementById("val-whammy").textContent = x.toFixed(2);
       }
     }
@@ -237,6 +241,9 @@
         for (const d of e.devices || []) devices.set(d.id, d);
         renderDevices();
         ClackMap.load().then(updatePadView);
+        break;
+      case "lang":
+        setLang(e.lang, { sync: false });
         break;
       case "mappings":
         ClackMap.set(e.mappings);
@@ -262,7 +269,7 @@
         for (const r of ClackMap.raw(e)) {
           if (r.key.startsWith("j")) {
             if (r.v === undefined) {
-              if (r.down) rawState.set(r.key, "pressed");
+              if (r.down) rawState.set(r.key, t("tester.pressed"));
               else rawState.delete(r.key);
             } else if (Math.abs(r.v) > 0.1) {
               rawState.set(r.key, r.v.toFixed(2));

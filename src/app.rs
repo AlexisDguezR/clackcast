@@ -28,8 +28,9 @@ pub fn run(listener: std::net::TcpListener, hub: Arc<Hub>, port: u16, url: Strin
                 Arc::new(move || show_settings(&handle, &url))
             };
 
+            let on_lang = build_tray(&handle, show.clone())?;
             {
-                let (hub, show) = (hub.clone(), show.clone());
+                let (hub, show, on_lang) = (hub.clone(), show.clone(), on_lang.clone());
                 std::thread::Builder::new()
                     .name("server".into())
                     .spawn(move || {
@@ -37,14 +38,13 @@ pub fn run(listener: std::net::TcpListener, hub: Arc<Hub>, port: u16, url: Strin
                             .enable_all()
                             .build()
                             .expect("tokio runtime");
-                        rt.block_on(server::serve(listener, hub, port, show));
+                        rt.block_on(server::serve(listener, hub, port, show, on_lang));
                     })
                     .expect("server thread");
             }
             crate::input::spawn_all(hub.clone());
             log::info!("Clackcast running at {url}");
 
-            build_tray(&handle, show.clone())?;
             if !quiet {
                 show();
             }
@@ -114,7 +114,31 @@ fn show_settings(app: &AppHandle, url: &str) {
     });
 }
 
-fn build_tray(app: &AppHandle, show: Arc<dyn Fn() + Send + Sync>) -> tauri::Result<()> {
+fn tray_strings(lang: &str) -> (&'static str, &'static str, &'static str, &'static str) {
+    if lang == "es" {
+        (
+            "Abrir Clackcast",
+            "Abrir carpeta de diseños",
+            "Cerrar Clackcast",
+            "Clackcast: overlay de entradas",
+        )
+    } else {
+        (
+            "Open Clackcast",
+            "Open custom layouts folder",
+            "Quit Clackcast",
+            "Clackcast: input overlay",
+        )
+    }
+}
+
+fn build_tray(
+    app: &AppHandle,
+    show: Arc<dyn Fn() + Send + Sync>,
+) -> tauri::Result<Arc<dyn Fn(&str) + Send + Sync>> {
+    let lang = server::current_lang();
+    let (s_open, s_layouts, s_quit, s_tip) = tray_strings(&lang);
+
     let title = MenuItem::with_id(
         app,
         "title",
@@ -122,10 +146,9 @@ fn build_tray(app: &AppHandle, show: Arc<dyn Fn() + Send + Sync>) -> tauri::Resu
         false,
         None::<&str>,
     )?;
-    let open_settings = MenuItem::with_id(app, "settings", "Open Clackcast", true, None::<&str>)?;
-    let open_layouts =
-        MenuItem::with_id(app, "layouts", "Open custom layouts folder", true, None::<&str>)?;
-    let quit = MenuItem::with_id(app, "quit", "Quit Clackcast", true, None::<&str>)?;
+    let open_settings = MenuItem::with_id(app, "settings", s_open, true, None::<&str>)?;
+    let open_layouts = MenuItem::with_id(app, "layouts", s_layouts, true, None::<&str>)?;
+    let quit = MenuItem::with_id(app, "quit", s_quit, true, None::<&str>)?;
     let menu = Menu::with_items(
         app,
         &[
@@ -140,9 +163,9 @@ fn build_tray(app: &AppHandle, show: Arc<dyn Fn() + Send + Sync>) -> tauri::Resu
 
     let on_menu = show.clone();
     // Template on macOS so it follows the menu bar color; pink on Windows.
-    TrayIconBuilder::with_id("main")
+    let tray = TrayIconBuilder::with_id("main")
         .icon_templated(tray_icon())
-        .tooltip("Clackcast: input overlay")
+        .tooltip(s_tip)
         .menu(&menu)
         // Windows: left click opens the window, right click shows the menu.
         // macOS: a click shows the menu, as menu bar items do.
@@ -170,7 +193,14 @@ fn build_tray(app: &AppHandle, show: Arc<dyn Fn() + Send + Sync>) -> tauri::Resu
             }
         })
         .build(app)?;
-    Ok(())
+
+    Ok(Arc::new(move |new_lang: &str| {
+        let (o, l, q, tip) = tray_strings(new_lang);
+        let _ = open_settings.set_text(o);
+        let _ = open_layouts.set_text(l);
+        let _ = quit.set_text(q);
+        let _ = tray.set_tooltip(Some(tip));
+    }))
 }
 
 /// Tray icon. Windows: the Clackcast logo in color. macOS: a template image

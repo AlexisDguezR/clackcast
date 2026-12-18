@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **English / Spanish localization**: Added full English and Spanish translations for Settings, Input Tester, edit-mode context menus, built-in layout descriptions, and the system tray menu, with an instant `EN / ES` switcher in the header.
 - **Windows Portable (`-portable.exe`)**: Renamed the standalone Windows binary to `Clackcast_<version>_x64-portable.exe` and documented both the installer and portable options in the release notes.
 - **Linux support (`.AppImage` & `.deb`)**: Added global keyboard, mouse, and scroll wheel capture via `evdev` (works on both X11 and Wayland) and automated Linux builds.
 - **macOS release fix**: Fixed linking `libclang_rt.osx.a` in release/DMG builds.

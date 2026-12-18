@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Idioma Español / Inglés**: Traducción completa al español e inglés para Ajustes, Probador de entradas, menús contextuales de edición, descripciones de diseños integrados y menú de bandeja del sistema, con selector instantáneo `EN / ES` en el encabezado.
 - **Windows Portable (`-portable.exe`)**: Se renombró el ejecutable independiente de Windows a `Clackcast_<versión>_x64-portable.exe` y se diferenciaron el instalador y la versión portable en las notas de lanzamiento.
 - **Soporte para Linux (`.AppImage` y `.deb`)**: Captura global de teclado, mouse y rueda mediante `evdev` (compatible con X11 y Wayland) y compilación automática para Linux.
 - **Corrección en macOS**: Se corrigió el enlazado de `libclang_rt.osx.a` al compilar el `.dmg` en modo release.
