@@ -36,6 +36,11 @@
   let brandForced = false;
   let showCounts = false;
 
+  // Key trails (rhythm games): each press sends a bar up out of the key; a
+  // held key keeps growing its bar until it's let go. Drawn on one canvas
+  // behind the keys, animated only while bars are on screen.
+  const trails = { on: false, length: 4, speed: 5, canvas: null, ctx: null, k: 1, raf: 0 };
+
   const devices = new Map();     // id -> device info
   const held = new Map();        // bind key -> Set of sources holding it
   const axes = new Map();        // "axis:leftx" -> value
@@ -77,6 +82,17 @@
     return value ?? "";
   }
 
+  // The layout's items, then the keys the user added to it in Clackcast.
+  function allItems() {
+    const added = config?.added?.[layoutId];
+    const extra = Array.isArray(added)
+      ? added
+          .filter((a) => a && (typeof a.bind === "string" || Array.isArray(a.bind)))
+          .map((a) => ({ label: String(a.label ?? "").slice(0, 24), bind: a.bind, x: +a.x || 0, y: +a.y || 0 }))
+      : [];
+    return [...(layout?.items || []), ...extra];
+  }
+
   // The layout's item with the user's edits (label, bind, hidden) on top.
   function editOf(index) {
     return config?.edits?.[layoutId]?.[index] || {};
@@ -107,6 +123,56 @@
     document.body.style.background = st.bg ? hexToRgba(st.bg, st.bgAlpha ?? 1) : "transparent";
   }
 
+  // Canvas pixels match how big the board is drawn (sharp when OBS scales it).
+  function sizeTrails() {
+    const c = trails.canvas;
+    if (!c) return;
+    const shown = board.getBoundingClientRect().width / (boardW || 1) || 1;
+    trails.k = Math.min(4, Math.max(1, shown * (devicePixelRatio || 1)));
+    c.width = Math.round(boardW * trails.k);
+    c.height = Math.round(boardH * trails.k);
+    c.style.width = boardW + "px";
+    c.style.height = boardH + "px";
+    const accent = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || "#b04cff";
+    for (const v of views) {
+      if (!v.lane) continue;
+      const color = /^#[0-9a-f]{6}$/i.test(v.lane.color || "") ? v.lane.color : /^#[0-9a-f]{6}$/i.test(accent) ? accent : "#b04cff";
+      // Fades out toward the top of the trail.
+      const g = trails.ctx.createLinearGradient(0, v.lane.top, 0, v.lane.bottom);
+      g.addColorStop(0, hexToRgba(color, 0));
+      g.addColorStop(0.4, hexToRgba(color, 0.85));
+      g.addColorStop(1, hexToRgba(color, 0.95));
+      v.lane.fill = g;
+    }
+    if (trails.ctx && !trails.raf) trails.raf = requestAnimationFrame(drawTrails);
+  }
+
+  function drawTrails() {
+    trails.raf = 0;
+    const ctx = trails.ctx;
+    if (!ctx) return;
+    const now = performance.now();
+    const pxPerMs = (trails.speed * unit) / 1000;
+    ctx.setTransform(trails.k, 0, 0, trails.k, 0, 0);
+    ctx.clearRect(0, 0, boardW, boardH);
+    let moving = false;
+    for (const v of views) {
+      const L = v.lane;
+      if (!L || !v.bars.length) continue;
+      v.bars = v.bars.filter((b) => !b.e || L.bottom - (now - b.e) * pxPerMs > L.top);
+      ctx.fillStyle = L.fill || "#b04cff";
+      for (const b of v.bars) {
+        const bottom = b.e ? L.bottom - (now - b.e) * pxPerMs : L.bottom;
+        const top = Math.max(L.top, Math.min(bottom - 3, L.bottom - (now - b.s) * pxPerMs));
+        ctx.beginPath();
+        ctx.roundRect(L.x, top, L.w, bottom - top, Math.min(4, L.w / 2));
+        ctx.fill();
+      }
+      if (v.bars.length) moving = true;
+    }
+    if (moving) trails.raf = requestAnimationFrame(drawTrails);
+  }
+
   function render() {
     board.innerHTML = "";
     views.length = 0;
@@ -128,7 +194,7 @@
     // Hidden items are left out (in the preview they show faintly), and the
     // board shrinks to what is left.
     const shown = [];
-    (layout.items || []).forEach((base, index) => {
+    allItems().forEach((base, index) => {
       const ed = editOf(index);
       if (ed.hidden && !editing) return;
       const item = { ...base };
@@ -167,6 +233,11 @@
       maxY = Math.max(maxY, (art.y || 0) + art.h);
     }
     if (minX === Infinity) minX = minY = 0;
+    const st = config?.style || {};
+    trails.on = !art && (typeof st.trails === "boolean" ? st.trails : !!layout.trails);
+    trails.length = Math.min(12, Math.max(1, +(st.trailLength ?? layout.trailLength ?? 4) || 4));
+    trails.speed = Math.min(20, Math.max(1, +(st.trailSpeed ?? 5) || 5));
+    if (trails.on && shown.length) minY -= trails.length;
     statKeys = new Set();
     board.className = "board"
       + (layout.skin ? " skin-" + layout.skin : "")
@@ -190,6 +261,16 @@
         a.appendChild(img);
       }
       board.appendChild(a);
+    }
+
+    trails.canvas = trails.ctx = null;
+    if (trails.raf) cancelAnimationFrame(trails.raf);
+    trails.raf = 0;
+    if (trails.on) {
+      trails.canvas = document.createElement("canvas");
+      trails.canvas.className = "trails";
+      board.appendChild(trails.canvas);
+      trails.ctx = trails.canvas.getContext("2d");
     }
 
     for (const { item, index, hidden } of shown) {
@@ -302,6 +383,16 @@
 
       board.appendChild(el);
       views.push(view);
+      if (trails.on && type === "button" && !hidden && view.binds.length) {
+        view.lane = {
+          x: PAD + x * unit + gap / 2 + 3,
+          w: Math.max(2, w * unit - gap - 6),
+          bottom: PAD + y * unit + gap / 2 - 3,
+          top: PAD,
+          color: pick(item.color),
+        };
+        view.bars = [];
+      }
 
       const deps = view.binds.map((b) => b.key);
       if (view.axis) deps.push(view.axis);
@@ -321,6 +412,7 @@
     board.style.width = boardW + "px";
     board.style.height = boardH + "px";
     place();
+    sizeTrails();
     // Show keys that are held right now.
     for (const v of views) update(v);
   }
@@ -339,7 +431,10 @@
     const top = (H - boardH * s) / 2;
     board.style.transform = `translate(${left}px, ${top}px) scale(${s})`;
   }
-  addEventListener("resize", place);
+  addEventListener("resize", () => {
+    place();
+    sizeTrails();
+  });
 
   function applyBrand() {
     for (const v of views) {
@@ -378,6 +473,13 @@
     }
 
     const active = isActive(view);
+    if (view.lane && active !== view.down) {
+      view.down = active;
+      const now = performance.now();
+      if (active) view.bars.push({ s: now, e: 0 });
+      else if (view.bars.length) view.bars[view.bars.length - 1].e = now;
+      if (!trails.raf && trails.ctx) trails.raf = requestAnimationFrame(drawTrails);
+    }
     if (active === view.lit) return;
     if (active) {
       view.lit = true;

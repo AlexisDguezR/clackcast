@@ -427,3 +427,6 @@ select {
   opacity: 1;
   transform: translateY(0);
 }
+
+/* "+ Add key" under the selected-key panel */
+.add-key { margin-top: 12px; width: 100%; }

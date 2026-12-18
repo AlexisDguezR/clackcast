@@ -63,7 +63,9 @@ User custom layouts: `dirs::config_dir()/Clackcast/layouts/*.json`. Same id over
 Key repeat is filtered in the backends (only the first down is sent).
 
 ### Layout JSON
-`{name, description, order, unit(px), gap, counts, theme{css vars}, items:[...]}`. Item: `type` button(default)/bar/stick/kps/total,
+`{name, description, order, unit(px), gap, counts, trails, trailLength, theme{css vars}, items:[...]}`.
+`trails: true` = key trails on by default (rhythm layouts): presses flow up out of each button on one canvas
+behind the keys (overlay.js drawTrails, rAF only while bars move); the board grows `trailLength` units upward. Item: `type` button(default)/bar/stick/kps/total,
 `x,y,w,h` in units, `label` (string or per-brand object `{xbox,ps,switch,default}`), `color` (same), `shape:"round"`, `small`,
 `bind` string or list: `key:KeyZ`, `mouse:left`, `pad:south`, `axis:righty>0.7`, `jbtn:3`, `jhat:0:up`, `jaxis:2>0.5`.
 bar: `axis`, `range`. stick: `axes:[x,y]`. `stat:false` excludes from KPS/total.
@@ -84,7 +86,10 @@ diagonally, straightened by the neck's angle before tracing), a stock vector Str
 window, centered, live), `edit`, or the old `layout, scale, accent, counts, brand, nobadge`.
 
 ### Overlay config (overlays.json)
-`{id, name, layout, brand:"auto"|xbox|ps|switch, counts:bool, style:{accent, cap, capAlpha, text, body, bg|null}, edits:{<layoutId>:{<item index>:{hidden,label,bind}}}}`.
+`{id, name, layout, brand:"auto"|xbox|ps|switch, counts:bool, style:{accent, cap, capAlpha, text, body, bg|null, hideRest, trails, trailLength, trailSpeed},
+edits:{<layoutId>:{<item index>:{hidden,label,bind,x,y}}}, added:{<layoutId>:[{label,bind,x,y}]}}`.
+`added` = keys the user added with "+ Add key" (any layout; the "Custom keys" layout starts with only counters). They come
+after the layout's items, so their index = layout.items.length + n; removing one shifts later edits down (settings.js removeKey).
 Edits are per layout (switching back keeps them) and keyed by the item's index in the layout file: reordering a built-in
 layout's items breaks users' edits. Hidden items are dropped and the board shrinks to the rest. The settings page's
 "Sharpest OBS size" uses the same bounds formula as the overlay (PAD 8 px). Keep them in sync.

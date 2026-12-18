@@ -60,6 +60,81 @@
     return (current.style ??= {});
   }
 
+  // Keys the user added to this layout (they come after the layout's own items).
+  function added(create) {
+    if (!create) return current.added?.[current.layout] || [];
+    current.added ??= {};
+    return (current.added[current.layout] ??= []);
+  }
+  function allItems() {
+    return [...(layout?.items || []), ...added()];
+  }
+  function isAdded(i) {
+    return i >= (layout?.items?.length || 0);
+  }
+  // Where it is now: dragged position if moved.
+  function placed(i) {
+    const it = allItems()[i] || {};
+    const ed = editOf(i);
+    return { ...it, ...(typeof ed.x === "number" ? { x: ed.x } : {}), ...(typeof ed.y === "number" ? { y: ed.y } : {}) };
+  }
+
+  // Short label for a new key: "A", "Space", "LMB", "LB", "↑"...
+  function shortLabel(bind) {
+    const [kind, a, b] = bind.split(/[:<>]/);
+    const arrows = { ArrowUp: "↑", ArrowDown: "↓", ArrowLeft: "←", ArrowRight: "→", up: "↑", down: "↓", left: "←", right: "→" };
+    if (kind === "key") {
+      if (arrows[a]) return arrows[a];
+      const named = { Space: "Space", Enter: "Enter", Escape: "Esc", Backspace: "⌫", Tab: "Tab", CapsLock: "Caps", ShiftLeft: "Shift", ShiftRight: "Shift", ControlLeft: "Ctrl", ControlRight: "Ctrl", AltLeft: "Alt", AltRight: "Alt", MetaLeft: "Win", MetaRight: "Win", Semicolon: ";", Quote: "'", Comma: ",", Period: ".", Slash: "/", Backslash: "\\", BracketLeft: "[", BracketRight: "]", Minus: "-", Equal: "=", Backquote: "`" };
+      return named[a] || a.replace(/^Key|^Digit/, "").replace(/^Numpad/, "Num");
+    }
+    if (kind === "mouse") return { left: "LMB", right: "RMB", middle: "MMB", back: "M4", forward: "M5", wheelup: "W↑", wheeldown: "W↓" }[a] || a;
+    if (kind === "pad") return { south: "A", east: "B", west: "X", north: "Y", leftshoulder: "LB", rightshoulder: "RB", leftstick: "LS", rightstick: "RS", back: "Back", start: "Start", guide: "Home", dpup: "↑", dpdown: "↓", dpleft: "←", dpright: "→" }[a] || a;
+    if (kind === "axis") return { lefttrigger: "LT", righttrigger: "RT" }[a] || a;
+    if (kind === "jbtn") return "B" + a;
+    if (kind === "jhat") return arrows[b] || b;
+    return a || bind;
+  }
+
+  async function addKey() {
+    const bind = await captureBind();
+    if (!bind) return;
+    // Next free spot on the top row.
+    let x = 0;
+    allItems().forEach((_, i) => {
+      const it = placed(i);
+      if (it.type === "kps" || it.type === "total" || editOf(i).hidden) return;
+      if ((it.y || 0) < 1) x = Math.max(x, (it.x || 0) + (it.w || 1));
+    });
+    added(true).push({ label: shortLabel(bind), bind, x, y: 0 });
+    changed();
+    select(allItems().length - 1);
+  }
+
+  function removeKey(i) {
+    const list = added(true);
+    const n = i - (layout?.items?.length || 0);
+    if (n < 0 || n >= list.length) return;
+    // Close the gap: later keys on the same row slide left, unless dragged.
+    const gone = placed(i);
+    list.forEach((k, m) => {
+      const ed = editOf(i - n + m);
+      if (m > n && typeof ed.x !== "number" && (k.y || 0) === (gone.y || 0) && k.x > gone.x) k.x -= gone.w || 1;
+    });
+    list.splice(n, 1);
+    // Edits are kept by position in the list: move the later ones up.
+    const all = edits();
+    const keys = Object.keys(all).map(Number).filter((k) => k >= i).sort((a, b) => a - b);
+    for (const k of keys) {
+      if (k > i) all[k - 1] = all[k];
+      delete all[k];
+    }
+    if (!list.length) delete current.added[current.layout];
+    selected = -1;
+    changed();
+    select(-1);
+  }
+
   // Preview right away, save a moment later (typing in a field sends one save).
   let saveTimer = null;
   function changed({ redraw = true } = {}) {
@@ -243,11 +318,12 @@
   function renderItemPanel() {
     const panel = $("item-panel");
     panel.innerHTML = "";
-    const base = layout?.items?.[selected];
+    const base = allItems()[selected];
     if (!base) {
       panel.append(
         el("h2", { textContent: "Selected key" }),
-        el("p", { className: "hint", textContent: "Click a key in the preview to rename it, change which key it listens to, or hide it." }),
+        el("p", { className: "hint", textContent: "Click a key in the preview to rename it, change which key it listens to, or hide it. Drag keys to move them." }),
+        addKeyButton(),
       );
       return;
     }
@@ -289,8 +365,14 @@
       panel.append(field("Follows", el("span", { className: "chip", textContent: what })));
     }
 
-    // Show / hide
-    panel.append(toggle("Show on the overlay", !ed.hidden, (on) => setEdit(selected, { hidden: !on })));
+    // Show / hide, or remove a key the user added
+    if (isAdded(selected)) {
+      const remove = el("button", { type: "button", className: "quiet", textContent: "Remove this key" });
+      remove.addEventListener("click", () => removeKey(selected));
+      panel.append(remove);
+    } else {
+      panel.append(toggle("Show on the overlay", !ed.hidden, (on) => setEdit(selected, { hidden: !on })));
+    }
 
     if (Object.keys(ed).length) {
       const reset = el("button", { type: "button", className: "link", textContent: "Undo my changes to this key" });
@@ -300,6 +382,13 @@
       });
       panel.append(reset);
     }
+    panel.append(addKeyButton());
+  }
+
+  function addKeyButton() {
+    const btn = el("button", { type: "button", className: "add-key", textContent: "+ Add key" });
+    btn.addEventListener("click", () => addKey().catch(console.error));
+    return btn;
   }
 
   function field(name, control, hint) {
@@ -380,6 +469,28 @@
       look.append(el("label", { className: "row sub" }, el("span", { textContent: "Background color" }), bg));
     }
 
+    // Key trails: presses flow up out of the keys (on by default in rhythm layouts).
+    if (!layout?.art) {
+      const on = typeof st.trails === "boolean" ? st.trails : !!layout?.trails;
+      look.append(toggle("Key trails (presses flow up)", on, (v) => {
+        st.trails = v;
+        changed();
+        renderLook();
+      }));
+      if (on) {
+        const slider = (name, key, min, max, step, fallback) => {
+          const input = el("input", { type: "range", min, max, step, value: st[key] ?? fallback });
+          input.addEventListener("input", () => {
+            st[key] = parseFloat(input.value);
+            changed();
+          });
+          return el("label", { className: "row sub" }, el("span", { textContent: name }), input);
+        };
+        look.append(slider("Trail length", "trailLength", 1, 10, 0.5, layout?.trailLength ?? 4));
+        look.append(slider("Trail speed", "trailSpeed", 1, 15, 0.5, 5));
+      }
+    }
+
     const usesController = (layout?.items || []).some((i) => i.label && typeof i.label === "object");
     if (usesController) {
       const brand = el("select", {},
@@ -450,7 +561,7 @@
       current.counts = on;
       changed();
     }));
-    (layout?.items || []).forEach((it, i) => {
+    allItems().forEach((it, i) => {
       if (it.type !== "kps" && it.type !== "total") return;
       box.append(toggle(TYPE_NAMES[it.type], !editOf(i).hidden, (on) => setEdit(i, { hidden: !on })));
     });
@@ -463,7 +574,7 @@
   function renderSize() {
     const unit = layout?.unit || 64;
     let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-    const boxes = (layout?.items || []).filter((_, i) => !editOf(i).hidden);
+    const boxes = allItems().map((_, i) => placed(i)).filter((_, i) => !editOf(i).hidden);
     if (layout?.art) boxes.push(layout.art); // the controller picture always shows
     for (const it of boxes) {
       minX = Math.min(minX, it.x || 0);
@@ -471,6 +582,10 @@
       maxX = Math.max(maxX, (it.x || 0) + (it.w || 1));
       maxY = Math.max(maxY, (it.y || 0) + (it.h || 1));
     }
+    // Key trails add room above the keys (same as overlay.js).
+    const st = current.style || {};
+    const trailsOn = !layout?.art && !st.art && (typeof st.trails === "boolean" ? st.trails : !!layout?.trails);
+    if (trailsOn && boxes.length) minY -= Math.min(12, Math.max(1, +(st.trailLength ?? layout?.trailLength ?? 4) || 4));
     const out = $("obs-size");
     if (maxX < minX) {
       out.textContent = "";

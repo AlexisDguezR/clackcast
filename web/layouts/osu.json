@@ -4,6 +4,7 @@
   "order": 1,
   "unit": 72,
   "counts": true,
+  "trails": true,
   "items": [
     { "label": "Z",  "bind": "key:KeyZ",    "x": 0, "y": 0 },
     { "label": "X",  "bind": "key:KeyX",    "x": 1, "y": 0 },

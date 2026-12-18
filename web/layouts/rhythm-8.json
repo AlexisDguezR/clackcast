@@ -3,6 +3,7 @@
   "order": 4,
   "unit": 58,
   "counts": true,
+  "trails": true,
   "description": "Home-row keys for many-key rhythm games like A Dance of Fire and Ice or osu!mania. Hide the keys you don't use.",
   "items": [
     {"label": "A", "bind": "key:KeyA", "x": 0, "y": 0},

@@ -325,3 +325,6 @@ html, body {
   box-shadow: inset 0 0 0 3px var(--c) !important;
 }
 .item.shape-pedal.on { background: var(--c) !important; }
+
+/* Key trails (rhythm games): bars flowing up out of the keys, behind them. */
+.trails { position: absolute; left: 0; top: 0; pointer-events: none; }

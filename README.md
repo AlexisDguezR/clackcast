@@ -16,9 +16,10 @@ guitar or drum presses live on stream through an OBS Browser Source.
 
 | Layout | For |
 |---|---|
+| Custom keys | Starts empty: add any keys, mouse or controller buttons with + Add key, drag them into place |
 | Rhythm: 2 keys (osu!) | Z / X + mouse buttons, keys per second, per-key counts |
 | Rhythm: 5 lanes (A S J K L) | Five colored lane keys, like Fortnite Festival on keyboard |
-| Rhythm: F1–F6 (Clone Hero keyboard) | F1–F5 frets plus F6 |
+| Rhythm: F1–F5 (Clone Hero keyboard) | F1–F5 as the five frets |
 | Rhythm: 8 keys (ADOFAI / mania) | A S D F · J K L ; |
 | Platformer | Arrow keys + Z X C A S D F |
 | WASD + mouse | Most PC games |

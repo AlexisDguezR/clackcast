@@ -3,6 +3,7 @@
   "order": 2,
   "unit": 66,
   "counts": true,
+  "trails": true,
   "description": "Five lane keys split between both hands, like Fortnite Festival or Clone Hero on keyboard. Rebind any key to match yours.",
   "items": [
     {"label": "A", "bind": "key:KeyA", "x": 0, "y": 0, "color": "#2fd35a"},

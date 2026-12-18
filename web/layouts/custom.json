@@ -1,0 +1,12 @@
+{
+  "name": "Custom keys",
+  "description": "Start empty and add any keys, mouse buttons or controller buttons. Drag them where you want.",
+  "order": 0,
+  "unit": 64,
+  "counts": true,
+  "trails": true,
+  "items": [
+    { "type": "kps",   "x": 0, "y": 1.1, "w": 2, "h": 0.6 },
+    { "type": "total", "x": 2, "y": 1.1, "w": 2, "h": 0.6 }
+  ]
+}
