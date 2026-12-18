@@ -102,17 +102,41 @@
     return a || bind;
   }
 
-  async function addKey() {
+  async function addKey(pos) {
     const bind = await captureBind();
     if (!bind) return;
-    // Next free spot on the top row.
-    let x = 0;
-    allItems().forEach((_, i) => {
-      const it = placed(i);
-      if (it.type === "kps" || it.type === "total" || editOf(i).hidden) return;
-      if ((it.y || 0) < 1) x = Math.max(x, (it.x || 0) + (it.w || 1));
-    });
-    added(true).push({ label: shortLabel(bind), bind, x, y: 0 });
+    let x = pos?.x, y = pos?.y;
+    if (typeof x !== "number" || typeof y !== "number") {
+      // Next free spot on the top row.
+      x = 0;
+      y = 0;
+      allItems().forEach((_, i) => {
+        const it = placed(i);
+        if (it.type === "kps" || it.type === "total" || editOf(i).hidden) return;
+        if ((it.y || 0) < 1) x = Math.max(x, (it.x || 0) + (it.w || 1));
+      });
+    }
+    added(true).push({ label: shortLabel(bind), bind, x, y });
+    changed();
+    select(allItems().length - 1);
+  }
+
+  function duplicateKey(i) {
+    const base = allItems()[i];
+    if (!base) return;
+    const ed = editOf(i);
+    const copy = { ...base };
+    if (typeof ed.label === "string") copy.label = ed.label;
+    if (ed.bind != null) copy.bind = ed.bind;
+    if (typeof ed.color === "string") copy.color = ed.color;
+    if (typeof ed.shape === "string") copy.shape = ed.shape;
+    if (typeof ed.trailDir === "string") copy.trailDir = ed.trailDir;
+    if (typeof ed.trailShape === "string") copy.trailShape = ed.trailShape;
+    if (typeof ed.w === "number") copy.w = ed.w;
+    if (typeof ed.h === "number") copy.h = ed.h;
+    copy.x = Math.round(((typeof ed.x === "number" ? ed.x : (base.x || 0)) + 0.25) * 50) / 50;
+    copy.y = Math.round(((typeof ed.y === "number" ? ed.y : (base.y || 0)) + 0.25) * 50) / 50;
+    added(true).push(copy);
     changed();
     select(allItems().length - 1);
   }
@@ -138,13 +162,70 @@
     if (!list.length) delete current.added[current.layout];
     selected = -1;
     selection = [];
+    resetHistory();
     changed();
     select(-1);
   }
 
   // Preview right away, save a moment later (typing in a field sends one save).
   let saveTimer = null;
-  function changed({ redraw = true } = {}) {
+  let undoStack = [], redoStack = [], lastSnapshot = "", lastSnapAt = 0;
+  const snapOf = (o) => JSON.stringify({
+    layout: o.layout, brand: o.brand, counts: o.counts,
+    style: o.style, edits: o.edits, added: o.added,
+  });
+  function resetHistory() {
+    undoStack = [];
+    redoStack = [];
+    lastSnapshot = current ? snapOf(current) : "";
+    lastSnapAt = 0;
+  }
+  async function applySnapshot(snapStr) {
+    const data = JSON.parse(snapStr);
+    const layoutChanged = data.layout !== current.layout;
+    for (const k of ["layout", "brand", "counts", "style", "edits", "added"]) {
+      if (data[k] === undefined) delete current[k];
+      else current[k] = data[k];
+    }
+    if (layoutChanged) layout = await getLayout(current.layout);
+    selected = -1;
+    selection = [];
+    resetHistory();
+    lastSnapshot = snapStr;
+    changed({ redraw: true, record: false });
+    updateEditorBar();
+  }
+  async function undo() {
+    if (!undoStack.length || !current) return;
+    const prev = undoStack.pop();
+    redoStack.push(lastSnapshot);
+    await applySnapshot(prev);
+    showNotice("Undone");
+  }
+  async function redo() {
+    if (!redoStack.length || !current) return;
+    const next = redoStack.pop();
+    undoStack.push(lastSnapshot);
+    await applySnapshot(next);
+    showNotice("Redone");
+  }
+
+  function changed({ redraw = true, record = true } = {}) {
+    if (record && current) {
+      const next = snapOf(current);
+      if (next !== lastSnapshot) {
+        const now = performance.now();
+        if (!redraw && now - lastSnapAt < 400 && undoStack.length) {
+          // Coalesce rapid slider/text edits into one undo step.
+        } else {
+          undoStack.push(lastSnapshot);
+          if (undoStack.length > 50) undoStack.shift();
+        }
+        redoStack = [];
+        lastSnapshot = next;
+        lastSnapAt = now;
+      }
+    }
     $("preview").contentWindow?.postMessage({ clackcast: "config", config: current }, location.origin);
     clearTimeout(saveTimer);
     const snapshot = JSON.parse(JSON.stringify(current));
@@ -192,6 +273,7 @@
     layout = await getLayout(current.layout);
     selected = -1;
     selection = [];
+    resetHistory();
     const url = `${location.origin}/overlay?o=${id}`;
     $("ov-url").value = url;
     $("ov-name").value = current.name;
@@ -261,6 +343,68 @@
 
   // ---------- preview <-> page ----------
 
+  const TB_ICONS = {
+    left: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2.5 2v12"/><rect x="5" y="4" width="8" height="3" rx="1" fill="currentColor" stroke="none"/><rect x="5" y="9" width="5" height="3" rx="1" fill="currentColor" stroke="none"/></svg>',
+    centerH: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8 2v12"/><rect x="3.5" y="4" width="9" height="3" rx="1" fill="currentColor" stroke="none"/><rect x="5" y="9" width="6" height="3" rx="1" fill="currentColor" stroke="none"/></svg>',
+    right: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M13.5 2v12"/><rect x="3" y="4" width="8" height="3" rx="1" fill="currentColor" stroke="none"/><rect x="6" y="9" width="5" height="3" rx="1" fill="currentColor" stroke="none"/></svg>',
+    top: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 2.5h12"/><rect x="4" y="5" width="3" height="8" rx="1" fill="currentColor" stroke="none"/><rect x="9" y="5" width="3" height="5" rx="1" fill="currentColor" stroke="none"/></svg>',
+    centerV: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 8h12"/><rect x="4" y="3.5" width="3" height="9" rx="1" fill="currentColor" stroke="none"/><rect x="9" y="5" width="3" height="6" rx="1" fill="currentColor" stroke="none"/></svg>',
+    bottom: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 13.5h12"/><rect x="4" y="3" width="3" height="8" rx="1" fill="currentColor" stroke="none"/><rect x="9" y="6" width="3" height="5" rx="1" fill="currentColor" stroke="none"/></svg>',
+    spreadH: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 2v12M14 2v12"/><rect x="5" y="4" width="2.2" height="8" rx="0.8" fill="currentColor" stroke="none"/><rect x="8.8" y="4" width="2.2" height="8" rx="0.8" fill="currentColor" stroke="none"/></svg>',
+    spreadV: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 2h12M2 14h12"/><rect x="4" y="5" width="8" height="2.2" rx="0.8" fill="currentColor" stroke="none"/><rect x="4" y="8.8" width="8" height="2.2" rx="0.8" fill="currentColor" stroke="none"/></svg>',
+    boardX: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="2" y="3" width="12" height="10" rx="2"/><path d="M8 5v6"/></svg>',
+  };
+
+  function initEditorBar() {
+    const bar = $("editor-bar");
+    if (!bar) return;
+    bar.innerHTML = "";
+    const tools = [
+      ["left", "Align left edges", 2],
+      ["centerH", "Align centers horizontally", 2],
+      ["right", "Align right edges", 2],
+      null,
+      ["top", "Align top edges", 2],
+      ["centerV", "Align centers vertically", 2],
+      ["bottom", "Align bottom edges", 2],
+      null,
+      ["spreadH", "Spread evenly horizontally (3+ keys)", 3],
+      ["spreadV", "Spread evenly vertically (3+ keys)", 3],
+      null,
+      ["boardX", "Center selection on controller", 1],
+    ];
+    for (const t of tools) {
+      if (!t) { bar.append(el("span", { className: "tb-sep" })); continue; }
+      const [mode, title, min] = t;
+      const b = el("button", { type: "button", className: "tb-btn", title, "aria-label": title });
+      b.innerHTML = TB_ICONS[mode];
+      b.dataset.min = String(min);
+      b.dataset.mode = mode;
+      b.addEventListener("click", () => {
+        const all = allItems();
+        const picked = selection.filter((i) => all[i]);
+        if (picked.length >= min) alignKeys(picked, mode);
+      });
+      bar.append(b);
+    }
+    const addBtn = el("button", { type: "button", className: "tb-btn tb-add", textContent: "+ Add key", title: "Add a new key" });
+    addBtn.addEventListener("click", () => addKey().catch(console.error));
+    bar.append(addBtn);
+    updateEditorBar();
+  }
+
+  function updateEditorBar() {
+    const bar = $("editor-bar");
+    if (!bar) return;
+    const count = current ? selection.filter((i) => allItems()[i]).length : 0;
+    for (const b of bar.querySelectorAll(".tb-btn[data-min]")) {
+      const min = Number(b.dataset.min);
+      const needsArt = b.dataset.mode === "boardX" && !layout?.art && !current?.style?.art;
+      b.disabled = count < min || needsArt;
+    }
+  }
+  initEditorBar();
+
   addEventListener("message", (ev) => {
     if (ev.origin !== location.origin) return;
     const d = ev.data;
@@ -282,7 +426,45 @@
       // Dragging a key that wasn't picked picks it; dragging a group keeps the group.
       if (!selection.includes(d.index)) select(d.index);
       else renderItemPanel();
+    } else if (d?.clackcast === "resize") {
+      setEdit(d.index, { ...(typeof d.x === "number" ? { x: d.x } : {}), ...(typeof d.y === "number" ? { y: d.y } : {}), w: d.w, h: d.h });
+    } else if (d?.clackcast === "addAt") {
+      addKey({ x: d.x, y: d.y }).catch(console.error);
+    } else if (d?.clackcast === "ctxDelete") {
+      removeKey(d.index);
+    } else if (d?.clackcast === "ctxHide") {
+      setEdit(d.index, { hidden: !!d.hidden });
+    } else if (d?.clackcast === "ctxAlign") {
+      alignKeys(selection.length > 1 && selection.includes(d.index) ? selection : [d.index], d.mode);
+    } else if (d?.clackcast === "ctxRebind") {
+      select(d.index);
+      captureBind().then((bind) => { if (bind) setEdit(d.index, { bind }); });
+    } else if (d?.clackcast === "ctxColor") {
+      select(d.index);
+      $("item-color")?.click();
+    } else if (d?.clackcast === "ctxTrailDir") {
+      setEdit(d.index, { trailDir: d.dir });
+    } else if (d?.clackcast === "ctxTrailShape") {
+      setEdit(d.index, { trailShape: d.shape });
+    } else if (d?.clackcast === "ctxDuplicate") {
+      duplicateKey(d.index);
+    } else if (d?.clackcast === "duplicate") {
+      if (selected >= 0) duplicateKey(selected);
+    } else if (d?.clackcast === "undo") {
+      undo().catch(console.error);
+    } else if (d?.clackcast === "redo") {
+      redo().catch(console.error);
     }
+  });
+
+  document.addEventListener("keydown", (e) => {
+    if (!(e.metaKey || e.ctrlKey) || e.altKey || capture || setup) return;
+    const t = e.target;
+    if (t && (t.tagName === "TEXTAREA" || (t.tagName === "INPUT" && !["checkbox", "range", "color", "button"].includes(t.type)))) return;
+    const k = e.key.toLowerCase();
+    if (k === "z" && !e.shiftKey) { e.preventDefault(); undo().catch(console.error); }
+    else if ((k === "z" && e.shiftKey) || k === "y") { e.preventDefault(); redo().catch(console.error); }
+    else if (k === "d" && selected >= 0) { e.preventDefault(); duplicateKey(selected); }
   });
 
   // index = one item (-1 = none), or a list of items.
@@ -290,7 +472,105 @@
     selection = Array.isArray(index) ? index : index >= 0 ? [index] : [];
     selected = selection.length === 1 ? selection[0] : -1;
     $("preview").contentWindow?.postMessage({ clackcast: "select", index: selected, indices: selection }, location.origin);
+    updateEditorBar();
     renderItemPanel();
+  }
+
+  // Aligns or evenly spreads picked keys (`indices`).
+  function alignKeys(indices, mode) {
+    const all = allItems();
+    const boxes = indices.map((i) => {
+      const b = all[i], ed = editOf(i);
+      return {
+        i,
+        x: typeof ed.x === "number" ? ed.x : (b.x || 0),
+        y: typeof ed.y === "number" ? ed.y : (b.y || 0),
+        w: typeof ed.w === "number" ? ed.w : (b.w || 1),
+        h: typeof ed.h === "number" ? ed.h : (b.h || 1),
+      };
+    });
+    if (!boxes.length) return;
+    const round = (n) => Math.round(n * 50) / 50;
+    const minX = Math.min(...boxes.map((b) => b.x));
+    const maxR = Math.max(...boxes.map((b) => b.x + b.w));
+    const minY = Math.min(...boxes.map((b) => b.y));
+    const maxB = Math.max(...boxes.map((b) => b.y + b.h));
+    if (mode === "left") boxes.forEach((b) => (edit(b.i).x = round(minX)));
+    else if (mode === "centerH") boxes.forEach((b) => (edit(b.i).x = round((minX + maxR) / 2 - b.w / 2)));
+    else if (mode === "right") boxes.forEach((b) => (edit(b.i).x = round(maxR - b.w)));
+    else if (mode === "top") boxes.forEach((b) => (edit(b.i).y = round(minY)));
+    else if (mode === "centerV") boxes.forEach((b) => (edit(b.i).y = round((minY + maxB) / 2 - b.h / 2)));
+    else if (mode === "bottom") boxes.forEach((b) => (edit(b.i).y = round(maxB - b.h)));
+    else if (mode === "boardX" || mode === "boardY") {
+      const a = layout?.art;
+      const allBoxes = all.map((_, idx) => {
+        const b = all[idx], ed = editOf(idx);
+        return {
+          x: typeof ed.x === "number" ? ed.x : (b.x || 0),
+          y: typeof ed.y === "number" ? ed.y : (b.y || 0),
+          w: typeof ed.w === "number" ? ed.w : (b.w || 1),
+          h: typeof ed.h === "number" ? ed.h : (b.h || 1),
+        };
+      });
+      const cx = a ? (a.x || 0) + a.w / 2 : (Math.min(...allBoxes.map((b) => b.x)) + Math.max(...allBoxes.map((b) => b.x + b.w))) / 2;
+      const cy = a ? (a.y || 0) + a.h / 2 : (Math.min(...allBoxes.map((b) => b.y)) + Math.max(...allBoxes.map((b) => b.y + b.h))) / 2;
+      if (mode === "boardX") {
+        const dx = cx - (minX + maxR) / 2;
+        boxes.forEach((b) => (edit(b.i).x = round(b.x + dx)));
+      } else {
+        const dy = cy - (minY + maxB) / 2;
+        boxes.forEach((b) => (edit(b.i).y = round(b.y + dy)));
+      }
+    } else if (mode === "spreadH" && boxes.length >= 3) {
+      boxes.sort((a, b) => (a.x + a.w / 2) - (b.x + b.w / 2) || a.i - b.i);
+      const sumW = boxes.reduce((s, b) => s + b.w, 0);
+      const span = (boxes[boxes.length - 1].x + boxes[boxes.length - 1].w) - boxes[0].x;
+      let cur = boxes[0].x;
+      let gap = (span - sumW) / (boxes.length - 1);
+      if (gap < 0.05) {
+        const a = layout?.art;
+        const allBoxes = all.map((_, idx) => {
+          const b = all[idx], ed = editOf(idx);
+          return { x: typeof ed.x === "number" ? ed.x : (b.x || 0), w: typeof ed.w === "number" ? ed.w : (b.w || 1) };
+        });
+        const bMin = a ? (a.x || 0) : Math.min(...allBoxes.map((b) => b.x));
+        const bMax = a ? (a.x || 0) + a.w : Math.max(...allBoxes.map((b) => b.x + b.w));
+        const boardSpan = bMax - bMin;
+        gap = Math.max(0.15, (boardSpan - sumW) / (boxes.length - 1));
+        cur = boardSpan >= sumW ? bMin : (minX + maxR) / 2 - (sumW + gap * (boxes.length - 1)) / 2;
+      }
+      const midY = (minY + maxB) / 2;
+      for (const b of boxes) {
+        edit(b.i).x = round(cur);
+        edit(b.i).y = round(midY - b.h / 2);
+        cur += b.w + gap;
+      }
+    } else if (mode === "spreadV" && boxes.length >= 3) {
+      boxes.sort((a, b) => (a.y + a.h / 2) - (b.y + b.h / 2) || a.i - b.i);
+      const sumH = boxes.reduce((s, b) => s + b.h, 0);
+      const span = (boxes[boxes.length - 1].y + boxes[boxes.length - 1].h) - boxes[0].y;
+      let cur = boxes[0].y;
+      let gap = (span - sumH) / (boxes.length - 1);
+      if (gap < 0.05) {
+        const a = layout?.art;
+        const allBoxes = all.map((_, idx) => {
+          const b = all[idx], ed = editOf(idx);
+          return { y: typeof ed.y === "number" ? ed.y : (b.y || 0), h: typeof ed.h === "number" ? ed.h : (b.h || 1) };
+        });
+        const bMin = a ? (a.y || 0) : Math.min(...allBoxes.map((b) => b.y));
+        const bMax = a ? (a.y || 0) + a.h : Math.max(...allBoxes.map((b) => b.y + b.h));
+        const boardSpan = bMax - bMin;
+        gap = Math.max(0.15, (boardSpan - sumH) / (boxes.length - 1));
+        cur = boardSpan >= sumH ? bMin : (minY + maxB) / 2 - (sumH + gap * (boxes.length - 1)) / 2;
+      }
+      const midX = (minX + maxR) / 2;
+      for (const b of boxes) {
+        edit(b.i).y = round(cur);
+        edit(b.i).x = round(midX - b.w / 2);
+        cur += b.h + gap;
+      }
+    }
+    changed();
   }
 
   // Several keys picked: change them together.
@@ -303,7 +583,7 @@
       el("div", { className: "item-head" },
         el("h2", { textContent: `${picked.length} keys selected` }),
         el("span", { className: "tag", textContent: "Group" })),
-      el("p", { className: "hint", textContent: "Drag any of them to move them all. Shift-click a key to add or drop it." }),
+      el("p", { className: "hint", textContent: "Drag any of them to move them all (snaps to edges and centers; hold Alt to free-move)." }),
     );
     if (own.length) {
       const allHidden = own.every((i) => editOf(i).hidden);
@@ -345,6 +625,7 @@
   // ---------- panels ----------
 
   function renderPanels() {
+    updateEditorBar();
     renderItemPanel();
     renderLayouts();
     renderLook();
@@ -452,10 +733,46 @@
         });
         panel.append(field("Lights up with", el("div", { className: "bind-row" }, chips, change)));
       }
+      const baseColor = typeof base.color === "string" ? base.color : (base.color?.default || base.color?.xbox || "");
+      const kc = el("input", { id: "item-color", type: "color", value: ed.color || baseColor || style().accent || layout?.theme?.accent || DEFAULTS.accent });
+      kc.addEventListener("input", () => setEdit(selected, { color: kc.value }));
+      const kcWrap = el("span", { style: "display:flex;gap:8px;align-items:center" }, kc);
+      if (ed.color) {
+        const kcReset = el("button", { type: "button", className: "link", textContent: "Reset" });
+        kcReset.addEventListener("click", () => setEdit(selected, { color: null }));
+        kcWrap.append(kcReset);
+      }
+      panel.append(field("Key color", kcWrap));
+      const shapeSel = el("select", {},
+        el("option", { value: "", textContent: "Default" }),
+        el("option", { value: "square", textContent: "Square" }),
+        el("option", { value: "round", textContent: "Round" }));
+      shapeSel.value = ed.shape ?? "";
+      shapeSel.addEventListener("change", () => setEdit(selected, { shape: shapeSel.value || null }));
+      panel.append(field("Shape", shapeSel));
     } else if (type === "stick" || type === "bar") {
       const what = type === "stick" ? (item.axes || []).map(prettyBind).join(" + ") : prettyBind(item.axis || "");
       panel.append(field("Follows", el("span", { className: "chip", textContent: what })));
     }
+
+    const bw = base.w || 1, bh = base.h || 1;
+    const curW = typeof ed.w === "number" ? ed.w : bw;
+    const curH = typeof ed.h === "number" ? ed.h : bh;
+    const round20 = (n) => Math.round(n * 20) / 20;
+    const presets = [["S", 0.75], ["M", 1], ["L", 1.35], ["XL", 1.75]];
+    panel.append(field("Size", el("div", { className: "align-grid" },
+      ...presets.map(([lbl, mult]) => {
+        const pw = round20(bw * mult), ph = round20(bh * mult);
+        const on = Math.abs(curW - pw) < 0.03 && Math.abs(curH - ph) < 0.03;
+        const b = el("button", { type: "button", className: "quiet" + (on ? " on" : ""), textContent: lbl });
+        b.addEventListener("click", () => setEdit(selected, mult === 1 ? { w: null, h: null } : { w: pw, h: ph }));
+        return b;
+      }))));
+    const wIn = el("input", { type: "range", min: 0.4, max: 4, step: 0.05, value: curW });
+    const hIn = el("input", { type: "range", min: 0.4, max: 4, step: 0.05, value: curH });
+    wIn.addEventListener("input", () => setEdit(selected, { w: parseFloat(wIn.value) }, { redraw: false }));
+    hIn.addEventListener("input", () => setEdit(selected, { h: parseFloat(hIn.value) }, { redraw: false }));
+    panel.append(field("Width", wIn), field("Height", hIn));
 
     // Show / hide, or remove a key the user added
     if (isAdded(selected)) {
@@ -503,6 +820,7 @@
     current.layout = id;
     selected = -1;
     selection = [];
+    resetHistory();
     const entry = layouts.find((l) => l.id === id);
     if (entry?.group) localStorage.setItem("clackcast.style." + entry.group, id);
     changed();
@@ -643,6 +961,43 @@
         };
         look.append(slider("Trail length", "trailLength", 1, 10, 0.5, layout?.trailLength ?? 4));
         look.append(slider("Trail speed", "trailSpeed", 1, 15, 0.5, 5));
+        const tDir = el("select", {},
+          el("option", { value: "up", textContent: "Up" }),
+          el("option", { value: "down", textContent: "Down" }),
+          el("option", { value: "left", textContent: "Left" }),
+          el("option", { value: "right", textContent: "Right" }));
+        tDir.value = st.trailDir || layout?.trailDir || "up";
+        tDir.addEventListener("change", () => {
+          st.trailDir = tDir.value === (layout?.trailDir || "up") ? undefined : tDir.value;
+          changed();
+        });
+        look.append(el("label", { className: "row sub" }, el("span", { textContent: "Trail direction" }), tDir));
+        const tShape = el("select", {},
+          el("option", { value: "pill", textContent: "Rounded (pill)" }),
+          el("option", { value: "bar", textContent: "Flat (bar)" }));
+        tShape.value = st.trailShape || layout?.trailShape || "pill";
+        tShape.addEventListener("change", () => {
+          st.trailShape = tShape.value === (layout?.trailShape || "pill") ? undefined : tShape.value;
+          changed({ redraw: false });
+        });
+        look.append(el("label", { className: "row sub" }, el("span", { textContent: "Trail shape" }), tShape));
+        const tc = el("input", { type: "color", value: st.trailColor || st.accent || theme.accent || DEFAULTS.accent });
+        tc.addEventListener("input", () => {
+          st.trailColor = tc.value;
+          changed({ redraw: false });
+          if (!tcWrap.querySelector(".link")) renderLook();
+        });
+        const tcWrap = el("span", { style: "display:flex;gap:8px;align-items:center" }, tc);
+        if (st.trailColor) {
+          const auto = el("button", { type: "button", className: "link", textContent: "Match key" });
+          auto.addEventListener("click", () => {
+            delete st.trailColor;
+            changed({ redraw: false });
+            renderLook();
+          });
+          tcWrap.append(auto);
+        }
+        look.append(el("div", { className: "row sub" }, el("span", { textContent: "Trail color" }), tcWrap));
       }
     }
 
@@ -754,7 +1109,14 @@
     // Key trails add room above the keys (same as overlay.js).
     const st = current.style || {};
     const trailsOn = (!layout?.art || typeof layout?.trails === "boolean") && !st.art && (typeof st.trails === "boolean" ? st.trails : !!layout?.trails);
-    if (trailsOn && boxes.length) minY -= Math.min(12, Math.max(1, +(st.trailLength ?? layout?.trailLength ?? 4) || 4));
+    if (trailsOn && boxes.length) {
+      const len = Math.min(12, Math.max(1, +(st.trailLength ?? layout?.trailLength ?? 4) || 4));
+      const dir = st.trailDir || layout?.trailDir || "up";
+      if (dir === "up") minY -= len;
+      else if (dir === "down") maxY += len;
+      else if (dir === "left") minX -= len;
+      else if (dir === "right") maxX += len;
+    }
     const out = $("obs-size");
     if (maxX < minX) {
       out.textContent = "";
@@ -1067,7 +1429,14 @@
   function renderDevices() {
     const ul = $("devices");
     ul.innerHTML = "";
-    if (!devices.size) ul.append(el("li", { className: "empty", textContent: "None plugged in" }));
+    if (!devices.size) {
+      const ref = el("button", { type: "button", className: "link", textContent: "Refresh" });
+      ref.addEventListener("click", () => location.reload());
+      ul.append(el("li", { className: "empty" },
+        el("span", { textContent: "None plugged in — if you just connected one, try " }),
+        ref,
+        el("span", { textContent: " or reopen Clackcast." })));
+    }
     const kinds = { gamepad: "Controller", guitar: "Guitar", drums: "Drum kit", wheel: "Wheel", arcade: "Arcade stick", flight: "Flight stick", dance: "Dance pad" };
     const brands = { xbox: "Xbox", ps: "PlayStation", switch: "Nintendo", generic: "Generic" };
     for (const d of devices.values()) {
@@ -1173,9 +1542,21 @@
     el._timer = setTimeout(() => el.classList.remove("show"), 3000);
   }
 
+  let connectedOnce = false;
+  const connWatchdog = setTimeout(() => {
+    if (connectedOnce) return;
+    setPill("pill-conn", "bad", "Not connected — refresh or reopen Clackcast");
+    showNotice("Couldn't connect — please refresh or close and reopen Clackcast");
+  }, 4000);
+  addEventListener("error", () => {
+    if (!connectedOnce) showNotice("Page error — please refresh or close and reopen Clackcast");
+  });
+
   function connect(delay = 500) {
     const ws = new WebSocket(`ws://${location.host}/ws`);
     ws.onopen = () => {
+      connectedOnce = true;
+      clearTimeout(connWatchdog);
       setPill("pill-conn", "ok", "Running");
       delay = 500;
     };

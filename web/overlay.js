@@ -126,6 +126,7 @@
     themeKeys = Object.keys(theme).filter((k) => theme[k]);
     for (const k of themeKeys) root.setProperty("--" + k, theme[k]);
     document.body.style.background = st.bg ? hexToRgba(st.bg, st.bgAlpha ?? 1) : "transparent";
+    if (trails.on && trails.canvas) sizeTrails();
   }
 
   // Canvas pixels match how big the board is drawn (sharp when OBS scales it).
@@ -139,11 +140,18 @@
     c.style.width = boardW + "px";
     c.style.height = boardH + "px";
     const accent = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || "#b04cff";
+    const customTrail = config?.style?.trailColor;
     for (const v of views) {
       if (!v.lane) continue;
-      const color = /^#[0-9a-f]{6}$/i.test(v.lane.color || "") ? v.lane.color : /^#[0-9a-f]{6}$/i.test(accent) ? accent : "#b04cff";
-      // Fades out toward the top of the trail.
-      const g = trails.ctx.createLinearGradient(0, v.lane.top, 0, v.lane.bottom);
+      const horiz = v.lane.dir === "left" || v.lane.dir === "right";
+      const color = /^#[0-9a-f]{6}$/i.test(v.lane.ownColor || "") ? v.lane.ownColor
+        : /^#[0-9a-f]{6}$/i.test(customTrail || "") ? customTrail
+        : /^#[0-9a-f]{6}$/i.test(v.lane.color || "") ? v.lane.color
+        : /^#[0-9a-f]{6}$/i.test(accent) ? accent : "#b04cff";
+      // Fades out toward the far end of the trail.
+      const g = horiz
+        ? trails.ctx.createLinearGradient(v.lane.end, 0, v.lane.start, 0)
+        : trails.ctx.createLinearGradient(0, v.lane.end, 0, v.lane.start);
       g.addColorStop(0, hexToRgba(color, 0));
       g.addColorStop(0.4, hexToRgba(color, 0.85));
       g.addColorStop(1, hexToRgba(color, 0.95));
@@ -164,16 +172,32 @@
     for (const v of views) {
       const L = v.lane;
       if (!L || !v.bars.length) continue;
-      v.bars = v.bars.filter((b) => !b.e || L.bottom - (now - b.e) * pxPerMs > L.top);
+      const dir = L.dir || trails.dir || "up";
+      const horiz = dir === "left" || dir === "right";
+      const sign = dir === "up" || dir === "left" ? -1 : 1;
+      v.bars = v.bars.filter((b) => {
+        if (!b.e) return true;
+        const near = L.start + sign * (now - b.e) * pxPerMs;
+        return sign < 0 ? near > L.end : near < L.end;
+      });
       ctx.fillStyle = L.fill || "#b04cff";
-      // Pills: fully rounded ends; a quick tap is still a small pill, not a sliver.
-      const minH = Math.min(L.w * 0.6, 16);
+      const thick = horiz ? L.h : L.w;
+      const minSpan = Math.min(thick * 0.6, 16);
+      const r = (L.shape || trails.shape) === "bar" ? Math.min(4, thick / 2) : thick / 2;
       for (const b of v.bars) {
-        const bottom = b.e ? L.bottom - (now - b.e) * pxPerMs : L.bottom;
-        const top = Math.max(L.top, Math.min(bottom - minH, L.bottom - (now - b.s) * pxPerMs));
-        if (bottom - top < 1) continue;
-        ctx.beginPath();
-        ctx.roundRect(L.x, top, L.w, bottom - top, L.w / 2);
+        const near = b.e ? L.start + sign * (now - b.e) * pxPerMs : L.start;
+        let far = L.start + sign * (now - b.s) * pxPerMs;
+        if (sign < 0) {
+          far = Math.max(L.end, Math.min(near - minSpan, far));
+          if (near - far < 1) continue;
+          ctx.beginPath();
+          ctx.roundRect(horiz ? far : L.x, horiz ? L.y : far, horiz ? near - far : L.w, horiz ? L.h : near - far, r);
+        } else {
+          far = Math.min(L.end, Math.max(near + minSpan, far));
+          if (far - near < 1) continue;
+          ctx.beginPath();
+          ctx.roundRect(horiz ? near : L.x, horiz ? L.y : near, horiz ? far - near : L.w, horiz ? L.h : far - near, r);
+        }
         ctx.fill();
       }
       if (v.bars.length) moving = true;
@@ -208,6 +232,10 @@
       const item = { ...base };
       if (typeof ed.label === "string") item.label = ed.label;
       if (ed.bind != null) item.bind = ed.bind;
+      if (typeof ed.color === "string") { item.color = ed.color; item._ownColor = ed.color; }
+      if (typeof ed.shape === "string") item.shape = ed.shape;
+      if (typeof ed.trailDir === "string") item.trailDir = ed.trailDir;
+      if (typeof ed.trailShape === "string") item.trailShape = ed.trailShape;
       if (typeof ed.x === "number") item.x = ed.x;
       if (typeof ed.y === "number") item.y = ed.y;
       if (typeof ed.w === "number") item.w = ed.w;
@@ -252,7 +280,18 @@
     trails.on = canTrail && (typeof st.trails === "boolean" ? st.trails : !!layout.trails);
     trails.length = Math.min(12, Math.max(1, +(st.trailLength ?? layout.trailLength ?? 4) || 4));
     trails.speed = Math.min(20, Math.max(1, +(st.trailSpeed ?? 5) || 5));
-    if (trails.on && shown.length) minY -= trails.length;
+    trails.dir = ["up", "down", "left", "right"].includes(st.trailDir) ? st.trailDir
+      : ["up", "down", "left", "right"].includes(layout.trailDir) ? layout.trailDir : "up";
+    trails.shape = st.trailShape || layout.trailShape || "pill";
+    if (trails.on && shown.length) {
+      const dirs = new Set(shown.filter((s) => (s.item.type || "button") === "button" && !s.hidden && s.item.trail !== false)
+        .map((s) => s.item.trailDir || trails.dir));
+      if (!dirs.size) dirs.add(trails.dir);
+      if (dirs.has("up")) minY -= trails.length;
+      if (dirs.has("down")) maxY += trails.length;
+      if (dirs.has("left")) minX -= trails.length;
+      if (dirs.has("right")) maxX += trails.length;
+    }
     statKeys = new Set();
     // Flip (left-handed guitar): mirror the picture and move every piece to its
     // mirrored spot; labels stay readable.
@@ -278,6 +317,8 @@
       + (layout.skin ? " skin-" + layout.skin : "")
       + (config?.style?.hideRest ? " hide-rest" : "")
       + (flip ? " flipped" : "");
+    board.dataset.minX = String(minX);
+    board.dataset.minY = String(minY);
 
     if (art) {
       const a = document.createElement("div");
@@ -347,6 +388,7 @@
         let moved = false;
         el.addEventListener("pointerdown", (ev) => {
           if (ev.button !== 0) return;
+          ev.preventDefault();
           ev.stopPropagation();
           moved = false;
           const sx = ev.clientX, sy = ev.clientY;
@@ -358,24 +400,71 @@
           if (!group.length) group.push({ v: { index, item, el }, x: item.x || 0, y: item.y || 0 });
           el.setPointerCapture(ev.pointerId);
           el.classList.add("dragging");
+          const moving = new Set(group.map((g) => g.v.index));
+          const xTargets = [art ? art.x + art.w / 2 : (minX + maxX) / 2];
+          const yTargets = [art ? art.y + art.h / 2 : (minY + maxY) / 2];
+          for (const ov of views) {
+            if (moving.has(ov.index)) continue;
+            const ox = ov.item.x || 0, oy = ov.item.y || 0, ow = ov.item.w || 1, oh = ov.item.h || 1;
+            xTargets.push(ox, ox + ow / 2, ox + ow);
+            yTargets.push(oy, oy + oh / 2, oy + oh);
+          }
+          const gx0 = Math.min(...group.map((g) => g.x));
+          const gy0 = Math.min(...group.map((g) => g.y));
+          const gx1 = Math.max(...group.map((g) => g.x + (g.v.item.w || 1)));
+          const gy1 = Math.max(...group.map((g) => g.y + (g.v.item.h || 1)));
+          const gcx = (gx0 + gx1) / 2, gcy = (gy0 + gy1) / 2;
+          const lineV = document.createElement("div");
+          const lineH = document.createElement("div");
+          lineV.className = "snap-line v";
+          lineH.className = "snap-line h";
+          let lastDx = 0, lastDy = 0;
+          const snapAxis = (d, edges, targets) => {
+            let best = null, bestDist = 0.12;
+            for (const e of edges) {
+              for (const t of targets) {
+                const dist = Math.abs(e + d - t);
+                if (dist < bestDist) { bestDist = dist; best = { delta: t - e, pos: t }; }
+              }
+            }
+            return best;
+          };
           const onMove = (mv) => {
-            const dx = (mv.clientX - sx) / (unit * boardScale);
-            const dy = (mv.clientY - sy) / (unit * boardScale);
+            let dx = (mv.clientX - sx) / (unit * boardScale);
+            let dy = (mv.clientY - sy) / (unit * boardScale);
             if (!moved && Math.hypot(mv.clientX - sx, mv.clientY - sy) > 3) moved = true;
             if (!moved) return;
+            lineV.remove();
+            lineH.remove();
+            if (!mv.altKey) {
+              const sxHit = snapAxis(dx, [gx0, gcx, gx1], xTargets);
+              if (sxHit) {
+                dx = sxHit.delta;
+                lineV.style.left = PAD + (sxHit.pos - minX) * unit + "px";
+                board.appendChild(lineV);
+              }
+              const syHit = snapAxis(dy, [gy0, gcy, gy1], yTargets);
+              if (syHit) {
+                dy = syHit.delta;
+                lineH.style.top = PAD + (syHit.pos - minY) * unit + "px";
+                board.appendChild(lineH);
+              }
+            }
+            lastDx = dx; lastDy = dy;
             for (const g of group) {
               g.v.el.style.left = PAD + (g.x + dx - minX) * unit + gap / 2 + "px";
               g.v.el.style.top = PAD + (g.y + dy - minY) * unit + gap / 2 + "px";
             }
           };
           const onUp = (up) => {
+            lineV.remove();
+            lineH.remove();
             el.classList.remove("dragging");
             el.removeEventListener("pointermove", onMove);
             el.removeEventListener("pointerup", onUp);
             el.removeEventListener("pointercancel", onUp);
             if (!moved) return;
-            const dx = (up.clientX - sx) / (unit * boardScale);
-            const dy = (up.clientY - sy) / (unit * boardScale);
+            const dx = lastDx, dy = lastDy;
             const moves = group.map((g) => {
               const it = g.v.item;
               // Saved positions are always unflipped.
@@ -394,6 +483,31 @@
           ev.stopPropagation();
           const add = ev.shiftKey || ev.metaKey || ev.ctrlKey;
           if (!moved) parent.postMessage({ clackcast: "pick", index, add }, location.origin);
+        });
+        el.addEventListener("contextmenu", (ev) => {
+          ev.preventDefault();
+          ev.stopPropagation();
+          if (!selection.has(index)) parent.postMessage({ clackcast: "pick", index }, location.origin);
+          const isCustom = index >= (layout?.items?.length || 0);
+          const curDir = item.trailDir || trails.dir;
+          const nextDir = { up: "right", right: "down", down: "left", left: "up" }[curDir] || "right";
+          const curShape = item.trailShape || trails.shape;
+          const nextShape = curShape === "bar" ? "pill" : "bar";
+          const opts = [
+            ...(type === "button" ? [
+              ["Change key…", () => parent.postMessage({ clackcast: "ctxRebind", index }, location.origin)],
+              ["Key color…", () => parent.postMessage({ clackcast: "ctxColor", index }, location.origin)],
+            ] : []),
+            ...(trails.on && type === "button" ? [
+              [`Trail direction: ${curDir} → ${nextDir}`, () => parent.postMessage({ clackcast: "ctxTrailDir", index, dir: nextDir }, location.origin)],
+              [`Trail shape: ${curShape === "bar" ? "flat → pill" : "pill → flat"}`, () => parent.postMessage({ clackcast: "ctxTrailShape", index, shape: nextShape }, location.origin)],
+            ] : []),
+            ["Duplicate", () => parent.postMessage({ clackcast: "ctxDuplicate", index }, location.origin)],
+            ["Center ↔", () => parent.postMessage({ clackcast: "ctxAlign", index, mode: "boardX" }, location.origin)],
+            ["Middle ↕", () => parent.postMessage({ clackcast: "ctxAlign", index, mode: "boardY" }, location.origin)],
+            [isCustom ? "Delete key" : (hidden ? "Show key" : "Hide key"), () => parent.postMessage({ clackcast: isCustom ? "ctxDelete" : "ctxHide", index, hidden: !hidden }, location.origin), isCustom],
+          ];
+          showCtxMenu(ev.clientX, ev.clientY, opts);
         });
       }
 
@@ -438,18 +552,75 @@
         view.counter.textContent = "0";
         el.appendChild(view.counter);
       }
+      if (editing) {
+        for (const corner of ["nw", "ne", "sw", "se"]) {
+          const handle = document.createElement("div");
+          handle.className = "resize-handle " + corner;
+          handle.addEventListener("pointerdown", (ev) => {
+            if (ev.button !== 0) return;
+            ev.preventDefault();
+            ev.stopPropagation();
+            const sx = ev.clientX, sy = ev.clientY;
+            const origX = item.x || 0, origY = item.y || 0, origW = w, origH = h;
+            const boardScale = (fit && boardW && innerWidth && innerHeight)
+              ? Math.min(innerWidth / boardW, innerHeight / boardH) : scale;
+            handle.setPointerCapture(ev.pointerId);
+            let nx = origX, ny = origY, nw = origW, nh = origH;
+            const isLeft = corner.includes("w"), isTop = corner.includes("n");
+            const onMove = (mv) => {
+              const dx = (mv.clientX - sx) / (unit * boardScale);
+              const dy = (mv.clientY - sy) / (unit * boardScale);
+              nw = Math.max(0.4, Math.min(6, origW + (isLeft ? -dx : dx)));
+              nh = Math.max(0.4, Math.min(6, mv.shiftKey ? origH * (nw / origW) : origH + (isTop ? -dy : dy)));
+              nx = isLeft ? origX + (origW - nw) : origX;
+              ny = isTop ? origY + (origH - nh) : origY;
+              el.style.left = PAD + (nx - minX) * unit + gap / 2 + "px";
+              el.style.top = PAD + (ny - minY) * unit + gap / 2 + "px";
+              el.style.width = nw * unit - gap + "px";
+              el.style.height = nh * unit - gap + "px";
+            };
+            const onUp = () => {
+              handle.removeEventListener("pointermove", onMove);
+              handle.removeEventListener("pointerup", onUp);
+              handle.removeEventListener("pointercancel", onUp);
+              nw = Math.round(nw * 20) / 20;
+              nh = Math.round(nh * 20) / 20;
+              nx = Math.round(nx * 50) / 50;
+              ny = Math.round(ny * 50) / 50;
+              if (nw !== origW || nh !== origH) {
+                let saveX = nx;
+                if (flip && item.flipShift !== undefined) saveX -= item.flipShift;
+                else if (flip && item.mirror !== false) saveX = mirrorX(saveX, nw);
+                parent.postMessage({ clackcast: "resize", index, x: saveX, y: ny, w: nw, h: nh }, location.origin);
+              }
+            };
+            handle.addEventListener("pointermove", onMove);
+            handle.addEventListener("pointerup", onUp);
+            handle.addEventListener("pointercancel", onUp);
+          });
+          el.appendChild(handle);
+        }
+      }
 
       board.appendChild(el);
       views.push(view);
       if (trails.on && type === "button" && !hidden && view.binds.length && item.trail !== false) {
-        view.lane = {
-          // A narrower lane, centered on the key, so the pills look like pills.
-          x: PAD + x * unit + gap / 2 + (w * unit - gap) * 0.2,
-          w: Math.max(4, (w * unit - gap) * 0.6),
-          bottom: PAD + y * unit + gap / 2 - 3,
-          top: PAD,
-          color: pick(item.color),
-        };
+        const bx = PAD + x * unit + gap / 2, by = PAD + y * unit + gap / 2;
+        const bw = w * unit - gap, bh = h * unit - gap;
+        const laneW = Math.max(4, bw * 0.6), laneH = Math.max(4, bh * 0.6);
+        const totalW = (maxX - minX) * unit + PAD * 2, totalH = (maxY - minY) * unit + PAD * 2;
+        const dir = item.trailDir || trails.dir;
+        const shape = item.trailShape || trails.shape;
+        const common = { dir, shape, color: pick(item.color), ownColor: item._ownColor };
+        if (dir === "down") {
+          view.lane = { ...common, x: bx + bw * 0.2, w: laneW, start: by + bh + 3, end: totalH - PAD };
+        } else if (dir === "left") {
+          view.lane = { ...common, y: by + bh * 0.2, h: laneH, start: bx - 3, end: PAD };
+        } else if (dir === "right") {
+          view.lane = { ...common, y: by + bh * 0.2, h: laneH, start: bx + bw + 3, end: totalW - PAD };
+        } else {
+          view.lane = { ...common, x: bx + bw * 0.2, w: laneW, start: by - 3, end: PAD };
+        }
         view.bars = [];
       }
 
@@ -800,10 +971,35 @@
       }
     });
 
+    let ctxEl = null;
+    function closeCtxMenu() {
+      if (ctxEl) { ctxEl.remove(); ctxEl = null; }
+    }
+    function showCtxMenu(x, y, items) {
+      closeCtxMenu();
+      const menu = document.createElement("div");
+      menu.className = "ctx-menu";
+      for (const [label, fn, danger] of items) {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.textContent = label;
+        if (danger) b.className = "danger";
+        b.addEventListener("click", (ev) => { ev.stopPropagation(); closeCtxMenu(); fn(); });
+        menu.appendChild(b);
+      }
+      document.body.appendChild(menu);
+      const r = menu.getBoundingClientRect();
+      menu.style.left = Math.min(x, Math.max(4, innerWidth - r.width - 4)) + "px";
+      menu.style.top = Math.min(y, Math.max(4, innerHeight - r.height - 4)) + "px";
+      ctxEl = menu;
+    }
+
     // Drag on an empty spot to draw a box: every key it touches gets selected.
     let boxDrawn = false;
     document.addEventListener("pointerdown", (ev) => {
+      if (ctxEl && !ctxEl.contains(ev.target)) closeCtxMenu();
       if (ev.button !== 0) return;
+      ev.preventDefault();
       const sx = ev.clientX, sy = ev.clientY;
       const add = ev.shiftKey || ev.metaKey || ev.ctrlKey;
       const box = document.createElement("div");
@@ -836,9 +1032,35 @@
       addEventListener("pointerup", onUp);
     });
     document.addEventListener("click", (ev) => {
+      closeCtxMenu();
       if (boxDrawn) return void (boxDrawn = false);
       if (ev.shiftKey || ev.metaKey || ev.ctrlKey) return;
       parent.postMessage({ clackcast: "pick", index: -1 }, location.origin);
+    });
+    document.addEventListener("keydown", (ev) => {
+      if (!(ev.metaKey || ev.ctrlKey) || ev.altKey) return;
+      const k = ev.key.toLowerCase();
+      if (k === "z" && !ev.shiftKey) { ev.preventDefault(); parent.postMessage({ clackcast: "undo" }, location.origin); }
+      else if ((k === "z" && ev.shiftKey) || k === "y") { ev.preventDefault(); parent.postMessage({ clackcast: "redo" }, location.origin); }
+      else if (k === "d") { ev.preventDefault(); parent.postMessage({ clackcast: "duplicate" }, location.origin); }
+    });
+    document.addEventListener("contextmenu", (ev) => {
+      ev.preventDefault();
+      const rect = board.getBoundingClientRect();
+      const boardScale = (fit && boardW && innerWidth && innerHeight)
+        ? Math.min(innerWidth / boardW, innerHeight / boardH) : scale;
+      const gx = (ev.clientX - rect.left) / (unit * boardScale);
+      const gy = (ev.clientY - rect.top) / (unit * boardScale);
+      const minBoardX = parseFloat(board.dataset.minX || "0");
+      const minBoardY = parseFloat(board.dataset.minY || "0");
+      const x = Math.round((gx + minBoardX - 0.5) * 50) / 50;
+      const y = Math.round((gy + minBoardY - 0.5) * 50) / 50;
+      showCtxMenu(ev.clientX, ev.clientY, [
+        ["Add key here", () => parent.postMessage({ clackcast: "addAt", x, y }, location.origin)],
+        ["Select all", () => parent.postMessage({ clackcast: "pickMany", indices: views.map((v) => v.index), add: false }, location.origin)],
+        ["Undo", () => parent.postMessage({ clackcast: "undo" }, location.origin)],
+        ["Redo", () => parent.postMessage({ clackcast: "redo" }, location.origin)],
+      ]);
     });
   }
 

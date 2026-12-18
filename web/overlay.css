@@ -22,6 +22,7 @@ html, body {
   overflow: hidden;
   font-family: var(--font);
   -webkit-font-smoothing: antialiased;
+  -webkit-user-select: none;
   user-select: none;
 }
 
@@ -138,7 +139,48 @@ html, body {
 .item.pickable:hover { outline: 2px solid rgba(255, 255, 255, 0.45); outline-offset: 3px; }
 .item.selected,
 .item.selected:hover { outline: 3px solid #fff; outline-offset: 3px; }
+.resize-handle {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  z-index: 60;
+  display: none;
+}
+.resize-handle.nw { left: -6px; top: -6px; cursor: nwse-resize; }
+.resize-handle.ne { right: -6px; top: -6px; cursor: nesw-resize; }
+.resize-handle.sw { left: -6px; bottom: -6px; cursor: nesw-resize; }
+.resize-handle.se { right: -6px; bottom: -6px; cursor: nwse-resize; }
+.item.selected .resize-handle { display: block; }
 .item.ghost { opacity: 0.22; border-style: dashed; }
+.snap-line { position: absolute; pointer-events: none; z-index: 50; background: #19dff0; opacity: 0.85; }
+.snap-line.v { top: 0; bottom: 0; width: 1px; }
+.snap-line.h { left: 0; right: 0; height: 1px; }
+.ctx-menu {
+  position: fixed;
+  z-index: 200;
+  min-width: 152px;
+  padding: 5px;
+  border-radius: 10px;
+  background: rgba(22, 20, 32, 0.96);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.ctx-menu button {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: #f6f3ff;
+  font: 600 12px var(--font);
+  text-align: left;
+  padding: 7px 10px;
+  border-radius: 7px;
+  cursor: pointer;
+}
+.ctx-menu button:hover { background: rgba(194, 107, 255, 0.25); }
+.ctx-menu button.danger { color: #ff7a7a; }
 .hide-rest .item:not(.on):not(.stat) { opacity: 0; }
 .hide-rest .item.pickable:not(.on):not(.stat) { opacity: 0.35; }
 
