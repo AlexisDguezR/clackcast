@@ -54,6 +54,21 @@ html, body {
   line-height: 1;
   white-space: nowrap;
 }
+.item .face-img {
+  position: absolute;
+  inset: 14%;
+  width: 72%;
+  height: 72%;
+  object-fit: contain;
+  pointer-events: none;
+  z-index: 1;
+}
+.board.style-keycap .item .face-img,
+.board.style-pudding .item .face-img {
+  inset: 14% 16% 22% 16%;
+  width: 68%;
+  height: 64%;
+}
 .item.small .label { font-size: calc(var(--u) * 0.24); }
 .item .count {
   margin-top: 4px;
@@ -180,6 +195,7 @@ html, body {
 }
 .iso-txt {
   fill: var(--text);
+  font-family: var(--font);
   transition: fill 70ms ease-out;
 }
 .iso-key.on .iso-wall-a {

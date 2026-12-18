@@ -125,6 +125,21 @@
     if (st.puddingColor) theme.pudding = st.puddingColor;
     if (st.text) theme.text = st.text;
     if (st.cap) theme.cap = hexToRgba(st.cap, st.capAlpha ?? 0.78);
+    if (st.font) {
+      const fam = String(st.font).trim();
+      if (fam) {
+        theme.font = `"${fam.replace(/"/g, "")}", "Segoe UI", system-ui, sans-serif`;
+        let link = document.getElementById("clack-gfont");
+        const href = `https://fonts.googleapis.com/css2?family=${encodeURIComponent(fam)}:wght@400;600;700;800&display=swap`;
+        if (!link) {
+          link = document.createElement("link");
+          link.id = "clack-gfont";
+          link.rel = "stylesheet";
+          document.head.appendChild(link);
+        }
+        if (link.href !== href) link.href = href;
+      }
+    }
     const root = document.documentElement.style;
     if (st.body) theme.body = st.body;
     // The default press color is the brand gradient; a chosen color replaces it.
@@ -247,6 +262,7 @@
       if (typeof ed.label === "string") item.label = ed.label;
       if (ed.bind != null) item.bind = ed.bind;
       if (typeof ed.color === "string") { item.color = ed.color; item._ownColor = ed.color; }
+      if (typeof ed.face === "string") item.face = ed.face;
       if (typeof ed.shape === "string") item.shape = ed.shape;
       if (typeof ed.trail === "boolean") item.trail = ed.trail;
       if (typeof ed.trailDir === "string") item.trailDir = ed.trailDir;
@@ -716,7 +732,7 @@
             `<path class="iso-wall-a" d="M ${(bx - rx).toFixed(1)} ${(by - H).toFixed(1)} L ${(bx - rx).toFixed(1)} ${by.toFixed(1)} A ${rx} ${ry} 0 0 0 ${(bx + rx).toFixed(1)} ${by.toFixed(1)} L ${(bx + rx).toFixed(1)} ${(by - H).toFixed(1)} Z" stroke-width="1.8" stroke-linejoin="round" />` +
             `<g class="iso-top-grp">` +
             `<ellipse class="iso-top" cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" rx="${rx}" ry="${ry}" stroke-width="1.8" />` +
-            `<g transform="translate(${cx.toFixed(1)}, ${cy.toFixed(1)}) ${mat}">` +
+            `<g class="iso-face-grp" transform="translate(${cx.toFixed(1)}, ${cy.toFixed(1)}) ${mat}">` +
             `<text class="iso-txt" x="0" y="0" text-anchor="middle" dominant-baseline="central" font-weight="800" font-size="${fSize}"></text>` +
             `</g></g>`;
           view._iso = {
@@ -733,7 +749,7 @@
             `<polygon class="iso-wall-b" points="${polyPts(wallB)}" stroke-width="1.8" stroke-linejoin="round" />` +
             `<g class="iso-top-grp">` +
             `<polygon class="iso-top" points="${polyPts([tTL, tTR, tBR, tBL])}" stroke-width="1.8" stroke-linejoin="round" />` +
-            `<g transform="translate(${cx.toFixed(1)}, ${cy.toFixed(1)}) ${mat}">` +
+            `<g class="iso-face-grp" transform="translate(${cx.toFixed(1)}, ${cy.toFixed(1)}) ${mat}">` +
             `<text class="iso-txt" x="0" y="0" text-anchor="middle" dominant-baseline="central" font-weight="800" font-size="${fSize}"></text>` +
             `</g></g>`;
           view._iso = {
@@ -748,7 +764,27 @@
           };
         }
         view.label = el.querySelector(".iso-txt");
+        if (item.face) {
+          const faceGrp = el.querySelector(".iso-face-grp");
+          const imgW = Math.max(8, (kw - T * 2) * 0.78);
+          const imgH = Math.max(8, (kh - T * 2) * 0.78);
+          const imgEl = document.createElementNS("http://www.w3.org/2000/svg", "image");
+          imgEl.setAttribute("href", item.face);
+          imgEl.setAttribute("x", (-imgW / 2).toFixed(1));
+          imgEl.setAttribute("y", (-imgH / 2).toFixed(1));
+          imgEl.setAttribute("width", imgW.toFixed(1));
+          imgEl.setAttribute("height", imgH.toFixed(1));
+          imgEl.setAttribute("preserveAspectRatio", "xMidYMid meet");
+          faceGrp.insertBefore(imgEl, view.label);
+        }
       } else {
+        if (item.face && type === "button") {
+          const img = document.createElement("img");
+          img.className = "face-img";
+          img.src = item.face;
+          img.draggable = false;
+          el.appendChild(img);
+        }
         view.label = document.createElement("span");
         view.label.className = "label";
         el.appendChild(view.label);

@@ -298,6 +298,53 @@ button.link:hover { color: var(--text); }
   outline: 2px solid var(--accent);
   outline-offset: -1px;
 }
+.font-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 4px 0 8px;
+}
+.font-search, .font-custom input {
+  font: 13px var(--font);
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  padding: 5px 8px;
+  width: 100%;
+  box-sizing: border-box;
+}
+.font-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  max-height: 112px;
+  overflow-y: auto;
+  padding: 4px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.font-opt {
+  font: 12px var(--font);
+  color: var(--muted);
+  background: var(--surface-2);
+  border: 1px solid transparent;
+  border-radius: 6px;
+  padding: 3px 7px;
+  cursor: pointer;
+}
+.font-opt:hover { color: var(--text); }
+.font-opt.on {
+  color: #fff;
+  background: color-mix(in srgb, var(--accent) 28%, var(--surface-2));
+  border-color: var(--accent);
+}
+.font-custom {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
 select {
   font: 13.5px var(--font);
   color: var(--text);

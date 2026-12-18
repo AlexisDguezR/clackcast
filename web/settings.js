@@ -142,6 +142,7 @@
     if (typeof ed.label === "string") copy.label = ed.label;
     if (ed.bind != null) copy.bind = ed.bind;
     if (typeof ed.color === "string") copy.color = ed.color;
+    if (typeof ed.face === "string") copy.face = ed.face;
     if (typeof ed.shape === "string") copy.shape = ed.shape;
     if (typeof ed.trail === "boolean") copy.trail = ed.trail;
     if (typeof ed.trailDir === "string") copy.trailDir = ed.trailDir;
@@ -859,6 +860,40 @@
       shapeSel.value = ed.shape ?? "";
       shapeSel.addEventListener("change", () => setEdit(selected, { shape: shapeSel.value || null }));
       panel.append(field(t("item.shape"), shapeSel));
+      const faceInput = el("input", { type: "file", accept: ".png,.webp,.jpg,.jpeg,.svg", hidden: true });
+      faceInput.addEventListener("change", async () => {
+        const file = faceInput.files?.[0];
+        if (!file) return;
+        const res = await fetch("/api/art", {
+          method: "POST",
+          headers: { "x-filename": file.name },
+          body: file,
+        });
+        if (res.ok) {
+          const data = await res.json();
+          const prev = ed.face;
+          setEdit(selected, { face: data.src });
+          if (prev && prev !== data.src && prev.startsWith("/art/")) {
+            fetch("/api/art/" + encodeURIComponent(prev.slice(5)), { method: "DELETE" }).catch(() => {});
+          }
+        }
+        faceInput.value = "";
+      });
+      const faceBtn = el("button", { type: "button", className: "quiet", textContent: ed.face ? t("skin.change") : t("skin.upload") });
+      faceBtn.addEventListener("click", () => faceInput.click());
+      const faceWrap = el("span", { style: "display:flex;gap:8px;align-items:center" }, faceInput, faceBtn);
+      if (ed.face) {
+        const faceClear = el("button", { type: "button", className: "link", textContent: t("skin.clear") });
+        faceClear.addEventListener("click", () => {
+          const prev = ed.face;
+          setEdit(selected, { face: null });
+          if (prev && prev.startsWith("/art/")) {
+            fetch("/api/art/" + encodeURIComponent(prev.slice(5)), { method: "DELETE" }).catch(() => {});
+          }
+        });
+        faceWrap.append(faceClear);
+      }
+      panel.append(field(t("item.face"), faceWrap));
       const trailsOn = (!layout?.art || typeof layout?.trails === "boolean") && !style().art &&
         (typeof style().trails === "boolean" ? style().trails : !!layout?.trails);
       if (trailsOn) {
@@ -1050,6 +1085,7 @@
       if (typeof ed.label === "string") out.label = ed.label;
       if (ed.bind != null) out.bind = ed.bind;
       if (typeof ed.color === "string") out.color = ed.color;
+      if (typeof ed.face === "string") out.face = ed.face;
       if (typeof ed.shape === "string") out.shape = ed.shape;
       if (typeof ed.trail === "boolean") out.trail = ed.trail;
       if (typeof ed.trailDir === "string") out.trailDir = ed.trailDir;
@@ -1642,6 +1678,71 @@
     });
     if (!layout?.art) look.append(el("label", { className: "row" }, el("span", { textContent: t("look.keyOpacity") }), alpha));
     look.append(colorRow(t("look.textColor"), "text", DEFAULTS.text));
+
+    const GOOGLE_FONTS = [
+      "Inter", "Space Grotesk", "Outfit", "Plus Jakarta Sans", "Poppins", "Montserrat", "Roboto",
+      "JetBrains Mono", "Fira Code", "Space Mono", "IBM Plex Mono",
+      "Press Start 2P", "Silkscreen", "VT323", "Pixelify Sans",
+      "Orbitron", "Rajdhani", "Chakra Petch", "Audiowide", "Syne",
+      "Bebas Neue", "Oswald", "Anton", "Bangers", "Fredoka", "Rubik", "Nunito", "Comfortaa",
+    ];
+    const fontPicker = el("div", { className: "font-picker" });
+    const fontSearch = el("input", { type: "search", className: "font-search", placeholder: t("look.fontSearch") });
+    const fontList = el("div", { className: "font-list" });
+    const customFontIn = el("input", {
+      type: "text",
+      placeholder: t("look.fontCustom"),
+      value: st.font && !GOOGLE_FONTS.includes(st.font) ? st.font : "",
+    });
+    const customFontBtn = el("button", { type: "button", className: "quiet", textContent: t("look.fontApply") });
+    const setFont = (name) => {
+      const clean = (name || "").trim();
+      st.font = clean || undefined;
+      changed({ redraw: false });
+      renderFontList();
+    };
+    const renderFontList = () => {
+      fontList.innerHTML = "";
+      const q = fontSearch.value.trim().toLowerCase();
+      if (!q || t("look.fontDefault").toLowerCase().includes(q)) {
+        const defBtn = el("button", {
+          type: "button",
+          className: "font-opt" + (!st.font ? " on" : ""),
+          textContent: t("look.fontDefault"),
+        });
+        defBtn.addEventListener("click", () => {
+          customFontIn.value = "";
+          setFont("");
+        });
+        fontList.append(defBtn);
+      }
+      for (const f of GOOGLE_FONTS) {
+        if (q && !f.toLowerCase().includes(q)) continue;
+        const b = el("button", {
+          type: "button",
+          className: "font-opt" + (st.font === f ? " on" : ""),
+          textContent: f,
+        });
+        b.addEventListener("click", () => {
+          customFontIn.value = "";
+          setFont(f);
+        });
+        fontList.append(b);
+      }
+    };
+    fontSearch.addEventListener("input", renderFontList);
+    customFontBtn.addEventListener("click", () => setFont(customFontIn.value));
+    customFontIn.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") { e.preventDefault(); setFont(customFontIn.value); }
+    });
+    renderFontList();
+    fontPicker.append(
+      el("span", { style: "font-size:13.5px;color:var(--muted)", textContent: t("look.font") }),
+      fontSearch,
+      fontList,
+      el("div", { className: "font-custom" }, customFontIn, customFontBtn),
+    );
+    look.append(fontPicker);
 
     const bgMode = el("select", {},
       el("option", { value: "none", textContent: t("look.bgNone") }),
