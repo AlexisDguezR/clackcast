@@ -202,20 +202,53 @@ html, body {
   stroke-dasharray: 4 2;
 }
 
-/* Pudding / RGB Underglow */
+/* Pudding / RGB Underglow (3D sculpted cap + glowing translucent RGB skirt) */
 .board.style-pudding .item:not(.stat):not(.stick):not(.bar):not([class*="shape-mouse-"]) {
-  border: 2px solid color-mix(in srgb, var(--c, var(--accent)) 65%, transparent);
-  border-bottom-width: 8px;
-  border-bottom-color: color-mix(in srgb, var(--c, var(--accent)) 72%, rgba(255, 255, 255, 0.2));
-  background: color-mix(in srgb, var(--cap) 94%, #000);
-  box-shadow: 0 4px 16px color-mix(in srgb, var(--c, var(--accent)) 40%, transparent);
+  border: 2px solid color-mix(in srgb, var(--c, var(--accent)) 75%, white);
+  border-radius: 11px;
+  padding-bottom: 7px;
+  background:
+    linear-gradient(180deg,
+      color-mix(in srgb, var(--c, var(--accent)) 55%, rgba(255, 255, 255, 0.16)) 0%,
+      color-mix(in srgb, var(--c, var(--accent)) 78%, rgba(255, 255, 255, 0.22)) 100%
+    );
+  box-shadow: 0 4px 18px color-mix(in srgb, var(--c, var(--accent)) 45%, transparent);
+}
+.board.style-pudding .item:not(.stat):not(.stick):not(.bar):not([class*="shape-mouse-"])::before {
+  content: "";
+  position: absolute;
+  inset: 3px 7px 10px 7px;
+  border-radius: 8px;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--cap) 92%, white) 0%,
+    color-mix(in srgb, var(--cap) 96%, #000) 100%
+  );
+  border: 1.5px solid color-mix(in srgb, var(--c, var(--accent)) 50%, white);
+  box-shadow:
+    inset 0 2px 5px rgba(0, 0, 0, 0.25),
+    0 2px 6px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+  transition: inset 70ms ease-out, background 70ms ease-out, border-color 70ms ease-out;
+}
+.board.style-pudding .item.round:not(.stat):not(.stick):not(.bar):not([class*="shape-mouse-"])::before {
+  border-radius: 999px;
+}
+.board.style-pudding .item:not(.stat):not(.stick):not(.bar):not([class*="shape-mouse-"]) .label,
+.board.style-pudding .item:not(.stat):not(.stick):not(.bar):not([class*="shape-mouse-"]) .count {
+  position: relative;
+  z-index: 1;
 }
 .board.style-pudding .item.on:not(.stat):not(.stick):not(.bar):not([class*="shape-mouse-"]) {
-  background: color-mix(in srgb, var(--c, var(--accent)) 85%, #000);
-  border-color: color-mix(in srgb, var(--c, var(--accent)) 70%, white);
-  border-bottom-width: 4px;
   transform: translateY(3px);
-  box-shadow: 0 0 22px color-mix(in srgb, var(--c, var(--accent)) 85%, transparent);
+  border-color: #ffffff;
+  background: color-mix(in srgb, var(--c, var(--accent)) 90%, white);
+  box-shadow: 0 0 24px color-mix(in srgb, var(--c, var(--accent)) 90%, transparent);
+}
+.board.style-pudding .item.on:not(.stat):not(.stick):not(.bar):not([class*="shape-mouse-"])::before {
+  inset: 6px 7px 7px 7px;
+  background: color-mix(in srgb, var(--c, var(--accent)) 75%, #000);
+  border-color: color-mix(in srgb, var(--c, var(--accent)) 80%, white);
 }
 
 /* Glass / Frosted */
