@@ -383,12 +383,32 @@
       isoSvg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
       isoSvg.setAttribute("class", "iso-board");
       board.appendChild(isoSvg);
-      shown.sort((a, b) =>
-        ((a.item.y || 0) + (a.item.h || 1)) - ((b.item.y || 0) + (b.item.h || 1))
-        || (isIsoLeft
-          ? ((b.item.x || 0) + (b.item.w || 1)) - ((a.item.x || 0) + (a.item.w || 1))
-          : (a.item.x || 0) - (b.item.x || 0))
-      );
+      const n = shown.length;
+      const adj = Array.from({ length: n }, () => []);
+      const deg = new Array(n).fill(0);
+      for (let i = 0; i < n; i++) {
+        for (let j = 0; j < n; j++) {
+          if (i === j) continue;
+          const a = shown[i].item, b = shown[j].item;
+          const ax = a.x || 0, ay = a.y || 0, aw = a.w || 1, ah = a.h || 1;
+          const bx = b.x || 0, by = b.y || 0, bw = b.w || 1, bh = b.h || 1;
+          const aAboveB = ay + ah <= by + 0.01;
+          const aFarX = isIsoLeft ? ax >= bx + bw - 0.01 : ax + aw <= bx + 0.01;
+          if (aAboveB || aFarX) {
+            adj[i].push(j);
+            deg[j]++;
+          }
+        }
+      }
+      const q = [];
+      for (let i = 0; i < n; i++) if (deg[i] === 0) q.push(i);
+      const sorted = [];
+      while (q.length) {
+        const u = q.shift();
+        sorted.push(shown[u]);
+        for (const v of adj[u]) if (--deg[v] === 0) q.push(v);
+      }
+      if (sorted.length === n) shown.splice(0, n, ...sorted);
     }
     const isoPt = (px, py, pz = 0) => isIsoLeft
       ? [(px + py) * 0.866, (py - px) * 0.5 - pz]
@@ -656,7 +676,8 @@
         const kx = x * unit + gap / 2, ky = y * unit + gap / 2;
         const kw = w * unit - gap, kh = h * unit - gap;
         const isMousePart = String(item.shape || "").startsWith("mouse-");
-        const H = Math.round(unit * (isMousePart ? 0.2 : 0.34));
+        const isWheel = item.shape === "mouse-wheel";
+        const H = Math.round(unit * (isWheel ? 0.27 : isMousePart ? 0.18 : 0.34));
         const T = isMousePart ? Math.min(3, kw * 0.12, kh * 0.12) : Math.min(7, kw * 0.14, kh * 0.14);
         const bTL = isoPt(kx, ky, 0), bTR = isoPt(kx + kw, ky, 0);
         const bBR = isoPt(kx + kw, ky + kh, 0), bBL = isoPt(kx, ky + kh, 0);
