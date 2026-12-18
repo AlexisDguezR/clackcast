@@ -268,7 +268,8 @@ PICKUPS = (345, 600)       # bridge and neck pickups
 WHAMMY = (300, 440)        # where the arm leaves the bridge
 
 guitar = {
-    "id": "pad-guitar", "name": "Guitar (double-cut)", "order": 10, "theme": {"body": "#2443c4"},
+    "id": "pad-guitar", "name": "Guitar (double-cut)",
+    "group": "guitar", "groupName": "Guitar", "variant": "Double-cut (Strat style)", "trails": True, "flippable": True, "order": 10, "theme": {"body": "#2443c4"},
     "description": "A picture of a Guitar Hero style guitar: frets, strum and whammy light up as you play.",
     "size": (1800, 690),
     "art": f"""
@@ -302,15 +303,16 @@ guitar = {
     "items": [
         *[item(b, FRET_CX[i], 350, 46, 60, "", color=c, shape="fret") for i, (b, c) in enumerate(FRETS)],
         # Strum lies along the strings between the two pickups, like on the real guitars.
-        item(["pad:dpup", "pad:dpdown"], (PICKUPS[0] + PICKUPS[1]) / 2, 350, 196, 50, "STRUM",
-             shape="strum", small=True),
+        # One strum bar that rocks up or down with strum up / strum down.
+        item(["pad:dpup", "pad:dpdown"], (PICKUPS[0] + PICKUPS[1]) / 2, 350, 196, 60, "STRUM",
+             shape="strum", small=True, trail=False, rock=True),
         # Whammy: an arm from the bridge (it turns around its left end and swings when pushed).
         {"type": "bar", "label": "WHAMMY", "axis": "axis:rightx", "range": [-1, 1], "color": "#a77bff",
          "cx": WHAMMY[0] + 105, "cy": WHAMMY[1], "w": 210, "h": 20, "shape": "whammy",
          "angle": 38, "swing": -14},
         # Star power: a square button next to the bridge.
         item(["pad:back", "axis:righty>0.7", "axis:righty<-0.7"], 266, 226, 62, 62, "★",
-             color="#5ee7ff", shape="square", stat=False),
+             color="#5ee7ff", shape="square", stat=False, trail=False),
         {"type": "kps", "label": "NPS", "cx": 1150, "cy": 560, "w": 250, "h": 64},
         {"type": "total", "label": "NOTES", "cx": 1420, "cy": 560, "w": 250, "h": 64},
     ],
@@ -353,7 +355,8 @@ LP_KNOBS = [(182, 480), (287, 483), (226, 558), (332, 566)]
 LP_PEGS = [1636, 1700, 1763]      # tuners: buttons stick out past the headstock edges
 
 guitar_lp = {
-    "id": "pad-guitar-lp", "name": "Guitar (single-cut)", "order": 11, "theme": {"body": "#2a4fd6"},
+    "id": "pad-guitar-lp", "name": "Guitar (single-cut)",
+    "group": "guitar", "groupName": "Guitar", "variant": "Single-cut (Les Paul style)", "trails": True, "flippable": True, "order": 11, "theme": {"body": "#2a4fd6"},
     "description": "A picture of a Les Paul style Guitar Hero guitar: frets, strum and whammy light up as you play.",
     "size": (1870, 700),
     "art": f"""
@@ -386,12 +389,14 @@ guitar_lp = {
   {''.join(f'<circle class="knob" cx="{x}" cy="{y}" r="23"/>' for x, y in LP_KNOBS)}""",
     "items": [
         *[item(b, LP_FRET_CX[i], 350, 46, 60, "", color=c, shape="fret") for i, (b, c) in enumerate(FRETS)],
-        item(["pad:dpup", "pad:dpdown"], sum(LP_PICKUPS) / 2, 350, 124, 52, "STRUM", shape="strum", small=True),
+        # One strum bar that rocks up or down with strum up / strum down.
+        item(["pad:dpup", "pad:dpdown"], sum(LP_PICKUPS) / 2, 350, 124, 60, "STRUM", shape="strum", small=True,
+             trail=False, rock=True),
         {"type": "bar", "label": "WHAMMY", "axis": "axis:rightx", "range": [-1, 1], "color": "#a77bff",
          "cx": LP_WHAMMY[0] + 110, "cy": LP_WHAMMY[1], "w": 220, "h": 20, "shape": "whammy",
          "angle": 32, "swing": -14},
         item(["pad:back", "axis:righty>0.7", "axis:righty<-0.7"], 336, 214, 62, 62, "★",
-             color="#5ee7ff", shape="square", stat=False),
+             color="#5ee7ff", shape="square", stat=False, trail=False),
         {"type": "kps", "label": "NPS", "cx": 1180, "cy": 560, "w": 250, "h": 64},
         {"type": "total", "label": "NOTES", "cx": 1450, "cy": 560, "w": 250, "h": 64},
     ],
@@ -439,6 +444,8 @@ def build(c):
         "name": c["name"], "description": c["description"], "order": c["order"],
         "unit": UNIT, "gap": 0, **({"brand": c["brand"]} if c.get("brand") else {}), "skin": "pad",
         **({"theme": c["theme"]} if c.get("theme") else {}),
+        # Pictures of one thing in different styles show as one choice with a style select.
+        **{k: c[k] for k in ("group", "groupName", "variant", "trails", "flippable") if k in c},
         "art": {"src": f"/art/{c['id']}.svg", "x": 0, "y": 0, "w": W / 100, "h": H / 100},
         "items": items,
     }

@@ -430,3 +430,9 @@ select {
 
 /* "+ Add key" under the selected-key panel */
 .add-key { margin-top: 12px; width: 100%; }
+
+/* One row per input when a piece has several (strum up / down) */
+.bind-rows { display: grid; gap: 6px; }
+.bind-rows .bind-row { display: grid; grid-template-columns: 52px 1fr auto; align-items: center; gap: 8px; }
+.bind-rows .bind-name { color: var(--muted); font-size: 13px; }
+.bind-rows .chip { justify-self: start; }

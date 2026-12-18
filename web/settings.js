@@ -353,13 +353,34 @@
 
     // What it listens to
     if (type === "button") {
-      const chips = el("div", { className: "binds" }, ...bindsOf(item).map((b) => el("span", { className: "chip", textContent: prettyBind(b) })));
-      const change = el("button", { type: "button", className: "quiet", textContent: "Change…" });
-      change.addEventListener("click", async () => {
-        const bind = await captureBind();
-        if (bind) setEdit(selected, { bind: bind });
-      });
-      panel.append(field("Lights up with", el("div", { className: "bind-row" }, chips, change)));
+      const binds = bindsOf(item);
+      if (binds.length > 1) {
+        // Several inputs (e.g. strum up / strum down): change each one on its own.
+        const names = base.rock ? ["Up", "Down"] : [];
+        const rows = binds.map((b, n) => {
+          const change = el("button", { type: "button", className: "quiet", textContent: "Change…" });
+          change.addEventListener("click", async () => {
+            const bind = await captureBind(names[n] ? `${nameOf(labelText(item.label))}: ${names[n].toLowerCase()}` : null);
+            if (!bind) return;
+            const next = [...binds];
+            next[n] = bind;
+            setEdit(selected, { bind: next });
+          });
+          return el("div", { className: "bind-row" },
+            el("span", { className: "bind-name", textContent: names[n] || `Input ${n + 1}` }),
+            el("span", { className: "chip", textContent: prettyBind(b) }),
+            change);
+        });
+        panel.append(field(base.rock ? "Moves with" : "Lights up with", el("div", { className: "bind-rows" }, ...rows)));
+      } else {
+        const chips = el("div", { className: "binds" }, ...binds.map((b) => el("span", { className: "chip", textContent: prettyBind(b) })));
+        const change = el("button", { type: "button", className: "quiet", textContent: "Change…" });
+        change.addEventListener("click", async () => {
+          const bind = await captureBind();
+          if (bind) setEdit(selected, { bind: bind });
+        });
+        panel.append(field("Lights up with", el("div", { className: "bind-row" }, chips, change)));
+      }
     } else if (type === "stick" || type === "bar") {
       const what = type === "stick" ? (item.axes || []).map(prettyBind).join(" + ") : prettyBind(item.axis || "");
       panel.append(field("Follows", el("span", { className: "chip", textContent: what })));
@@ -405,20 +426,34 @@
     return el("label", { className: "toggle" }, el("span", { textContent: name }), box);
   }
 
+  async function useLayout(id) {
+    if (current.layout === id) return;
+    layout = await getLayout(id);
+    current.layout = id;
+    selected = -1;
+    const entry = layouts.find((l) => l.id === id);
+    if (entry?.group) localStorage.setItem("clackcast.style." + entry.group, id);
+    changed();
+  }
+
+  // Styles of one picture (the two guitars) show as one choice; the style is
+  // picked in Look.
   function renderLayouts() {
     const wrap = $("layouts");
     wrap.innerHTML = "";
+    const seen = new Set();
     for (const l of layouts) {
-      const on = l.id === current.layout;
+      if (l.group && seen.has(l.group)) continue;
+      if (l.group) seen.add(l.group);
+      const members = l.group ? layouts.filter((m) => m.group === l.group) : [l];
+      const on = members.some((m) => m.id === current.layout);
       const btn = el("button", { type: "button", className: "layout-opt" + (on ? " on" : ""), role: "radio", ariaChecked: String(on) },
-        el("strong", { textContent: l.name }),
-        el("span", { textContent: l.description }));
-      btn.addEventListener("click", async () => {
-        if (current.layout === l.id) return;
-        layout = await getLayout(l.id);
-        current.layout = l.id;
-        selected = -1;
-        changed();
+        el("strong", { textContent: l.groupName || l.name }),
+        el("span", { textContent: l.group ? `${l.description} ${members.length} styles: pick one in Look.` : l.description }));
+      btn.addEventListener("click", () => {
+        if (on) return;
+        const last = l.group && localStorage.getItem("clackcast.style." + l.group);
+        useLayout(members.some((m) => m.id === last) ? last : l.id).catch(console.error);
       });
       wrap.append(btn);
     }
@@ -438,6 +473,23 @@
     look.innerHTML = "";
     const st = style();
     const theme = layout?.theme || {};
+
+    // Style of the picture (e.g. which guitar).
+    const entry = layouts.find((l) => l.id === current.layout);
+    if (entry?.group) {
+      const pickStyle = el("select", {}, ...layouts.filter((l) => l.group === entry.group)
+        .map((l) => el("option", { value: l.id, textContent: l.variant || l.name })));
+      pickStyle.value = current.layout;
+      pickStyle.addEventListener("change", () => useLayout(pickStyle.value).catch(console.error));
+      look.append(el("label", { className: "row" }, el("span", { textContent: (entry.groupName || "Picture") + " style" }), pickStyle));
+    }
+
+    if (layout?.flippable) {
+      look.append(toggle("Flip (left-handed)", !!st.flip, (on) => {
+        st.flip = on || undefined;
+        changed();
+      }));
+    }
 
     if (layout?.art) look.append(colorRow("Controller color", "body", theme.body || DEFAULTS.body));
     look.append(colorRow("Pressed color", "accent", theme.accent || DEFAULTS.accent));
@@ -470,7 +522,7 @@
     }
 
     // Key trails: presses flow up out of the keys (on by default in rhythm layouts).
-    if (!layout?.art) {
+    if ((!layout?.art || typeof layout?.trails === "boolean") && !st.art) {
       const on = typeof st.trails === "boolean" ? st.trails : !!layout?.trails;
       look.append(toggle("Key trails (presses flow up)", on, (v) => {
         st.trails = v;
@@ -584,7 +636,7 @@
     }
     // Key trails add room above the keys (same as overlay.js).
     const st = current.style || {};
-    const trailsOn = !layout?.art && !st.art && (typeof st.trails === "boolean" ? st.trails : !!layout?.trails);
+    const trailsOn = (!layout?.art || typeof layout?.trails === "boolean") && !st.art && (typeof st.trails === "boolean" ? st.trails : !!layout?.trails);
     if (trailsOn && boxes.length) minY -= Math.min(12, Math.max(1, +(st.trailLength ?? layout?.trailLength ?? 4) || 4));
     const out = $("obs-size");
     if (maxX < minX) {
@@ -608,7 +660,8 @@
     if (e.code === "Escape") endCapture(null);
   });
 
-  function captureBind() {
+  function captureBind(what) {
+    $("capture-title").textContent = what ? `Press the new key for ${what}` : "Press the new key";
     $("capture").hidden = false;
     $("capture-cancel").focus();
     return new Promise((resolve) => (capture = { resolve }));

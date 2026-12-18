@@ -400,6 +400,10 @@ async fn list_layouts() -> impl IntoResponse {
                 "name": layout.get("name").cloned().unwrap_or(json!(id)),
                 "description": layout.get("description").cloned().unwrap_or(json!("")),
                 "order": layout.get("order").cloned().unwrap_or(json!(100)),
+                // Styles of one picture (e.g. two guitars) share a group.
+                "group": layout.get("group").cloned().unwrap_or(Value::Null),
+                "groupName": layout.get("groupName").cloned().unwrap_or(Value::Null),
+                "variant": layout.get("variant").cloned().unwrap_or(Value::Null),
             }))
         })
         .collect();

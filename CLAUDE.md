@@ -65,7 +65,14 @@ Key repeat is filtered in the backends (only the first down is sent).
 ### Layout JSON
 `{name, description, order, unit(px), gap, counts, trails, trailLength, theme{css vars}, items:[...]}`.
 `trails: true` = key trails on by default (rhythm layouts): presses flow up out of each button on one canvas
-behind the keys (overlay.js drawTrails, rAF only while bars move); the board grows `trailLength` units upward. Item `trail:false` = no trail (guitar strum/star power). Item: `type` button(default)/bar/stick/kps/total,
+behind the keys (overlay.js drawTrails, rAF only while bars move); the board grows `trailLength` units upward. Item `trail:false` = no trail (guitar strum/star power). Item `rock:[upBind, downBind]` = one piece that
+moves up/down with whichever bind is held (the guitar pictures' strum bar; classes rock-up/rock-down, CSS translate).
+Layout `flippable: true` (the guitars) = "Flip (left-handed)" in Look (style.flip): the art gets scaleX(-1) and each item
+moves to its mirrored x; kps/total move as one block (keep their order, item.flipShift); items with `mirror:false` stay
+put; angled items turn around their other end. Dragging while flipped saves unflipped positions.
+Picture layouts get trails only if they set `trails` (the guitars: above the frets). Layouts with the same `group`
+(+ `groupName`, `variant`) show as one entry in Shows, with a "<groupName> style" select in Look (settings.js
+useLayout; last style per group in localStorage). The two guitars are group "guitar" with the same item order. Item: `type` button(default)/bar/stick/kps/total,
 `x,y,w,h` in units, `label` (string or per-brand object `{xbox,ps,switch,default}`), `color` (same), `shape:"round"`, `small`,
 `bind` string or list: `key:KeyZ`, `mouse:left`, `pad:south`, `axis:righty>0.7`, `jbtn:3`, `jhat:0:up`, `jaxis:2>0.5`.
 bar: `axis`, `range`. stick: `axes:[x,y]`. `stat:false` excludes from KPS/total.

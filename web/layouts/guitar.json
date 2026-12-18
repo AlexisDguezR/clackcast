@@ -4,6 +4,7 @@
   "order": 14,
   "unit": 68,
   "trails": true,
+  "flippable": true,
   "items": [
     { "label": "", "bind": "pad:south",        "color": "#2fd35a", "x": 0, "y": 0, "shape": "round" },
     { "label": "", "bind": "pad:east",         "color": "#ff3b3b", "x": 1, "y": 0, "shape": "round" },
@@ -11,12 +12,14 @@
     { "label": "", "bind": "pad:west",         "color": "#2f8cff", "x": 3, "y": 0, "shape": "round" },
     { "label": "", "bind": "pad:leftshoulder", "color": "#ff8a1f", "x": 4, "y": 0, "shape": "round" },
 
-    { "label": "STRUM", "trail": false, "bind": ["pad:dpup", "pad:dpdown"], "x": 0.5, "y": 1.1, "w": 4, "h": 0.55 },
+    { "label": "STRUM ↑", "mirror": false, "trail": false, "bind": "pad:dpup", "x": 0.5, "y": 1.1, "w": 1.95, "h": 0.55 },
 
-    { "type": "bar", "label": "WHAMMY", "axis": "axis:rightx", "range": [-1, 1], "color": "#a77bff", "x": 0, "y": 1.75, "w": 2.45, "h": 0.5 },
-    { "label": "STAR POWER", "trail": false, "bind": ["pad:back", "axis:righty>0.7", "axis:righty<-0.7"], "color": "#5ee7ff", "stat": false, "x": 2.55, "y": 1.75, "w": 2.45, "h": 0.5 },
+    { "type": "bar", "label": "WHAMMY", "mirror": false, "axis": "axis:rightx", "range": [-1, 1], "color": "#a77bff", "x": 0, "y": 1.75, "w": 2.45, "h": 0.5 },
+    { "label": "STAR POWER", "mirror": false, "trail": false, "bind": ["pad:back", "axis:righty>0.7", "axis:righty<-0.7"], "color": "#5ee7ff", "stat": false, "x": 2.55, "y": 1.75, "w": 2.45, "h": 0.5 },
 
-    { "type": "kps", "label": "NPS", "x": 0, "y": 2.35, "w": 2.45, "h": 0.5 },
-    { "type": "total", "label": "NOTES", "x": 2.55, "y": 2.35, "w": 2.45, "h": 0.5 }
+    { "type": "kps", "label": "NPS", "mirror": false, "x": 0, "y": 2.35, "w": 2.45, "h": 0.5 },
+    { "type": "total", "label": "NOTES", "mirror": false, "x": 2.55, "y": 2.35, "w": 2.45, "h": 0.5 },
+
+    { "label": "STRUM ↓", "mirror": false, "trail": false, "bind": "pad:dpdown", "x": 2.55, "y": 1.1, "w": 1.95, "h": 0.55 }
   ]
 }

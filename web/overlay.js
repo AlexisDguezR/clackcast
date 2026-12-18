@@ -35,6 +35,7 @@
   let brand = params.get("brand") || "xbox";
   let brandForced = false;
   let showCounts = false;
+  let flip = false;              // left-handed: the picture is mirrored
 
   // Key trails (rhythm games): each press sends a bar up out of the key; a
   // held key keeps growing its bar until it's let go. Drawn on one canvas
@@ -67,11 +68,14 @@
   function isActive(view) {
     // A whammy arm lights up once it's pushed past half-way.
     if (view.item.shape === "whammy" && view.t > 0.5) return true;
-    return view.binds.some((b) => {
-      if (b.kind === "button") return (held.get(b.key)?.size || 0) > 0;
-      const v = axes.get(b.key) ?? 0;
-      return b.op === ">" ? v > b.value : v < b.value;
-    });
+    return view.binds.some(bindActive);
+  }
+
+  function bindActive(b) {
+    if (!b) return false;
+    if (b.kind === "button") return (held.get(b.key)?.size || 0) > 0;
+    const v = axes.get(b.key) ?? 0;
+    return b.op === ">" ? v > b.value : v < b.value;
   }
 
   // ---------- rendering ----------
@@ -237,19 +241,43 @@
     }
     if (minX === Infinity) minX = minY = 0;
     const st = config?.style || {};
-    trails.on = !art && (typeof st.trails === "boolean" ? st.trails : !!layout.trails);
+    // Pictures only get trails if the layout says so (the guitars: above the frets).
+    const canTrail = art ? art === layout.art && typeof layout.trails === "boolean" : true;
+    trails.on = canTrail && (typeof st.trails === "boolean" ? st.trails : !!layout.trails);
     trails.length = Math.min(12, Math.max(1, +(st.trailLength ?? layout.trailLength ?? 4) || 4));
     trails.speed = Math.min(20, Math.max(1, +(st.trailSpeed ?? 5) || 5));
     if (trails.on && shown.length) minY -= trails.length;
     statKeys = new Set();
+    // Flip (left-handed guitar): mirror the picture and move every piece to its
+    // mirrored spot; labels stay readable.
+    flip = !!(layout.flippable && st.flip);
+    const mirrorX = (x, w) => minX + maxX - x - w;
+    if (flip) {
+      // Counters move as one block so they keep reading NPS, NOTES; items
+      // marked mirror:false (text rows already centered) stay put.
+      const stats = shown.filter((s) => s.item.type === "kps" || s.item.type === "total");
+      const s0 = Math.min(...stats.map((s) => s.item.x || 0));
+      const s1 = Math.max(...stats.map((s) => (s.item.x || 0) + (s.item.w || 1)));
+      for (const s of shown) {
+        const it = s.item;
+        if (it.mirror === false) continue;
+        if (stats.includes(s)) {
+          it.flipShift = mirrorX(s0, s1 - s0) - s0;
+          it.x = (it.x || 0) + it.flipShift;
+        }
+        else it.x = mirrorX(it.x || 0, it.w || 1);
+      }
+    }
     board.className = "board"
       + (layout.skin ? " skin-" + layout.skin : "")
-      + (config?.style?.hideRest ? " hide-rest" : "");
+      + (config?.style?.hideRest ? " hide-rest" : "")
+      + (flip ? " flipped" : "");
 
     if (art) {
       const a = document.createElement("div");
       a.className = "art";
-      a.style.left = PAD + ((art.x || 0) - minX) * unit + "px";
+      a.style.left = PAD + ((flip ? mirrorX(art.x || 0, art.w) : art.x || 0) - minX) * unit + "px";
+      if (flip) a.style.transform = "scaleX(-1)";
       a.style.top = PAD + ((art.y || 0) - minY) * unit + "px";
       a.style.width = art.w * unit + "px";
       a.style.height = art.h * unit + "px";
@@ -294,8 +322,9 @@
       if (item.vertical) el.classList.add("vertical");
       // Tilted items (a whammy arm) turn around their left end.
       if (item.angle || item.swing) {
-        el.style.transformOrigin = "0 50%";
-        el.style.rotate = (item.angle || 0) + "deg";
+        // Turns around its left end (its right end when flipped).
+        el.style.transformOrigin = flip ? "100% 50%" : "0 50%";
+        el.style.rotate = (flip ? -1 : 1) * (item.angle || 0) + "deg";
       }
       if (hidden) el.classList.add("ghost");
       if (editing) {
@@ -328,7 +357,11 @@
             if (!moved) return;
             const dx = (up.clientX - sx) / (unit * boardScale);
             const dy = (up.clientY - sy) / (unit * boardScale);
-            const nx = Math.round((origX + dx) * 50) / 50;
+            // Saved positions are always unflipped.
+            let nx = origX + dx;
+            if (flip && item.flipShift !== undefined) nx -= item.flipShift;
+            else if (flip && item.mirror !== false) nx = mirrorX(nx, item.w || 1);
+            nx = Math.round(nx * 50) / 50;
             const ny = Math.round((origY + dy) * 50) / 50;
             parent.postMessage({ clackcast: "move", index, x: nx, y: ny }, location.origin);
           };
@@ -466,7 +499,7 @@
       view.t = t;
       view.fill.style.transform = view.item.vertical ? `scaleY(${t})` : `scaleX(${t})`;
       // A whammy arm also swings as it is pushed.
-      if (view.item.swing) view.el.style.rotate = (view.item.angle || 0) + t * view.item.swing + "deg";
+      if (view.item.swing) view.el.style.rotate = (flip ? -1 : 1) * ((view.item.angle || 0) + t * view.item.swing) + "deg";
     }
     if (view.type === "stick") {
       const x = axes.get(view.axisX) ?? 0;
@@ -477,6 +510,16 @@
     }
 
     const active = isActive(view);
+    // A rocking piece (guitar strum bar): its first input pushes it up, its second down.
+    if (view.item.rock) {
+      const up = bindActive(view.binds[0]), down = bindActive(view.binds[1]);
+      const dir = down && !up ? 1 : up && !down ? -1 : 0;
+      if (dir) {
+        view.el.style.translate = `0 ${dir * 24}%`;
+        view.el.classList.toggle("rock-up", dir < 0);
+        view.el.classList.toggle("rock-down", dir > 0);
+      }
+    }
     if (view.lane && active !== view.down) {
       view.down = active;
       const now = performance.now();
@@ -498,7 +541,8 @@
       const off = () => {
         if (!isActive(view)) {
           view.lit = false;
-          view.el.classList.remove("on");
+          view.el.classList.remove("on", "rock-up", "rock-down");
+          if (view.item.rock) view.el.style.translate = "";
         }
       };
       if (shown >= MIN_LIT_MS) off();
