@@ -202,51 +202,32 @@ html, body {
   stroke-dasharray: 4 2;
 }
 
-/* Pudding / RGB Underglow (3D sculpted cap + glowing translucent RGB skirt) */
-.board.style-pudding .item:not(.stat):not(.stick):not(.bar):not([class*="shape-mouse-"]) {
-  border: 2px solid color-mix(in srgb, var(--c, var(--accent)) 75%, white);
-  border-radius: 11px;
-  padding-bottom: 7px;
-  background:
-    linear-gradient(180deg,
-      color-mix(in srgb, var(--c, var(--accent)) 55%, rgba(255, 255, 255, 0.16)) 0%,
-      color-mix(in srgb, var(--c, var(--accent)) 78%, rgba(255, 255, 255, 0.22)) 100%
-    );
-  box-shadow: 0 4px 18px color-mix(in srgb, var(--c, var(--accent)) 45%, transparent);
+/* Pudding / RGB Underglow (works with Flat, 3D Keycap, and Isometric) */
+.board.style-pudding:not(.style-keycap) .item:not(.stat):not(.stick):not(.bar):not([class*="shape-mouse-"]) {
+  border: 2px solid color-mix(in srgb, var(--c, var(--pudding, var(--accent))) 70%, transparent);
+  border-bottom-width: 7px;
+  border-bottom-color: color-mix(in srgb, var(--c, var(--pudding, var(--accent))) 78%, rgba(255, 255, 255, 0.2));
+  background: color-mix(in srgb, var(--cap) 94%, #000);
+  box-shadow: 0 4px 16px color-mix(in srgb, var(--c, var(--pudding, var(--accent))) 45%, transparent);
 }
-.board.style-pudding .item:not(.stat):not(.stick):not(.bar):not([class*="shape-mouse-"])::before {
-  content: "";
-  position: absolute;
-  inset: 3px 7px 10px 7px;
-  border-radius: 8px;
-  background: linear-gradient(
-    180deg,
-    color-mix(in srgb, var(--cap) 92%, white) 0%,
-    color-mix(in srgb, var(--cap) 96%, #000) 100%
+.board.style-pudding.style-keycap .item:not(.stat):not(.stick):not(.bar):not([class*="shape-mouse-"]) {
+  border-color: color-mix(in srgb, var(--c, var(--pudding, var(--accent))) 75%, white);
+  background: linear-gradient(180deg,
+    color-mix(in srgb, var(--c, var(--pudding, var(--accent))) 55%, rgba(255, 255, 255, 0.16)) 0%,
+    color-mix(in srgb, var(--c, var(--pudding, var(--accent))) 78%, rgba(255, 255, 255, 0.22)) 100%
   );
-  border: 1.5px solid color-mix(in srgb, var(--c, var(--accent)) 50%, white);
-  box-shadow:
-    inset 0 2px 5px rgba(0, 0, 0, 0.25),
-    0 2px 6px rgba(0, 0, 0, 0.35);
-  pointer-events: none;
-  transition: inset 70ms ease-out, background 70ms ease-out, border-color 70ms ease-out;
+  box-shadow: 0 4px 18px color-mix(in srgb, var(--c, var(--pudding, var(--accent))) 45%, transparent);
 }
-.board.style-pudding .item.round:not(.stat):not(.stick):not(.bar):not([class*="shape-mouse-"])::before {
-  border-radius: 999px;
-}
-.board.style-pudding .item:not(.stat):not(.stick):not(.bar):not([class*="shape-mouse-"]) .label,
-.board.style-pudding .item:not(.stat):not(.stick):not(.bar):not([class*="shape-mouse-"]) .count {
-  position: relative;
-  z-index: 1;
+.board.style-pudding.style-keycap .item:not(.stat):not(.stick):not(.bar):not([class*="shape-mouse-"])::before {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--cap) 92%, white) 0%, color-mix(in srgb, var(--cap) 96%, #000) 100%);
+  border-color: color-mix(in srgb, var(--c, var(--pudding, var(--accent))) 50%, white);
 }
 .board.style-pudding .item.on:not(.stat):not(.stick):not(.bar):not([class*="shape-mouse-"]) {
-  transform: translateY(3px);
-  border-color: #ffffff;
-  background: color-mix(in srgb, var(--c, var(--accent)) 90%, white);
+  background: color-mix(in srgb, var(--c, var(--accent)) 85%, #000);
+  border-color: color-mix(in srgb, var(--c, var(--accent)) 75%, white);
   box-shadow: 0 0 24px color-mix(in srgb, var(--c, var(--accent)) 90%, transparent);
 }
-.board.style-pudding .item.on:not(.stat):not(.stick):not(.bar):not([class*="shape-mouse-"])::before {
-  inset: 6px 7px 7px 7px;
+.board.style-pudding.style-keycap .item.on:not(.stat):not(.stick):not(.bar):not([class*="shape-mouse-"])::before {
   background: color-mix(in srgb, var(--c, var(--accent)) 75%, #000);
   border-color: color-mix(in srgb, var(--c, var(--accent)) 80%, white);
 }
@@ -259,6 +240,10 @@ html, body {
   border: 1.5px solid rgba(255, 255, 255, 0.24);
   border-bottom-width: 3px;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 4px 12px rgba(0, 0, 0, 0.25);
+}
+.board.style-glass.style-keycap .item:not(.stat):not(.stick):not(.bar):not([class*="shape-mouse-"])::before {
+  background: color-mix(in srgb, var(--cap) 35%, rgba(255, 255, 255, 0.14));
+  border-color: rgba(255, 255, 255, 0.28);
 }
 .board.style-glass .item.on:not(.stat):not(.stick):not(.bar):not([class*="shape-mouse-"]) {
   background: color-mix(in srgb, var(--c, var(--accent)) 55%, rgba(255, 255, 255, 0.15));
@@ -275,6 +260,10 @@ html, body {
   color: color-mix(in srgb, var(--c, var(--accent)) 75%, white);
   box-shadow: 0 0 8px color-mix(in srgb, var(--c, var(--accent)) 35%, transparent);
 }
+.board.style-neon.style-keycap .item:not(.stat):not(.stick):not(.bar):not([class*="shape-mouse-"])::before {
+  background: rgba(10, 10, 16, 0.5);
+  border-color: color-mix(in srgb, var(--c, var(--accent)) 65%, transparent);
+}
 .board.style-neon .item.on:not(.stat):not(.stick):not(.bar):not([class*="shape-mouse-"]) {
   background: color-mix(in srgb, var(--c, var(--accent)) 28%, transparent);
   border-color: #fff;
@@ -285,14 +274,14 @@ html, body {
 }
 
 /* Retro / Pixel */
-.board.style-pixel .item:not(.stat):not(.stick):not(.bar):not([class*="shape-mouse-"]) {
+.board.style-pixel .item:not(.stat):not(.stick):not(.bar):not([class*="shape-mouse-"]),
+.board.style-pixel.style-keycap .item:not(.stat):not(.stick):not(.bar):not([class*="shape-mouse-"])::before {
   border-radius: 0;
+}
+.board.style-pixel .item:not(.stat):not(.stick):not(.bar):not([class*="shape-mouse-"]) {
   border: 2px solid rgba(255, 255, 255, 0.4);
   box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.75);
   transition: transform 40ms steps(2), background-color 40ms steps(2), box-shadow 40ms steps(2);
-}
-.board.style-pixel .item.round:not(.stat):not(.stick):not(.bar):not([class*="shape-mouse-"]) {
-  border-radius: 0;
 }
 .board.style-pixel .item.on:not(.stat):not(.stick):not(.bar):not([class*="shape-mouse-"]) {
   transform: translate(2px, 2px);
@@ -336,16 +325,16 @@ html, body {
 
 /* Isometric + Finish combinations */
 .board.style-pudding .iso-wall-a {
-  fill: color-mix(in srgb, var(--c, var(--accent)) 58%, rgba(255, 255, 255, 0.14));
-  stroke: color-mix(in srgb, var(--c, var(--accent)) 75%, transparent);
+  fill: color-mix(in srgb, var(--c, var(--pudding, var(--accent))) 58%, rgba(255, 255, 255, 0.14));
+  stroke: color-mix(in srgb, var(--c, var(--pudding, var(--accent))) 75%, transparent);
 }
 .board.style-pudding .iso-wall-b {
-  fill: color-mix(in srgb, var(--c, var(--accent)) 42%, rgba(255, 255, 255, 0.1));
-  stroke: color-mix(in srgb, var(--c, var(--accent)) 65%, transparent);
+  fill: color-mix(in srgb, var(--c, var(--pudding, var(--accent))) 42%, rgba(255, 255, 255, 0.1));
+  stroke: color-mix(in srgb, var(--c, var(--pudding, var(--accent))) 65%, transparent);
 }
 .board.style-pudding .iso-top {
   fill: color-mix(in srgb, var(--cap) 94%, #000);
-  stroke: color-mix(in srgb, var(--c, var(--accent)) 65%, white);
+  stroke: color-mix(in srgb, var(--c, var(--pudding, var(--accent))) 65%, white);
 }
 .board.style-pudding .iso-key.on .iso-wall-a {
   fill: color-mix(in srgb, var(--c, var(--accent)) 85%, white);

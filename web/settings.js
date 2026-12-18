@@ -1580,31 +1580,51 @@
     if (!layout?.art) {
       look.append(colorRow(t("look.keyColor"), "cap", DEFAULTS.cap));
       const keyAngleSel = el("select", {},
-        el("option", { value: "straight", textContent: t("look.keyAngleStraight") }),
+        el("option", { value: "flat", textContent: t("look.keyAngleStraight") }),
+        el("option", { value: "keycap", textContent: t("look.keyStyleKeycap") }),
         el("option", { value: "iso-l", textContent: t("look.keyStyleIsoL") }),
         el("option", { value: "iso-r", textContent: t("look.keyStyleIsoR") }));
-      const curAngle = st.keyAngle || (st.keyStyle === "iso-l" || st.keyStyle === "iso-r" ? st.keyStyle : "straight");
-      keyAngleSel.value = ["iso-l", "iso-r"].includes(curAngle) ? curAngle : "straight";
+      const curAngle = st.keyAngle || (["keycap", "iso-l", "iso-r"].includes(st.keyStyle) ? st.keyStyle : "flat");
+      keyAngleSel.value = ["keycap", "iso-l", "iso-r"].includes(curAngle) ? curAngle : "flat";
       keyAngleSel.addEventListener("change", () => {
-        st.keyAngle = keyAngleSel.value === "straight" ? undefined : keyAngleSel.value;
-        if (st.keyStyle === "iso-l" || st.keyStyle === "iso-r") delete st.keyStyle;
+        st.keyAngle = keyAngleSel.value === "flat" ? undefined : keyAngleSel.value;
+        if (["keycap", "iso-l", "iso-r"].includes(st.keyStyle)) delete st.keyStyle;
         changed({ redraw: false });
       });
       look.append(el("label", { className: "row" }, el("span", { textContent: t("look.keyAngle") }), keyAngleSel));
 
       const keyStyleSel = el("select", {},
         el("option", { value: "flat", textContent: t("look.keyStyleFlat") }),
-        el("option", { value: "keycap", textContent: t("look.keyStyleKeycap") }),
         el("option", { value: "pudding", textContent: t("look.keyStylePudding") }),
         el("option", { value: "glass", textContent: t("look.keyStyleGlass") }),
         el("option", { value: "neon", textContent: t("look.keyStyleNeon") }),
         el("option", { value: "pixel", textContent: t("look.keyStylePixel") }));
-      keyStyleSel.value = ["keycap", "pudding", "glass", "neon", "pixel"].includes(st.keyStyle) ? st.keyStyle : "flat";
+      keyStyleSel.value = ["pudding", "glass", "neon", "pixel"].includes(st.keyStyle) ? st.keyStyle : "flat";
       keyStyleSel.addEventListener("change", () => {
         st.keyStyle = keyStyleSel.value === "flat" ? undefined : keyStyleSel.value;
-        changed({ redraw: false });
+        changed();
       });
       look.append(el("label", { className: "row" }, el("span", { textContent: t("look.keyStyle") }), keyStyleSel));
+      if (st.keyStyle === "pudding") {
+        const pcWrap = el("span", { style: "display:flex;gap:8px;align-items:center" });
+        const addReset = () => {
+          if (pcWrap.querySelector(".link")) return;
+          const rst = el("button", { type: "button", className: "link", textContent: t("item.reset") });
+          rst.addEventListener("click", () => {
+            delete st.puddingColor;
+            changed();
+          });
+          pcWrap.append(rst);
+        };
+        const pc = colorControl(st.puddingColor || st.accent || theme.accent || DEFAULTS.accent, (val) => {
+          st.puddingColor = val;
+          changed({ redraw: false });
+          addReset();
+        });
+        pcWrap.append(pc);
+        if (st.puddingColor) addReset();
+        look.append(el("div", { className: "row sub" }, el("span", { textContent: t("look.puddingColor") }), pcWrap));
+      }
       look.append(toggle(t("look.moldedLegend"), !!st.moldedLegend, (on) => {
         st.moldedLegend = on || undefined;
         changed({ redraw: false });

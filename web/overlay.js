@@ -122,6 +122,7 @@
     if (params.get("accent")) theme.accent = "#" + params.get("accent").replace(/^#/, "");
     const st = config?.style || {};
     if (st.accent) theme.accent = st.accent;
+    if (st.puddingColor) theme.pudding = st.puddingColor;
     if (st.text) theme.text = st.text;
     if (st.cap) theme.cap = hexToRgba(st.cap, st.capAlpha ?? 0.78);
     const root = document.documentElement.style;
@@ -327,13 +328,15 @@
         else it.x = mirrorX(it.x || 0, it.w || 1);
       }
     }
-    const rawAngle = st.keyAngle || (st.keyStyle === "iso-l" || st.keyStyle === "iso-r" ? st.keyStyle : null);
+    const rawAngle = st.keyAngle || (["keycap", "iso-l", "iso-r"].includes(st.keyStyle) ? st.keyStyle : null);
     const isoMode = !art && (rawAngle === "iso-l" || rawAngle === "iso-r") ? rawAngle : null;
-    const cssStyle = ["keycap", "pudding", "glass", "neon", "pixel"].includes(st.keyStyle) ? st.keyStyle : "";
+    const isKeycap = rawAngle === "keycap" || st.keyStyle === "keycap";
+    const cssFinish = ["pudding", "glass", "neon", "pixel"].includes(st.keyStyle) ? st.keyStyle : "";
     board.className = "board"
       + (layout.skin ? " skin-" + layout.skin : "")
       + (config?.style?.hideRest ? " hide-rest" : "")
-      + (cssStyle ? " style-" + cssStyle : "")
+      + (isKeycap ? " style-keycap" : "")
+      + (cssFinish ? " style-" + cssFinish : "")
       + (isoMode ? " style-" + isoMode : "")
       + (st.moldedLegend ? " molded-legend" : "")
       + (st.tapRipple ? " tap-ripple" : "")
