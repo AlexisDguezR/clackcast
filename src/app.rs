@@ -3,17 +3,20 @@
 //! of the web view stays in memory while you play. Clackcast keeps running in
 //! the tray until you pick Quit.
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
 use tauri::image::Image;
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Manager, RunEvent, WebviewUrl, WebviewWindowBuilder};
+use tauri_plugin_notification::NotificationExt;
 
 use crate::hub::Hub;
 use crate::server::{self, user_layouts_dir};
 
 const WINDOW: &str = "settings";
+static TRAY_NOTIFIED: AtomicBool = AtomicBool::new(false);
 
 pub fn run(listener: std::net::TcpListener, hub: Arc<Hub>, port: u16, url: String, quiet: bool) {
     let app = tauri::Builder::default()
@@ -22,6 +25,7 @@ pub fn run(listener: std::net::TcpListener, hub: Arc<Hub>, port: u16, url: Strin
             #[cfg(target_os = "macos")]
             app.set_activation_policy(tauri::ActivationPolicy::Accessory);
 
+            app.handle().plugin(tauri_plugin_notification::init())?;
             app.handle().plugin(tauri_plugin_updater::Builder::new().build())?;
 
             let handle = app.handle().clone();
@@ -62,16 +66,34 @@ pub fn run(listener: std::net::TcpListener, hub: Arc<Hub>, port: u16, url: Strin
         .build(tauri::generate_context!())
         .expect("could not start Clackcast");
 
-    app.run(|_app, event| match event {
+    app.run(|app, event| match event {
         // Closing the settings window must not quit: Clackcast lives in the tray.
         // Quit from the tray menu passes an exit code, so it goes through.
         RunEvent::ExitRequested { code: None, api, .. } => api.prevent_exit(),
-        #[cfg(target_os = "macos")]
         RunEvent::WindowEvent {
+            label,
             event: tauri::WindowEvent::Destroyed,
             ..
-        } => {
-            let _ = _app.set_activation_policy(tauri::ActivationPolicy::Accessory);
+        } if label == WINDOW => {
+            #[cfg(target_os = "macos")]
+            let _ = app.set_activation_policy(tauri::ActivationPolicy::Accessory);
+            if !TRAY_NOTIFIED.swap(true, Ordering::Relaxed) {
+                let handle = app.clone();
+                std::thread::spawn(move || {
+                    let (title, body) = if server::current_lang() == "es" {
+                        (
+                            "Clackcast sigue en segundo plano",
+                            "Puedes reabrirlo o cerrarlo desde el ícono de la bandeja.",
+                        )
+                    } else {
+                        (
+                            "Clackcast is still running in the background",
+                            "You can reopen or quit it from the system tray icon.",
+                        )
+                    };
+                    let _ = handle.notification().builder().title(title).body(body).show();
+                });
+            }
         }
         _ => {}
     });
