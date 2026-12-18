@@ -149,7 +149,8 @@ jobs:
               "  ```sh",
               "  xattr -cr /Applications/Clackcast.app",
               "  ```",
-              "- **Windows (`-setup.exe`)**: Run the installer (if SmartScreen appears, click **More info → Run anyway**).",
+              "- **Windows Installer (`-setup.exe`)**: Recommended. Full installer with Start Menu shortcut and uninstaller (if SmartScreen appears, click **More info → Run anyway**).",
+              "- **Windows Portable (`-portable.exe`)**: Standalone single-file executable — run directly with no installation required.",
               "- **Linux (`.AppImage` / `.deb`)**: Run the `.AppImage` or install the `.deb`. For global keyboard/mouse capture on Wayland/X11, make sure your user is in the `input` group (`sudo usermod -aG input $USER` and log back in).",
             ].join("\n");
             const notes = (en ? `### What\u0027s new\n${en}\n\n` : "") + (es ? `### Novedades\n${es}\n\n` : "") + install + "\n";
@@ -232,16 +233,23 @@ jobs:
       - name: Build Windows installer (NSIS)
         run: npx --yes @tauri-apps/cli@2 build --bundles nsis
 
-      - name: Upload Windows installer and checksums
+      - name: Upload Windows installer, portable exe, and checksums
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.version.outputs.tag }}
+          VERSION: ${{ needs.version.outputs.version }}
         shell: bash
         run: |
           shopt -s nullglob
-          files=(target/release/bundle/nsis/*-setup.exe target/release/clackcast.exe)
+          portable="target/release/Clackcast_${VERSION}_x64-portable.exe"
+          if [ ! -f target/release/clackcast.exe ]; then
+            echo "Missing target/release/clackcast.exe!" >&2
+            exit 1
+          fi
+          cp target/release/clackcast.exe "${portable}"
+          files=(target/release/bundle/nsis/*-setup.exe "${portable}")
           if [ ${#files[@]} -lt 2 ]; then
-            echo "Missing Windows NSIS installer or clackcast.exe!" >&2
+            echo "Missing Windows NSIS installer or portable exe!" >&2
             exit 1
           fi
           sha256sum "${files[@]}" > SHA256SUMS-windows.txt
