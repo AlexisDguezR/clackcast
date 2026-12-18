@@ -1,5 +1,10 @@
 # Historial de cambios
 
+## Unreleased
+
+- **Soporte para Linux (`.AppImage` y `.deb`)**: Captura global de teclado, mouse y rueda mediante `evdev` (compatible con X11 y Wayland) y compilación automática para Linux.
+- **Corrección en macOS**: Se corrigió el enlazado de `libclang_rt.osx.a` al compilar el `.dmg` en modo release.
+
 ## v0.1.0 · 2026-12-17
 
 Primera versión pública de **Clackcast** — un overlay ligero de teclado, mouse, controles y ritmo para streamers con enlaces en vivo para OBS.

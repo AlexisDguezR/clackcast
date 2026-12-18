@@ -11,6 +11,8 @@ mod controllers;
 mod keyboard_macos;
 #[cfg(windows)]
 mod keyboard_windows;
+#[cfg(target_os = "linux")]
+mod keyboard_linux;
 
 pub fn spawn_all(hub: Arc<Hub>) {
     {
@@ -33,7 +35,13 @@ pub fn spawn_all(hub: Arc<Hub>) {
         .spawn(move || keyboard_windows::run(hub))
         .expect("keyboard thread");
 
-    #[cfg(not(any(windows, target_os = "macos")))]
+    #[cfg(target_os = "linux")]
+    std::thread::Builder::new()
+        .name("keyboard".into())
+        .spawn(move || keyboard_linux::run(hub))
+        .expect("keyboard thread");
+
+    #[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
     {
         log::warn!("keyboard capture is not supported on this OS yet");
         hub.set_status("keyboard", serde_json::json!("unsupported"));

@@ -17,7 +17,9 @@
     "targets": [
       "nsis",
       "app",
-      "dmg"
+      "dmg",
+      "deb",
+      "appimage"
     ],
     "publisher": "Clackcast",
     "category": "Utility",

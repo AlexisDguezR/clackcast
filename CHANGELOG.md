@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **Linux support (`.AppImage` & `.deb`)**: Added global keyboard, mouse, and scroll wheel capture via `evdev` (works on both X11 and Wayland) and automated Linux builds.
+- **macOS release fix**: Fixed linking `libclang_rt.osx.a` in release/DMG builds.
+
 ## v0.1.0 · 2026-12-17
 
 First public release of **Clackcast** — a lightweight desktop input overlay for streamers with live OBS Browser Source links.
