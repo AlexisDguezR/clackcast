@@ -1581,10 +1581,12 @@
       look.append(colorRow(t("look.keyColor"), "cap", DEFAULTS.cap));
       const keyStyleSel = el("select", {},
         el("option", { value: "flat", textContent: t("look.keyStyleFlat") }),
-        el("option", { value: "keycap", textContent: t("look.keyStyleKeycap") }));
-      keyStyleSel.value = st.keyStyle === "keycap" ? "keycap" : "flat";
+        el("option", { value: "keycap", textContent: t("look.keyStyleKeycap") }),
+        el("option", { value: "iso-l", textContent: t("look.keyStyleIsoL") }),
+        el("option", { value: "iso-r", textContent: t("look.keyStyleIsoR") }));
+      keyStyleSel.value = ["keycap", "iso-l", "iso-r"].includes(st.keyStyle) ? st.keyStyle : "flat";
       keyStyleSel.addEventListener("change", () => {
-        st.keyStyle = keyStyleSel.value === "keycap" ? "keycap" : undefined;
+        st.keyStyle = keyStyleSel.value === "flat" ? undefined : keyStyleSel.value;
         changed({ redraw: false });
       });
       look.append(el("label", { className: "row" }, el("span", { textContent: t("look.keyStyle") }), keyStyleSel));

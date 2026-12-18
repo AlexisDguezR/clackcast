@@ -327,10 +327,12 @@
         else it.x = mirrorX(it.x || 0, it.w || 1);
       }
     }
+    const isoMode = !art && (st.keyStyle === "iso-l" || st.keyStyle === "iso-r") ? st.keyStyle : null;
     board.className = "board"
       + (layout.skin ? " skin-" + layout.skin : "")
       + (config?.style?.hideRest ? " hide-rest" : "")
       + (st.keyStyle === "keycap" ? " style-keycap" : "")
+      + (isoMode ? " style-" + isoMode : "")
       + (flip ? " flipped" : "");
     board.dataset.minX = String(minX);
     board.dataset.minY = String(minY);
@@ -374,32 +376,59 @@
       trails.ctx = trails.canvas.getContext("2d");
     }
 
+    let isoSvg = null;
+    let isoMinX = Infinity, isoMinY = Infinity, isoMaxX = -Infinity, isoMaxY = -Infinity;
+    const isIsoLeft = isoMode === "iso-l";
+    if (isoMode) {
+      isoSvg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      isoSvg.setAttribute("class", "iso-board");
+      board.appendChild(isoSvg);
+      shown.sort((a, b) =>
+        ((a.item.y || 0) + (a.item.h || 1)) - ((b.item.y || 0) + (b.item.h || 1))
+        || (isIsoLeft
+          ? ((b.item.x || 0) + (b.item.w || 1)) - ((a.item.x || 0) + (a.item.w || 1))
+          : (a.item.x || 0) - (b.item.x || 0))
+      );
+    }
+    const isoPt = (px, py, pz = 0) => isIsoLeft
+      ? [(px + py) * 0.866, (py - px) * 0.5 - pz]
+      : [(px - py) * 0.866, (px + py) * 0.5 - pz];
+
     for (const { item, index, hidden } of shown) {
       const type = item.type || "button";
       const x = (item.x || 0) - minX, y = (item.y || 0) - minY, w = item.w || 1, h = item.h || 1;
+      const isIsoBtn = !!(isoMode && type === "button" && !String(item.shape || "").startsWith("mouse-"));
 
-      const el = document.createElement("div");
-      el.className = `item ${type}`;
-      el.style.left = PAD + x * unit + gap / 2 + "px";
-      el.style.top = PAD + y * unit + gap / 2 + "px";
-      el.style.width = w * unit - gap + "px";
-      el.style.height = h * unit - gap + "px";
-      if (item.shape === "round") el.classList.add("round");
-      if (item.shape) el.classList.add("shape-" + item.shape);
-      if (item.glyph) el.classList.add("glyph-" + item.glyph);
-      if (item.lightbar) el.classList.add("lightbar");
-      if (item.small || h < 0.75) el.classList.add("small");
-      if (item.vertical) el.classList.add("vertical");
-      // Tilted items (a whammy arm) turn around their left end.
-      if (item.angle || item.swing) {
-        // Turns around its left end (its right end when flipped).
-        el.style.transformOrigin = flip ? "100% 50%" : "0 50%";
-        el.style.rotate = (flip ? -1 : 1) * (item.angle || 0) + "deg";
+      const el = isIsoBtn
+        ? document.createElementNS("http://www.w3.org/2000/svg", "g")
+        : document.createElement("div");
+      if (isIsoBtn) {
+        el.setAttribute("class", "iso-key" + (hidden ? " ghost" : "") + (editing ? " pickable" : "") + (editing && (index === selected || selection.has(index)) ? " selected" : ""));
+      } else {
+        el.className = `item ${type}`;
+        el.style.left = PAD + x * unit + gap / 2 + "px";
+        el.style.top = PAD + y * unit + gap / 2 + "px";
+        el.style.width = w * unit - gap + "px";
+        el.style.height = h * unit - gap + "px";
+        if (item.shape === "round") el.classList.add("round");
+        if (item.shape) el.classList.add("shape-" + item.shape);
+        if (item.glyph) el.classList.add("glyph-" + item.glyph);
+        if (item.lightbar) el.classList.add("lightbar");
+        if (item.small || h < 0.75) el.classList.add("small");
+        if (item.vertical) el.classList.add("vertical");
+        // Tilted items (a whammy arm) turn around their left end.
+        if (item.angle || item.swing) {
+          // Turns around its left end (its right end when flipped).
+          el.style.transformOrigin = flip ? "100% 50%" : "0 50%";
+          el.style.rotate = (flip ? -1 : 1) * (item.angle || 0) + "deg";
+        }
+        if (hidden) el.classList.add("ghost");
+        if (editing) {
+          el.classList.add("pickable");
+          if (index === selected || selection.has(index)) el.classList.add("selected");
+        }
       }
-      if (hidden) el.classList.add("ghost");
       if (editing) {
-        el.classList.add("pickable");
-        if (index === selected || selection.has(index)) el.classList.add("selected");
         let moved = false;
         el.addEventListener("pointerdown", (ev) => {
           if (ev.button !== 0) return;
@@ -623,17 +652,51 @@
         el.appendChild(view.value);
       }
 
-      view.label = document.createElement("span");
-      view.label.className = "label";
-      el.appendChild(view.label);
+      if (isIsoBtn) {
+        const kx = x * unit + gap / 2, ky = y * unit + gap / 2;
+        const kw = w * unit - gap, kh = h * unit - gap;
+        const H = Math.round(unit * 0.34);
+        const T = Math.min(7, kw * 0.14, kh * 0.14);
+        const bTL = isoPt(kx, ky, 0), bTR = isoPt(kx + kw, ky, 0);
+        const bBR = isoPt(kx + kw, ky + kh, 0), bBL = isoPt(kx, ky + kh, 0);
+        const tTL = isoPt(kx + T, ky + T, H), tTR = isoPt(kx + kw - T, ky + T, H);
+        const tBR = isoPt(kx + kw - T, ky + kh - T, H), tBL = isoPt(kx + T, ky + kh - T, H);
+        for (const [px, py] of [bTL, bTR, bBR, bBL, tTL, tTR, tBR, tBL]) {
+          if (px < isoMinX) isoMinX = px;
+          if (py < isoMinY) isoMinY = py;
+          if (px > isoMaxX) isoMaxX = px;
+          if (py > isoMaxY) isoMaxY = py;
+        }
+        const polyPts = (pts) => pts.map((p) => p[0].toFixed(1) + "," + p[1].toFixed(1)).join(" ");
+        const wallA = isIsoLeft ? [bTL, bBL, tBL, tTL] : [bBL, bBR, tBR, tBL];
+        const wallB = isIsoLeft ? [bBL, bBR, tBR, tBL] : [bBR, bTR, tTR, tBR];
+        const [cx, cy] = isoPt(kx + kw / 2, ky + kh / 2, H);
+        const mat = isIsoLeft
+          ? "matrix(0.866, -0.5, 0.866, 0.5, 0, 0)"
+          : "matrix(0.866, 0.5, -0.866, 0.5, 0, 0)";
+        const fSize = Math.round(unit * (item.small || h < 0.75 ? 0.22 : 0.31));
+        el.innerHTML =
+          `<polygon class="iso-wall-a" points="${polyPts(wallA)}" stroke-width="1.8" stroke-linejoin="round" />` +
+          `<polygon class="iso-wall-b" points="${polyPts(wallB)}" stroke-width="1.8" stroke-linejoin="round" />` +
+          `<g class="iso-top-grp">` +
+          `<polygon class="iso-top" points="${polyPts([tTL, tTR, tBR, tBL])}" stroke-width="1.8" stroke-linejoin="round" />` +
+          `<g transform="translate(${cx.toFixed(1)}, ${cy.toFixed(1)}) ${mat}">` +
+          `<text class="iso-txt" x="0" y="0" text-anchor="middle" dominant-baseline="central" font-weight="800" font-size="${fSize}"></text>` +
+          `</g></g>`;
+        view.label = el.querySelector(".iso-txt");
+      } else {
+        view.label = document.createElement("span");
+        view.label.className = "label";
+        el.appendChild(view.label);
 
-      if (type === "button" && showCounts && item.count !== false) {
-        view.counter = document.createElement("span");
-        view.counter.className = "count";
-        view.counter.textContent = "0";
-        el.appendChild(view.counter);
+        if (type === "button" && showCounts && item.count !== false) {
+          view.counter = document.createElement("span");
+          view.counter.className = "count";
+          view.counter.textContent = "0";
+          el.appendChild(view.counter);
+        }
       }
-      if (editing) {
+      if (editing && !isIsoBtn) {
         for (const corner of ["nw", "ne", "sw", "se"]) {
           const handle = document.createElement("div");
           handle.className = "resize-handle " + corner;
@@ -718,7 +781,8 @@
         }
       }
 
-      board.appendChild(el);
+      if (isIsoBtn) isoSvg.appendChild(el);
+      else board.appendChild(el);
       views.push(view);
       if (trails.on && type === "button" && !hidden && view.binds.length && item.trail !== false) {
         const bx = PAD + x * unit + gap / 2, by = PAD + y * unit + gap / 2;
@@ -757,6 +821,15 @@
     applyBrand();
     boardW = (maxX - minX) * unit + PAD * 2;
     boardH = (maxY - minY) * unit + PAD * 2;
+    if (isoMode && isoMaxX > -Infinity) {
+      const isoW = Math.ceil(isoMaxX - isoMinX + PAD * 2);
+      const isoH = Math.ceil(isoMaxY - isoMinY + PAD * 2);
+      isoSvg.setAttribute("viewBox", `${(isoMinX - PAD).toFixed(1)} ${(isoMinY - PAD).toFixed(1)} ${isoW} ${isoH}`);
+      isoSvg.setAttribute("width", String(isoW));
+      isoSvg.setAttribute("height", String(isoH));
+      boardW = isoW;
+      boardH = isoH;
+    }
     board.style.width = boardW + "px";
     board.style.height = boardH + "px";
     place();
