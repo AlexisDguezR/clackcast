@@ -82,7 +82,11 @@ fn show_settings(app: &AppHandle, url: &str) {
         }
         // While the window is open Clackcast shows in the Dock and app switcher.
         #[cfg(target_os = "macos")]
-        let _ = app.set_activation_policy(tauri::ActivationPolicy::Regular);
+        {
+            let _ = app.set_activation_policy(tauri::ActivationPolicy::Regular);
+            // A bare `cargo run` binary has no app bundle, and macOS forgets the
+            // icon Tauri set at startup when the policy changes: set it again.
+        }
 
         let Ok(parsed) = url.parse() else { return };
         let built = WebviewWindowBuilder::new(&app, WINDOW, WebviewUrl::External(parsed))
@@ -95,6 +99,15 @@ fn show_settings(app: &AppHandle, url: &str) {
         match built {
             Ok(w) => {
                 let _ = w.set_focus();
+                // A bare `cargo run` binary has no app bundle, so the Dock shows
+                // a generic icon once Clackcast becomes a Dock app: set ours.
+                // macOS can swap it back while the window finishes opening, so
+                // set it again a moment later too.
+                #[cfg(all(target_os = "macos", debug_assertions))]
+                for wait in [0u64, 400, 1500] {
+                    std::thread::sleep(std::time::Duration::from_millis(wait));
+                    let _ = app.run_on_main_thread(set_dock_icon);
+                }
             }
             Err(e) => log::error!("could not open the settings window: {e}"),
         }
@@ -204,4 +217,22 @@ fn tray_icon() -> Image<'static> {
         }
     }
     Image::new_owned(rgba, S as u32, S as u32)
+}
+
+#[cfg(all(target_os = "macos", debug_assertions))]
+fn set_dock_icon() {
+    use objc2::{AllocAnyThread, MainThreadMarker};
+    use objc2_app_kit::{NSApplication, NSImage};
+    use objc2_foundation::NSData;
+    let Some(mtm) = MainThreadMarker::new() else {
+        log::warn!("dock icon: not on the main thread");
+        return;
+    };
+    let data = NSData::with_bytes(include_bytes!("../icons/icon.png"));
+    if let Some(image) = NSImage::initWithData(NSImage::alloc(), &data) {
+        unsafe { NSApplication::sharedApplication(mtm).setApplicationIconImage(Some(&image)) };
+        log::info!("dock icon set");
+    } else {
+        log::warn!("dock icon: could not read the picture");
+    }
 }

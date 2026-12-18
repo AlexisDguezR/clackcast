@@ -511,11 +511,21 @@
   // Styles of one picture (the two guitars) show as one choice; the style is
   // picked in Look.
   function openPicker() {
+    // Live mini previews, only while the picker is open.
+    for (const card of $("layouts").querySelectorAll(".layout-opt")) {
+      const frame = el("iframe", { className: "layout-thumb", tabIndex: -1, title: "",
+        src: `/overlay?layout=${encodeURIComponent(card.dataset.id)}&fit&nobadge=1` });
+      frame.setAttribute("aria-hidden", "true");
+      card.prepend(frame);
+    }
     $("picker").hidden = false;
+    document.documentElement.classList.add("no-scroll");
     ($("layouts").querySelector(".on") || $("layouts").firstChild)?.focus();
   }
   function closePicker() {
     $("picker").hidden = true;
+    document.documentElement.classList.remove("no-scroll");
+    for (const f of $("layouts").querySelectorAll(".layout-thumb")) f.remove();
     $("layout-change").focus();
   }
   $("layout-change").addEventListener("click", openPicker);
@@ -540,6 +550,8 @@
       const btn = el("button", { type: "button", className: "layout-opt" + (on ? " on" : ""), role: "radio", ariaChecked: String(on) },
         el("strong", { textContent: l.groupName || l.name }),
         el("span", { textContent: l.group ? `${l.description} ${members.length} styles: pick one in Look.` : l.description }));
+      const last0 = l.group && localStorage.getItem("clackcast.style." + l.group);
+      btn.dataset.id = on ? current.layout : members.some((m) => m.id === last0) ? last0 : l.id;
       btn.addEventListener("click", () => {
         closePicker();
         if (on) return;

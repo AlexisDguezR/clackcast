@@ -444,7 +444,13 @@ select {
 .layout-now { display: flex; flex-direction: column; gap: 2px; margin-bottom: 10px; }
 .layout-now span { color: var(--muted); font-size: 12.5px; line-height: 1.35; }
 #layout-change { width: 100%; }
-.picker-box { width: min(760px, calc(100vw - 40px)); max-height: calc(100vh - 60px); display: flex; flex-direction: column; }
+.picker-box { width: calc(100vw - 40px); max-width: 1500px; max-height: calc(100vh - 40px); display: flex; flex-direction: column; }
 .picker-head { width: 100%; text-align: left; display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
 .picker-head h2 { margin: 0; }
-.picker-box .layouts { width: 100%; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; overflow-y: auto; }
+.picker-box .layouts { width: 100%; display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; overflow-y: auto; }
+.layout-thumb { width: 100%; height: 84px; border: 0; border-radius: 6px; margin-bottom: 8px;
+  background: #0b0a10; color-scheme: normal; pointer-events: none; }
+.picker-box .layout-opt span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.picker-box .layout-opt { padding: 8px 10px; }
+.no-scroll, .no-scroll body { overflow: hidden; }
+.capture { overscroll-behavior: contain; }
