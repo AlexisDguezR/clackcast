@@ -1,5 +1,12 @@
 /* Clackcast overlay. Transparent background so OBS shows only the keys.
    Override any variable from a layout's "theme" block or the URL (?accent=ff4fa3). */
+@font-face {
+  font-family: "Pixelify Sans";
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("./fonts/PixelifySans.woff2") format("woff2");
+}
 :root {
   --accent: #b04cff;
   /* Pressed keys: the Clackcast gradient, until a color is chosen. */
@@ -289,6 +296,9 @@ html, body {
 }
 
 /* Retro / Pixel */
+.board.style-pixel {
+  --font: "Pixelify Sans", "Courier New", Consolas, monospace;
+}
 .board.style-pixel .item:not(.stat):not(.stick):not(.bar):not([class*="shape-mouse-"]),
 .board.style-pixel.style-keycap .item:not(.stat):not(.stick):not(.bar):not([class*="shape-mouse-"])::before {
   border-radius: 0;

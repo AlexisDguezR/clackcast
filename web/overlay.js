@@ -125,18 +125,20 @@
     if (st.puddingColor) theme.pudding = st.puddingColor;
     if (st.text) theme.text = st.text;
     if (st.cap) theme.cap = hexToRgba(st.cap, st.capAlpha ?? 0.78);
-    const fam = String(st.keyStyle === "pixel" ? "Pixelify Sans" : (st.font || "")).trim();
-    if (fam) {
-      theme.font = `"${fam.replace(/"/g, "")}", "Segoe UI", system-ui, sans-serif`;
-      let link = document.getElementById("clack-gfont");
-      const href = `https://fonts.googleapis.com/css2?family=${encodeURIComponent(fam)}:wght@400;600;700;800&display=swap`;
-      if (!link) {
-        link = document.createElement("link");
-        link.id = "clack-gfont";
-        link.rel = "stylesheet";
-        document.head.appendChild(link);
+    if (st.font && st.keyStyle !== "pixel") {
+      const fam = String(st.font).trim();
+      if (fam) {
+        theme.font = `"${fam.replace(/"/g, "")}", "Segoe UI", system-ui, sans-serif`;
+        let link = document.getElementById("clack-gfont");
+        const href = `https://fonts.googleapis.com/css2?family=${encodeURIComponent(fam)}:wght@400;600;700;800&display=swap`;
+        if (!link) {
+          link = document.createElement("link");
+          link.id = "clack-gfont";
+          link.rel = "stylesheet";
+          document.head.appendChild(link);
+        }
+        if (link.href !== href) link.href = href;
       }
-      if (link.href !== href) link.href = href;
     }
     const root = document.documentElement.style;
     if (st.body) theme.body = st.body;
