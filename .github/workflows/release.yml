@@ -5,6 +5,20 @@ on:
     branches:
       - main
   workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing release tag to rebuild onto (leave blank for a new release)"
+        required: false
+        default: ""
+      platform:
+        description: "Platform to build"
+        type: choice
+        default: all
+        options:
+          - all
+          - windows
+          - macos
+          - linux
 
 permissions:
   contents: write
@@ -31,11 +45,19 @@ jobs:
           node-version: 22
 
       - name: Verify frontend syntax
+        if: github.event_name != 'workflow_dispatch' || inputs.tag == ''
         run: node --check web/overlay.js web/settings.js web/tester.js web/map.js
 
       - name: Compute next version and bump manifests
         id: bump
         run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ -n "${{ inputs.tag }}" ]; then
+            TAG="${{ inputs.tag }}"
+            echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+            echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+            echo "Rebuilding existing release ${TAG}"
+            exit 0
+          fi
           node -e '
             const fs = require("fs");
             const { execSync } = require("child_process");
@@ -90,9 +112,11 @@ jobs:
 
       # Nothing is tagged until both changelogs say what this release changes.
       - name: Check the changelog
+        if: github.event_name != 'workflow_dispatch' || inputs.tag == ''
         run: node scripts/check-changelog.mjs "${{ steps.bump.outputs.tag }}"
 
       - name: Commit version bump, tag, and create release
+        if: github.event_name != 'workflow_dispatch' || inputs.tag == ''
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.bump.outputs.tag }}
@@ -141,6 +165,7 @@ jobs:
   # version, move it to the next patch.
   bump-develop:
     needs: version
+    if: github.event_name != 'workflow_dispatch' || inputs.tag == ''
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -192,6 +217,7 @@ jobs:
 
   build-windows:
     needs: version
+    if: github.event_name != 'workflow_dispatch' || inputs.platform == 'all' || inputs.platform == 'windows'
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -223,6 +249,7 @@ jobs:
 
   build-macos:
     needs: version
+    if: github.event_name != 'workflow_dispatch' || inputs.platform == 'all' || inputs.platform == 'macos'
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
@@ -253,6 +280,7 @@ jobs:
 
   build-linux:
     needs: version
+    if: github.event_name != 'workflow_dispatch' || inputs.platform == 'all' || inputs.platform == 'linux'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
