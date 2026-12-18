@@ -75,6 +75,7 @@ pub async fn serve(
             "/api/art",
             post(upload_art).layer(DefaultBodyLimit::max(8 * 1024 * 1024)),
         )
+        .route("/api/art/{name}", axum::routing::delete(delete_art))
         .route("/art/{name}", get(get_art))
         // A second copy of Clackcast calls this, then exits.
         .route(
@@ -230,6 +231,16 @@ async fn upload_art(headers: HeaderMap, body: Bytes) -> Response {
         return (StatusCode::INTERNAL_SERVER_ERROR, "could not save image").into_response();
     }
     (StatusCode::CREATED, Json(json!({ "src": format!("/art/{filename}") }))).into_response()
+}
+
+async fn delete_art(Path(name): Path<String>) -> Response {
+    if !valid_art_name(&name) {
+        return (StatusCode::BAD_REQUEST, "invalid art name").into_response();
+    }
+    if let Some(dir) = art_dir() {
+        let _ = std::fs::remove_file(dir.join(&name));
+    }
+    StatusCode::NO_CONTENT.into_response()
 }
 
 async fn ws_handler(ws: WebSocketUpgrade, State(state): State<AppState>) -> Response {
