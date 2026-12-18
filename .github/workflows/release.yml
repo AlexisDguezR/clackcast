@@ -282,6 +282,13 @@ jobs:
             libxfixes-dev \
             libwayland-dev \
             libxkbcommon-dev \
+            libxss-dev \
+            libxtst-dev \
+            libdrm-dev \
+            libgbm-dev \
+            libgl1-mesa-dev \
+            libpulse-dev \
+            libpipewire-0.3-dev \
             libdbus-1-dev
 
       - name: Build Linux packages (deb + AppImage)
