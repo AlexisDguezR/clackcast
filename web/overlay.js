@@ -328,11 +328,13 @@
       }
     }
     const isoMode = !art && (st.keyStyle === "iso-l" || st.keyStyle === "iso-r") ? st.keyStyle : null;
+    const cssStyle = ["keycap", "pudding", "glass", "neon", "pixel"].includes(st.keyStyle) ? st.keyStyle : "";
     board.className = "board"
       + (layout.skin ? " skin-" + layout.skin : "")
       + (config?.style?.hideRest ? " hide-rest" : "")
-      + (st.keyStyle === "keycap" ? " style-keycap" : "")
+      + (cssStyle ? " style-" + cssStyle : "")
       + (isoMode ? " style-" + isoMode : "")
+      + (st.tapRipple ? " tap-ripple" : "")
       + (flip ? " flipped" : "");
     board.dataset.minX = String(minX);
     board.dataset.minY = String(minY);
@@ -700,14 +702,28 @@
           ? "matrix(0.866, -0.5, 0.866, 0.5, 0, 0)"
           : "matrix(0.866, 0.5, -0.866, 0.5, 0, 0)";
         const fSize = Math.round(unit * (item.small || h < 0.75 ? 0.22 : 0.31));
-        el.innerHTML =
-          `<polygon class="iso-wall-a" points="${polyPts(wallA)}" stroke-width="1.8" stroke-linejoin="round" />` +
-          `<polygon class="iso-wall-b" points="${polyPts(wallB)}" stroke-width="1.8" stroke-linejoin="round" />` +
-          `<g class="iso-top-grp">` +
-          `<polygon class="iso-top" points="${polyPts([tTL, tTR, tBR, tBL])}" stroke-width="1.8" stroke-linejoin="round" />` +
-          `<g transform="translate(${cx.toFixed(1)}, ${cy.toFixed(1)}) ${mat}">` +
-          `<text class="iso-txt" x="0" y="0" text-anchor="middle" dominant-baseline="central" font-weight="800" font-size="${fSize}"></text>` +
-          `</g></g>`;
+        if (item.shape === "round") {
+          const R = Math.min(kw, kh) * 0.48;
+          const rx = +(R * 1.2247).toFixed(1);
+          const ry = +(R * 0.7071).toFixed(1);
+          const [bx, by] = isoPt(kx + kw / 2, ky + kh / 2, 0);
+          el.innerHTML =
+            `<path class="iso-wall-a" d="M ${(bx - rx).toFixed(1)} ${(by - H).toFixed(1)} L ${(bx - rx).toFixed(1)} ${by.toFixed(1)} A ${rx} ${ry} 0 0 0 ${(bx + rx).toFixed(1)} ${by.toFixed(1)} L ${(bx + rx).toFixed(1)} ${(by - H).toFixed(1)} Z" stroke-width="1.8" stroke-linejoin="round" />` +
+            `<g class="iso-top-grp">` +
+            `<ellipse class="iso-top" cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" rx="${rx}" ry="${ry}" stroke-width="1.8" />` +
+            `<g transform="translate(${cx.toFixed(1)}, ${cy.toFixed(1)}) ${mat}">` +
+            `<text class="iso-txt" x="0" y="0" text-anchor="middle" dominant-baseline="central" font-weight="800" font-size="${fSize}"></text>` +
+            `</g></g>`;
+        } else {
+          el.innerHTML =
+            `<polygon class="iso-wall-a" points="${polyPts(wallA)}" stroke-width="1.8" stroke-linejoin="round" />` +
+            `<polygon class="iso-wall-b" points="${polyPts(wallB)}" stroke-width="1.8" stroke-linejoin="round" />` +
+            `<g class="iso-top-grp">` +
+            `<polygon class="iso-top" points="${polyPts([tTL, tTR, tBR, tBL])}" stroke-width="1.8" stroke-linejoin="round" />` +
+            `<g transform="translate(${cx.toFixed(1)}, ${cy.toFixed(1)}) ${mat}">` +
+            `<text class="iso-txt" x="0" y="0" text-anchor="middle" dominant-baseline="central" font-weight="800" font-size="${fSize}"></text>` +
+            `</g></g>`;
+        }
         view.label = el.querySelector(".iso-txt");
       } else {
         view.label = document.createElement("span");

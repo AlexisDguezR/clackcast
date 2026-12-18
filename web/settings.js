@@ -1583,13 +1583,21 @@
         el("option", { value: "flat", textContent: t("look.keyStyleFlat") }),
         el("option", { value: "keycap", textContent: t("look.keyStyleKeycap") }),
         el("option", { value: "iso-l", textContent: t("look.keyStyleIsoL") }),
-        el("option", { value: "iso-r", textContent: t("look.keyStyleIsoR") }));
-      keyStyleSel.value = ["keycap", "iso-l", "iso-r"].includes(st.keyStyle) ? st.keyStyle : "flat";
+        el("option", { value: "iso-r", textContent: t("look.keyStyleIsoR") }),
+        el("option", { value: "pudding", textContent: t("look.keyStylePudding") }),
+        el("option", { value: "glass", textContent: t("look.keyStyleGlass") }),
+        el("option", { value: "neon", textContent: t("look.keyStyleNeon") }),
+        el("option", { value: "pixel", textContent: t("look.keyStylePixel") }));
+      keyStyleSel.value = ["keycap", "iso-l", "iso-r", "pudding", "glass", "neon", "pixel"].includes(st.keyStyle) ? st.keyStyle : "flat";
       keyStyleSel.addEventListener("change", () => {
         st.keyStyle = keyStyleSel.value === "flat" ? undefined : keyStyleSel.value;
         changed({ redraw: false });
       });
       look.append(el("label", { className: "row" }, el("span", { textContent: t("look.keyStyle") }), keyStyleSel));
+      look.append(toggle(t("look.tapRipple"), !!st.tapRipple, (on) => {
+        st.tapRipple = on || undefined;
+        changed({ redraw: false });
+      }));
     }
 
     const alpha = el("input", { type: "range", min: 0, max: 1, step: 0.02, value: st.capAlpha ?? DEFAULTS.capAlpha });
