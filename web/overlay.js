@@ -161,11 +161,14 @@
       if (!L || !v.bars.length) continue;
       v.bars = v.bars.filter((b) => !b.e || L.bottom - (now - b.e) * pxPerMs > L.top);
       ctx.fillStyle = L.fill || "#b04cff";
+      // Pills: fully rounded ends; a quick tap is still a small pill, not a sliver.
+      const minH = Math.min(L.w * 0.6, 16);
       for (const b of v.bars) {
         const bottom = b.e ? L.bottom - (now - b.e) * pxPerMs : L.bottom;
-        const top = Math.max(L.top, Math.min(bottom - 3, L.bottom - (now - b.s) * pxPerMs));
+        const top = Math.max(L.top, Math.min(bottom - minH, L.bottom - (now - b.s) * pxPerMs));
+        if (bottom - top < 1) continue;
         ctx.beginPath();
-        ctx.roundRect(L.x, top, L.w, bottom - top, Math.min(4, L.w / 2));
+        ctx.roundRect(L.x, top, L.w, bottom - top, L.w / 2);
         ctx.fill();
       }
       if (v.bars.length) moving = true;
@@ -383,10 +386,11 @@
 
       board.appendChild(el);
       views.push(view);
-      if (trails.on && type === "button" && !hidden && view.binds.length) {
+      if (trails.on && type === "button" && !hidden && view.binds.length && item.trail !== false) {
         view.lane = {
-          x: PAD + x * unit + gap / 2 + 3,
-          w: Math.max(2, w * unit - gap - 6),
+          // A narrower lane, centered on the key, so the pills look like pills.
+          x: PAD + x * unit + gap / 2 + (w * unit - gap) * 0.2,
+          w: Math.max(4, (w * unit - gap) * 0.6),
           bottom: PAD + y * unit + gap / 2 - 3,
           top: PAD,
           color: pick(item.color),

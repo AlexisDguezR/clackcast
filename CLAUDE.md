@@ -65,7 +65,7 @@ Key repeat is filtered in the backends (only the first down is sent).
 ### Layout JSON
 `{name, description, order, unit(px), gap, counts, trails, trailLength, theme{css vars}, items:[...]}`.
 `trails: true` = key trails on by default (rhythm layouts): presses flow up out of each button on one canvas
-behind the keys (overlay.js drawTrails, rAF only while bars move); the board grows `trailLength` units upward. Item: `type` button(default)/bar/stick/kps/total,
+behind the keys (overlay.js drawTrails, rAF only while bars move); the board grows `trailLength` units upward. Item `trail:false` = no trail (guitar strum/star power). Item: `type` button(default)/bar/stick/kps/total,
 `x,y,w,h` in units, `label` (string or per-brand object `{xbox,ps,switch,default}`), `color` (same), `shape:"round"`, `small`,
 `bind` string or list: `key:KeyZ`, `mouse:left`, `pad:south`, `axis:righty>0.7`, `jbtn:3`, `jhat:0:up`, `jaxis:2>0.5`.
 bar: `axis`, `range`. stick: `axes:[x,y]`. `stat:false` excludes from KPS/total.
