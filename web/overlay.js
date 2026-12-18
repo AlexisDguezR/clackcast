@@ -378,7 +378,7 @@
 
     let isoSvg = null;
     let isoMinX = Infinity, isoMinY = Infinity, isoMaxX = -Infinity, isoMaxY = -Infinity;
-    const isIsoLeft = isoMode === "iso-l";
+    const isIsoLeft = isoMode === "iso-r";
     if (isoMode) {
       isoSvg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
       isoSvg.setAttribute("class", "iso-board");
