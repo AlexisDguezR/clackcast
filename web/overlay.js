@@ -330,6 +330,7 @@
     board.className = "board"
       + (layout.skin ? " skin-" + layout.skin : "")
       + (config?.style?.hideRest ? " hide-rest" : "")
+      + (st.keyStyle === "keycap" ? " style-keycap" : "")
       + (flip ? " flipped" : "");
     board.dataset.minX = String(minX);
     board.dataset.minY = String(minY);

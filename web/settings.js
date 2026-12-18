@@ -1577,7 +1577,18 @@
 
     if (layout?.art) look.append(colorRow(t("look.controllerColor"), "body", theme.body || DEFAULTS.body));
     look.append(colorRow(t("look.pressedColor"), "accent", theme.accent || DEFAULTS.accent));
-    if (!layout?.art) look.append(colorRow(t("look.keyColor"), "cap", DEFAULTS.cap));
+    if (!layout?.art) {
+      look.append(colorRow(t("look.keyColor"), "cap", DEFAULTS.cap));
+      const keyStyleSel = el("select", {},
+        el("option", { value: "flat", textContent: t("look.keyStyleFlat") }),
+        el("option", { value: "keycap", textContent: t("look.keyStyleKeycap") }));
+      keyStyleSel.value = st.keyStyle === "keycap" ? "keycap" : "flat";
+      keyStyleSel.addEventListener("change", () => {
+        st.keyStyle = keyStyleSel.value === "keycap" ? "keycap" : undefined;
+        changed({ redraw: false });
+      });
+      look.append(el("label", { className: "row" }, el("span", { textContent: t("look.keyStyle") }), keyStyleSel));
+    }
 
     const alpha = el("input", { type: "range", min: 0, max: 1, step: 0.02, value: st.capAlpha ?? DEFAULTS.capAlpha });
     alpha.addEventListener("input", () => {
