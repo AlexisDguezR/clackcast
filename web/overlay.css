@@ -278,13 +278,20 @@ html, body {
   border-radius: 0;
 }
 .board.style-pixel .item:not(.stat):not(.stick):not(.bar):not([class*="shape-mouse-"]) {
-  border: 2px solid rgba(255, 255, 255, 0.4);
-  box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.75);
+  border: 2px solid #000000;
+  font-family: "Courier New", Consolas, monospace;
+  box-shadow:
+    inset 2px 2px 0 rgba(255, 255, 255, 0.32),
+    inset -2px -2px 0 rgba(0, 0, 0, 0.45),
+    4px 4px 0 #000000;
   transition: transform 40ms steps(2), background-color 40ms steps(2), box-shadow 40ms steps(2);
 }
 .board.style-pixel .item.on:not(.stat):not(.stick):not(.bar):not([class*="shape-mouse-"]) {
   transform: translate(2px, 2px);
-  box-shadow: 2px 2px 0 rgba(0, 0, 0, 0.85);
+  box-shadow:
+    inset 2px 2px 0 rgba(255, 255, 255, 0.4),
+    inset -2px -2px 0 rgba(0, 0, 0, 0.5),
+    2px 2px 0 #000000;
 }
 
 /* Tap ripple effect */
@@ -302,24 +309,23 @@ html, body {
   animation: clack-ripple 240ms ease-out forwards;
 }
 
-/* Molded / double-shot legend bevel + shine-through */
+/* Molded / double-shot legend bevel + shine-through (no filter/clip swap so text never wiggles) */
 .board.molded-legend .item:not(.stat):not(.stick):not(.bar):not([class*="shape-mouse-"]) .label {
-  background: linear-gradient(180deg, #ffffff 0%, color-mix(in srgb, var(--text) 72%, #8b82a8) 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  filter: drop-shadow(0 -1px 0 rgba(0, 0, 0, 0.65)) drop-shadow(0 1px 0 rgba(255, 255, 255, 0.2));
+  text-shadow: 0 -1px 0 rgba(0, 0, 0, 0.7), 0 1px 0 rgba(255, 255, 255, 0.22);
 }
 .board.molded-legend .item.on:not(.stat):not(.stick):not(.bar):not([class*="shape-mouse-"]) .label {
-  background: none;
   color: #ffffff;
-  filter: drop-shadow(0 0 6px rgba(255, 255, 255, 0.8)) drop-shadow(0 -1px 0 rgba(0, 0, 0, 0.35));
+  text-shadow: 0 0 8px rgba(255, 255, 255, 0.8), 0 -1px 0 rgba(0, 0, 0, 0.35);
 }
 .board.molded-legend .iso-txt {
-  filter: drop-shadow(0 -0.8px 0 rgba(0, 0, 0, 0.7)) drop-shadow(0 0.8px 0 rgba(255, 255, 255, 0.22));
+  paint-order: stroke;
+  stroke: rgba(0, 0, 0, 0.55);
+  stroke-width: 1.4px;
+  stroke-linejoin: round;
 }
 .board.molded-legend .iso-key.on .iso-txt {
-  filter: drop-shadow(0 0 5px rgba(255, 255, 255, 0.85)) drop-shadow(0 -0.8px 0 rgba(0, 0, 0, 0.35));
+  stroke: rgba(255, 255, 255, 0.35);
+  stroke-width: 1.2px;
 }
 
 /* Isometric + Finish combinations */
@@ -385,6 +391,19 @@ html, body {
 .board.style-pixel .iso-top {
   transition-timing-function: steps(2);
   transition-duration: 40ms;
+}
+.board.style-pixel .iso-wall-a,
+.board.style-pixel .iso-wall-b {
+  stroke: #000000;
+  stroke-width: 2.6px;
+}
+.board.style-pixel .iso-top {
+  stroke: #000000;
+  stroke-width: 2.6px;
+  filter: none;
+}
+.board.style-pixel .iso-txt {
+  font-family: "Courier New", Consolas, monospace;
 }
 
 /* Meters: triggers, whammy */
