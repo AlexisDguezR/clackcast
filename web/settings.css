@@ -95,13 +95,9 @@ code {
 
 main {
   display: grid;
-  /* Uses the whole window: the preview takes the extra width, the side panel grows a little. */
-  grid-template-columns: minmax(0, 1fr) clamp(320px, 24vw, 420px);
-  gap: 24px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
   padding: 20px 32px 48px;
-}
-@media (max-width: 960px) {
-  main { grid-template-columns: 1fr; }
 }
 
 .hint { color: var(--muted); font-size: 14px; }
@@ -200,7 +196,14 @@ button.link:hover { color: var(--text); }
 
 /* ---------- inspector ---------- */
 
-.inspector { display: flex; flex-direction: column; gap: 14px; }
+.inspector {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
+  gap: 14px;
+  align-items: start;
+}
+.inspector .layout-bar,
+#layouts-dir { grid-column: 1 / -1; }
 .inspector .panel h2 { margin-bottom: 10px; }
 
 .item-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
@@ -441,9 +444,11 @@ select {
 
 /* ---------- layout picker ---------- */
 
-.layout-now { display: flex; flex-direction: column; gap: 2px; margin-bottom: 10px; }
-.layout-now span { color: var(--muted); font-size: 12.5px; line-height: 1.35; }
-#layout-change { width: 100%; }
+.layout-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 14px; }
+.layout-now { display: flex; flex-direction: column; gap: 1px; margin-bottom: 0; min-width: 0; }
+.layout-now span { color: var(--muted); font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
+.layout-now strong { font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#layout-change { width: auto; flex-shrink: 0; padding: 6px 11px; font-size: 12.5px; }
 .picker-box { width: calc(100vw - 40px); max-width: 1500px; max-height: calc(100vh - 40px); display: flex; flex-direction: column; }
 .picker-head { width: 100%; text-align: left; display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
 .picker-head h2 { margin: 0; }
@@ -515,4 +520,25 @@ select {
   background: rgba(194, 107, 255, 0.25);
   border-color: #c26bff;
   color: #fff;
+}
+
+.tester-box { height: min(760px, calc(100vh - 40px)); }
+.tester-frame { width: 100%; flex: 1; border: 0; border-radius: 8px; background: #111017; color-scheme: normal; }
+.pill-btn {
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+  transition: border-color 120ms, background 120ms;
+}
+.pill-btn:hover {
+  border-color: var(--accent);
+  background: rgba(194, 107, 255, 0.14);
+}
+.help-btn {
+  width: 34px;
+  padding: 0;
+  font-weight: 700;
+  flex-shrink: 0;
 }

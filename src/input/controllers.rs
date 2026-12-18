@@ -162,7 +162,22 @@ unsafe fn open_device(hub: &Hub, id: SDL_JoystickID) -> Option<Handle> {
             SDL_JOYSTICK_TYPE_ARCADE_STICK | SDL_JOYSTICK_TYPE_ARCADE_PAD => "arcade",
             SDL_JOYSTICK_TYPE_FLIGHT_STICK | SDL_JOYSTICK_TYPE_THROTTLE => "flight",
             SDL_JOYSTICK_TYPE_DANCE_PAD => "dance",
-            _ => "gamepad",
+            _ => {
+                let low = name.to_ascii_lowercase();
+                if [
+                    "guitar", "crkd", "riffmaster", "les paul", "stratocaster",
+                    "x-plorer", "xplorer", "santroller", "raphnet",
+                ]
+                .iter()
+                .any(|k| low.contains(k))
+                {
+                    "guitar"
+                } else if low.contains("drum") {
+                    "drums"
+                } else {
+                    "gamepad"
+                }
+            }
         };
 
         let mapped = SDL_IsGamepad(id);

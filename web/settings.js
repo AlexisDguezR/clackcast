@@ -446,6 +446,8 @@
       setEdit(d.index, { trailDir: d.dir });
     } else if (d?.clackcast === "ctxTrailShape") {
       setEdit(d.index, { trailShape: d.shape });
+    } else if (d?.clackcast === "ctxShape") {
+      setEdit(d.index, { shape: d.shape || null });
     } else if (d?.clackcast === "ctxDuplicate") {
       duplicateKey(d.index);
     } else if (d?.clackcast === "duplicate") {
@@ -851,12 +853,162 @@
   $("picker").addEventListener("click", (ev) => { if (ev.target === $("picker")) closePicker(); });
   $("picker").addEventListener("keydown", (ev) => { if (ev.key === "Escape") closePicker(); });
 
+  function openTester() {
+    $("tester-frame").src = "/tester";
+    $("tester-modal").hidden = false;
+    document.documentElement.classList.add("no-scroll");
+    $("tester-frame").focus();
+  }
+  function closeTester() {
+    $("tester-modal").hidden = true;
+    $("tester-frame").src = "about:blank";
+    document.documentElement.classList.remove("no-scroll");
+    $("open-tester").focus();
+  }
+  $("open-tester").addEventListener("click", openTester);
+  $("tester-close").addEventListener("click", closeTester);
+  $("tester-modal").addEventListener("click", (ev) => { if (ev.target === $("tester-modal")) closeTester(); });
+  $("tester-modal").addEventListener("keydown", (ev) => { if (ev.key === "Escape") closeTester(); });
+
+  function openDevices() {
+    $("devices-modal").hidden = false;
+    document.documentElement.classList.add("no-scroll");
+    $("devices-close").focus();
+  }
+  function closeDevices() {
+    $("devices-modal").hidden = true;
+    document.documentElement.classList.remove("no-scroll");
+    $("pill-pads").focus();
+  }
+  $("pill-pads").addEventListener("click", openDevices);
+  $("devices-close").addEventListener("click", closeDevices);
+  $("devices-modal").addEventListener("click", (ev) => { if (ev.target === $("devices-modal")) closeDevices(); });
+  $("devices-modal").addEventListener("keydown", (ev) => { if (ev.key === "Escape") closeDevices(); });
+
+  function openObsHelp(note) {
+    const n = $("obs-note");
+    if (n) {
+      n.textContent = note || "";
+      n.hidden = !note;
+    }
+    $("obs-modal").hidden = false;
+    document.documentElement.classList.add("no-scroll");
+    $("obs-close").focus();
+  }
+  function closeObsHelp() {
+    $("obs-modal").hidden = true;
+    document.documentElement.classList.remove("no-scroll");
+    $("obs-help").focus();
+  }
+  $("obs-help").addEventListener("click", () => openObsHelp(""));
+  $("obs-close").addEventListener("click", closeObsHelp);
+  $("obs-modal").addEventListener("click", (ev) => { if (ev.target === $("obs-modal")) closeObsHelp(); });
+  $("obs-modal").addEventListener("keydown", (ev) => { if (ev.key === "Escape") closeObsHelp(); });
+
+  async function sha256Base64(text) {
+    const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+    return btoa(String.fromCharCode(...new Uint8Array(buf)));
+  }
+
+  function addToObs() {
+    const url = $("ov-url").value;
+    if (!url) return;
+    const sizeMatch = /(\d+)\s*×\s*(\d+)/.exec($("obs-size").textContent || "");
+    const width = sizeMatch ? Number(sizeMatch[1]) : 800;
+    const height = sizeMatch ? Number(sizeMatch[2]) : 600;
+    const inputName = "Clackcast - " + (current?.name || "Overlay");
+    const btn = $("ov-obs");
+    btn.disabled = true;
+    btn.textContent = "Connecting…";
+
+    const finish = (ok, msg) => {
+      btn.disabled = false;
+      btn.textContent = "Add to OBS";
+      if (ok) showNotice(msg || "Added to OBS!");
+      else openObsHelp(msg);
+    };
+
+    let ws;
+    let done = false;
+    const timer = setTimeout(() => {
+      if (done) return;
+      done = true;
+      try { ws?.close(); } catch {}
+      finish(false, "Couldn't reach OBS WebSocket on port 4455. Enable it in OBS → Tools → WebSocket Server Settings, or add it manually:");
+    }, 3000);
+
+    try {
+      ws = new WebSocket("ws://127.0.0.1:4455");
+    } catch {
+      clearTimeout(timer);
+      return finish(false, "Couldn't connect to OBS WebSocket. Follow the manual steps below:");
+    }
+
+    let reqId = 0;
+    const sendReq = (requestType, requestData) => {
+      const id = String(++reqId);
+      ws.send(JSON.stringify({ op: 6, d: { requestType, requestId: id, requestData } }));
+      return id;
+    };
+
+    ws.onerror = () => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      finish(false, "Couldn't reach OBS WebSocket on port 4455. Enable it in OBS → Tools → WebSocket Server Settings, or add it manually:");
+    };
+
+    ws.onmessage = async (ev) => {
+      if (done) return;
+      const msg = JSON.parse(ev.data);
+      if (msg.op === 0) {
+        let authentication;
+        if (msg.d?.authentication) {
+          const { challenge, salt } = msg.d.authentication;
+          const pw = prompt("Enter your OBS WebSocket password (from OBS → Tools → WebSocket Server Settings):") ?? "";
+          const secret = await sha256Base64(pw + salt);
+          authentication = await sha256Base64(secret + challenge);
+        }
+        ws.send(JSON.stringify({ op: 1, d: { rpcVersion: 1, ...(authentication ? { authentication } : {}) } }));
+      } else if (msg.op === 2) {
+        sendReq("GetCurrentProgramScene", {});
+      } else if (msg.op === 7) {
+        if (msg.d?.requestType === "GetCurrentProgramScene") {
+          const sceneName = msg.d?.responseData?.currentProgramSceneName;
+          if (!sceneName) {
+            done = true; clearTimeout(timer); ws.close();
+            return finish(false, "No active OBS scene found. Add it manually:");
+          }
+          sendReq("CreateInput", {
+            sceneName,
+            inputName,
+            inputKind: "browser_source",
+            inputSettings: { url, width, height },
+            sceneItemEnabled: true,
+          });
+        } else if (msg.d?.requestType === "CreateInput") {
+          done = true;
+          clearTimeout(timer);
+          ws.close();
+          if (msg.d?.requestStatus?.result) {
+            finish(true, `Added "${inputName}" to OBS!`);
+          } else {
+            const code = msg.d?.requestStatus?.code;
+            const err = msg.d?.requestStatus?.comment || "OBS rejected the request";
+            finish(false, code === 601 ? `"${inputName}" already exists in OBS.` : `${err}. You can add it manually:`);
+          }
+        }
+      }
+    };
+  }
+  $("ov-obs").addEventListener("click", addToObs);
+
   function renderLayouts() {
     // The one in use, shown in the side panel.
     const now = layouts.find((l) => l.id === current.layout);
     $("layout-now").replaceChildren(
-      el("strong", { textContent: now ? now.groupName || now.name : current.layout }),
-      el("span", { textContent: now?.group ? `${now.variant || ""} · change the style in Look` : now?.description || "" }));
+      el("span", { textContent: now?.group ? `Layout · ${now.variant || ""}` : "Layout" }),
+      el("strong", { textContent: now ? now.groupName || now.name : current.layout }));
     const wrap = $("layouts");
     wrap.innerHTML = "";
     const seen = new Set();
@@ -1464,24 +1616,6 @@
     setPill("pill-pads", n ? "ok" : "wait", n ? `${n} controller${n > 1 ? "s" : ""}` : "No controllers");
   }
 
-  const log = $("log");
-  // Short names for the live input list; a set-up guitar shows its parts.
-  const PART_NAMES = Object.fromEntries(GUITAR_STEPS.map((st) => [st.to, st.name]));
-  function chipName(key, device) {
-    if (ClackMap.setupFor(device) && PART_NAMES[key]) return PART_NAMES[key].replace(" fret", "");
-    const [kind, a, b] = key.split(":");
-    if (kind === "pad") return a;
-    if (kind === "jbtn") return "button " + a;
-    if (kind === "jhat") return `hat ${a} ${b}`;
-    return key;
-  }
-
-  function addChip(text, kind) {
-    log.querySelector(".empty")?.remove();
-    log.prepend(el("span", { className: `chip ${kind}`, textContent: text }));
-    while (log.children.length > 24) log.lastChild.remove();
-  }
-
   function handle(e) {
     if (setup) setupEvent(e);
     else if (capture) captureEvent(e);
@@ -1510,19 +1644,6 @@
           if (setup?.device.id === e.id) closeSetup();
         }
         renderDevices();
-        break;
-      case "key":
-        if (e.down) addChip(prettyBind("key:" + e.code), "key");
-        break;
-      case "mouse":
-        if (e.down) addChip("Mouse " + e.btn, "mouse");
-        break;
-      case "pad":
-      case "jbtn":
-      case "jhat":
-        for (const r of ClackMap.translate(e, devices.get(e.id))) {
-          if (r.down) addChip(chipName(r.key, devices.get(e.id)), "pad");
-        }
         break;
     }
   }

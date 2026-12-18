@@ -60,6 +60,7 @@ pub async fn serve(
     let app = Router::new()
         .route("/", get(|| async { asset("index.html") }))
         .route("/overlay", get(|| async { asset("overlay.html") }))
+        .route("/tester", get(|| async { asset("tester.html") }))
         .route("/ws", get(ws_handler))
         .route("/api/info", get(info))
         .route("/api/layouts", get(list_layouts))

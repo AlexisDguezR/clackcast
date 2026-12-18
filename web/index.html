@@ -17,7 +17,8 @@
     <div class="pills">
       <span class="pill" id="pill-conn" data-state="wait">Connecting…</span>
       <span class="pill" id="pill-kb" data-state="wait">Keyboard</span>
-      <span class="pill" id="pill-pads" data-state="wait">Controllers</span>
+      <button type="button" class="pill pill-btn" id="pill-pads" data-state="wait" title="View and set up controllers">Controllers</button>
+      <button type="button" class="pill pill-btn" id="open-tester" title="Open full keyboard, mouse &amp; controller tester">Input Tester</button>
     </div>
   </header>
 
@@ -36,6 +37,8 @@
         <div class="url-row">
           <input id="ov-url" readonly aria-label="Overlay link for OBS">
           <button type="button" id="ov-copy">Copy link</button>
+          <button type="button" id="ov-obs" class="quiet" title="Add Browser Source directly to OBS (requires obs-websocket)">Add to OBS</button>
+          <button type="button" id="obs-help" class="quiet help-btn" title="How to add to OBS" aria-label="How to add to OBS">?</button>
         </div>
         <button type="button" id="ov-delete" class="quiet">Delete</button>
       </div>
@@ -46,37 +49,15 @@
         <iframe id="preview" title="Overlay preview"></iframe>
       </div>
       <p class="stage-hint">Click a key to edit it. Keys light up as you press them. <span id="obs-size"></span></p>
-
-      <div class="below">
-        <section class="panel">
-          <h2>Live input</h2>
-          <p class="hint">Press anything: keys, mouse, controller, guitar, drums.</p>
-          <div class="log" id="log"><span class="empty">Nothing yet</span></div>
-        </section>
-        <section class="panel">
-          <h2>Controllers</h2>
-          <ul class="devices" id="devices"><li class="empty">None plugged in</li></ul>
-        </section>
-        <section class="panel">
-          <h2>Add to OBS</h2>
-          <ol class="steps">
-            <li>In OBS, click <strong>+</strong> under Sources and pick <strong>Browser</strong>.</li>
-            <li>Paste this overlay's link into <strong>URL</strong>.</li>
-            <li>Any width and height work: the overlay fits inside. Drag it in OBS to resize.</li>
-          </ol>
-          <p class="hint">Changes here show up in OBS right away. Use <strong>+ New overlay</strong> for a second OBS source.</p>
-        </section>
-      </div>
     </section>
 
     <aside class="inspector">
-      <section class="panel" id="item-panel"></section>
-
-      <section class="panel">
-        <h2>Layout</h2>
+      <section class="panel layout-bar">
         <div class="layout-now" id="layout-now"></div>
-        <button type="button" id="layout-change">Change layout…</button>
+        <button type="button" id="layout-change" class="quiet">Change…</button>
       </section>
+
+      <section class="panel" id="item-panel"></section>
 
       <section class="panel">
         <h2>Look</h2>
@@ -125,6 +106,42 @@
         <button type="button" id="setup-save" hidden>Save</button>
         <button type="button" class="link" id="setup-cancel">Cancel (Esc)</button>
       </div>
+    </div>
+  </div>
+
+  <div class="capture" id="devices-modal" hidden>
+    <div class="capture-box" style="width:min(480px,calc(100vw - 40px));text-align:left" role="dialog" aria-modal="true" aria-labelledby="devices-title">
+      <div class="picker-head">
+        <h2 id="devices-title">Controllers</h2>
+        <button type="button" class="quiet" id="devices-close">Close</button>
+      </div>
+      <ul class="devices" id="devices"><li class="empty">None plugged in</li></ul>
+    </div>
+  </div>
+
+  <div class="capture" id="obs-modal" hidden>
+    <div class="capture-box" style="width:min(460px,calc(100vw - 40px));text-align:left" role="dialog" aria-modal="true" aria-labelledby="obs-title">
+      <div class="picker-head">
+        <h2 id="obs-title">Add to OBS</h2>
+        <button type="button" class="quiet" id="obs-close">Close</button>
+      </div>
+      <p class="hint" id="obs-note" hidden style="margin-bottom:10px;color:#ffd32a"></p>
+      <ol class="steps">
+        <li>In OBS, click <strong>+</strong> under Sources and pick <strong>Browser</strong>.</li>
+        <li>Paste this overlay's link into <strong>URL</strong>.</li>
+        <li>Any width and height work: the overlay fits inside. Drag it in OBS to resize.</li>
+      </ol>
+      <p class="hint" style="margin-top:10px">Changes here show up in OBS right away. Use <strong>+ New overlay</strong> for a second OBS source.</p>
+    </div>
+  </div>
+
+  <div class="capture" id="tester-modal" hidden>
+    <div class="capture-box picker-box tester-box" role="dialog" aria-modal="true" aria-labelledby="tester-title">
+      <div class="picker-head">
+        <h2 id="tester-title">Input Tester</h2>
+        <button type="button" class="quiet" id="tester-close">Close</button>
+      </div>
+      <iframe id="tester-frame" class="tester-frame" title="Input tester"></iframe>
     </div>
   </div>
 

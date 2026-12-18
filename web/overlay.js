@@ -490,21 +490,36 @@
           if (!selection.has(index)) parent.postMessage({ clackcast: "pick", index }, location.origin);
           const isCustom = index >= (layout?.items?.length || 0);
           const curDir = item.trailDir || trails.dir;
-          const nextDir = { up: "right", right: "down", down: "left", left: "up" }[curDir] || "right";
           const curShape = item.trailShape || trails.shape;
-          const nextShape = curShape === "bar" ? "pill" : "bar";
+          const curKeyShape = item.shape || "";
+          const check = (on, txt) => (on ? "✓ " : "   ") + txt;
           const opts = [
             ...(type === "button" ? [
               ["Change key…", () => parent.postMessage({ clackcast: "ctxRebind", index }, location.origin)],
               ["Key color…", () => parent.postMessage({ clackcast: "ctxColor", index }, location.origin)],
+              ["Shape", [
+                [check(curKeyShape === "", "Default"), () => parent.postMessage({ clackcast: "ctxShape", index, shape: "" }, location.origin)],
+                [check(curKeyShape === "square", "Square"), () => parent.postMessage({ clackcast: "ctxShape", index, shape: "square" }, location.origin)],
+                [check(curKeyShape === "round", "Round"), () => parent.postMessage({ clackcast: "ctxShape", index, shape: "round" }, location.origin)],
+              ]],
             ] : []),
             ...(trails.on && type === "button" ? [
-              [`Trail direction: ${curDir} → ${nextDir}`, () => parent.postMessage({ clackcast: "ctxTrailDir", index, dir: nextDir }, location.origin)],
-              [`Trail shape: ${curShape === "bar" ? "flat → pill" : "pill → flat"}`, () => parent.postMessage({ clackcast: "ctxTrailShape", index, shape: nextShape }, location.origin)],
+              ["Trail direction", [
+                ...["up", "down", "left", "right"].map((d) => [
+                  check(curDir === d, d[0].toUpperCase() + d.slice(1)),
+                  () => parent.postMessage({ clackcast: "ctxTrailDir", index, dir: d }, location.origin),
+                ]),
+              ]],
+              ["Trail shape", [
+                [check(curShape !== "bar", "Rounded (pill)"), () => parent.postMessage({ clackcast: "ctxTrailShape", index, shape: "pill" }, location.origin)],
+                [check(curShape === "bar", "Flat (bar)"), () => parent.postMessage({ clackcast: "ctxTrailShape", index, shape: "bar" }, location.origin)],
+              ]],
             ] : []),
+            ["Align", [
+              ["Center ↔", () => parent.postMessage({ clackcast: "ctxAlign", index, mode: "boardX" }, location.origin)],
+              ["Middle ↕", () => parent.postMessage({ clackcast: "ctxAlign", index, mode: "boardY" }, location.origin)],
+            ]],
             ["Duplicate", () => parent.postMessage({ clackcast: "ctxDuplicate", index }, location.origin)],
-            ["Center ↔", () => parent.postMessage({ clackcast: "ctxAlign", index, mode: "boardX" }, location.origin)],
-            ["Middle ↕", () => parent.postMessage({ clackcast: "ctxAlign", index, mode: "boardY" }, location.origin)],
             [isCustom ? "Delete key" : (hidden ? "Show key" : "Hide key"), () => parent.postMessage({ clackcast: isCustom ? "ctxDelete" : "ctxHide", index, hidden: !hidden }, location.origin), isCustom],
           ];
           showCtxMenu(ev.clientX, ev.clientY, opts);
@@ -979,18 +994,41 @@
       closeCtxMenu();
       const menu = document.createElement("div");
       menu.className = "ctx-menu";
-      for (const [label, fn, danger] of items) {
-        const b = document.createElement("button");
-        b.type = "button";
-        b.textContent = label;
-        if (danger) b.className = "danger";
-        b.addEventListener("click", (ev) => { ev.stopPropagation(); closeCtxMenu(); fn(); });
-        menu.appendChild(b);
+      for (const [label, action, danger] of items) {
+        if (Array.isArray(action)) {
+          const wrap = document.createElement("div");
+          wrap.className = "ctx-item";
+          const b = document.createElement("button");
+          b.type = "button";
+          b.innerHTML = `<span>${label}</span><span>▸</span>`;
+          const sub = document.createElement("div");
+          sub.className = "ctx-sub";
+          for (const [sl, sfn] of action) {
+            const sb = document.createElement("button");
+            sb.type = "button";
+            sb.textContent = sl;
+            sb.addEventListener("click", (ev) => { ev.stopPropagation(); closeCtxMenu(); sfn(); });
+            sub.appendChild(sb);
+          }
+          wrap.append(b, sub);
+          menu.appendChild(wrap);
+        } else {
+          const b = document.createElement("button");
+          b.type = "button";
+          b.textContent = label;
+          if (danger) b.className = "danger";
+          b.addEventListener("click", (ev) => { ev.stopPropagation(); closeCtxMenu(); action(); });
+          menu.appendChild(b);
+        }
       }
       document.body.appendChild(menu);
       const r = menu.getBoundingClientRect();
-      menu.style.left = Math.min(x, Math.max(4, innerWidth - r.width - 4)) + "px";
+      const left = Math.min(x, Math.max(4, innerWidth - r.width - 4));
+      menu.style.left = left + "px";
       menu.style.top = Math.min(y, Math.max(4, innerHeight - r.height - 4)) + "px";
+      if (left + r.width + 140 > innerWidth) {
+        for (const s of menu.querySelectorAll(".ctx-sub")) s.classList.add("flip-left");
+      }
       ctxEl = menu;
     }
 
