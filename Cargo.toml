@@ -1,6 +1,6 @@
 [package]
 name = "clackcast"
-version = "0.1.6"
+version = "0.1.7"
 edition = "2024"
 description = "Lightweight input overlay for streamers: keyboard, mouse, controllers, guitars and drums."
 license = "MIT"
