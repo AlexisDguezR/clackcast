@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Overlay transparente en escritorio**: Se añadió una ventana flotante transparente y siempre visible (**Overlay en pantalla**) con arrastre libre, redimensionado y modo **Bloquear / Desbloquear** (click-through) desde el overlay, Ajustes o la bandeja del sistema.
+- **Whammy y gatillos remapeables**: Los controles tipo barra/whammy ahora incluyen botón **Cambiar…** para asignarlos a un eje analógico o a cualquier tecla, botón del mouse o botón del control.
+
 - **Mejoras del editor e interfaz**: Se corrigió el arrastre y la caja de selección en vista isométrica, se añadieron controles grupales de tamaño/color/forma/estelas con auto-espaciado sin traslapes, se organizaron los ajustes en secciones colapsables de una fila y se agregó un selector de Google Fonts con búsqueda más campo independiente de fuente personalizada.
 - **Corrección de permisos en Linux**: Se corrigió el indicador de estado del teclado en Linux (`ok`) y el banner de permisos ahora muestra las instrucciones de `sudo usermod -aG input $USER` en Linux.
 

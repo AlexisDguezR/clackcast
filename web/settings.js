@@ -1027,9 +1027,22 @@
         const hasTrail = typeof ed.trail === "boolean" ? ed.trail : base.trail !== false;
         panel.append(toggle(t("item.showTrail"), hasTrail, (on) => setEdit(selected, { trail: on ? null : false })));
       }
-    } else if (type === "stick" || type === "bar") {
-      const what = type === "stick" ? (item.axes || []).map(prettyBind).join(" + ") : prettyBind(item.axis || "");
+    } else if (type === "stick") {
+      const what = (item.axes || []).map(prettyBind).join(" + ");
       panel.append(field(t("item.follows"), el("span", { className: "chip", textContent: what })));
+    } else if (type === "bar") {
+      const curAxis = typeof ed.axis === "string" ? ed.axis : (base.axis || "");
+      const change = el("button", { type: "button", className: "quiet", textContent: t("panel.change") });
+      change.addEventListener("click", async () => {
+        const bind = await captureBind(item.label || "Whammy");
+        if (!bind) return;
+        const m = /^(axis:[\w]+|jaxis:\d+)\s*([<>])/.exec(bind);
+        if (m) setEdit(selected, { axis: m[1], range: m[2] === "<" ? [0, -1] : [0, 1] });
+        else setEdit(selected, { axis: bind, range: [0, 1] });
+      });
+      panel.append(field(t("item.follows"), el("div", { className: "bind-row" },
+        el("span", { className: "chip", textContent: prettyBind(curAxis) }),
+        change)));
     }
 
     const bw = base.w || 1, bh = base.h || 1;
@@ -1610,6 +1623,30 @@
     };
   }
   $("ov-obs").addEventListener("click", addToObs);
+
+  function renderDesktopBtns(st) {
+    const btn = $("ov-desktop");
+    const lock = $("ov-desktop-lock");
+    if (!btn || !lock) return;
+    btn.textContent = t(st?.open ? "ov.desktopClose" : "ov.desktop");
+    btn.classList.toggle("on", !!st?.open);
+    lock.hidden = !st?.open;
+    lock.textContent = t(st?.locked ? "ov.desktopUnlock" : "ov.desktopLock");
+    lock.classList.toggle("on", !!st?.locked);
+  }
+  async function desktopOverlay(action) {
+    try {
+      const res = await fetch("/api/desktop-overlay", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ action, overlayId: current?.id }),
+      });
+      if (res.ok) renderDesktopBtns(await res.json());
+    } catch {}
+  }
+  $("ov-desktop")?.addEventListener("click", () => desktopOverlay("toggle"));
+  $("ov-desktop-lock")?.addEventListener("click", () => desktopOverlay("toggle-lock"));
+  fetch("/api/desktop-overlay").then((r) => r.ok ? r.json() : null).then((s) => s && renderDesktopBtns(s)).catch(() => {});
 
   function renderLayouts() {
     // The one in use, shown in the side panel.
@@ -2574,6 +2611,9 @@
         break;
       case "status":
         setStatus(e.name, e.value);
+        break;
+      case "desktop":
+        renderDesktopBtns(e);
         break;
       case "notice":
         showNotice(e.message === "Clackcast is already running" ? t("notice.alreadyRunning") : e.message);

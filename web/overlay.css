@@ -769,6 +769,53 @@ html, body {
 .flipped .shape-whammy .fill { transform-origin: right center; }
 .flipped .shape-whammy::after { right: auto; left: -4%; }
 
+/* Standalone transparent always-on-top desktop overlay window */
+body.desktop {
+  cursor: move;
+  user-select: none;
+  -webkit-user-select: none;
+  border-radius: 12px;
+  background: rgba(15, 13, 21, 0.01) !important;
+}
+body.desktop:hover {
+  outline: 1.5px dashed rgba(255, 255, 255, 0.28);
+  outline-offset: -3px;
+}
+body.desktop.locked,
+body.desktop.locked:hover {
+  cursor: default;
+  outline: none;
+  background: transparent !important;
+}
+.desktop-bar {
+  position: fixed;
+  top: 8px;
+  right: 8px;
+  z-index: 90;
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 9px;
+  background: rgba(15, 13, 21, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(8px);
+  opacity: 0;
+  transition: opacity 140ms ease;
+}
+body.desktop:hover .desktop-bar { opacity: 1; }
+body.desktop.locked .desktop-bar { display: none; }
+.desktop-bar button {
+  appearance: none;
+  border: 0;
+  border-radius: 6px;
+  padding: 4px 8px;
+  font: 600 11.5px var(--font);
+  color: #f6f3ff;
+  background: rgba(255, 255, 255, 0.08);
+  cursor: pointer;
+}
+.desktop-bar button:hover { background: rgba(176, 76, 255, 0.55); }
+
 /* Settings preview: drag-to-select box */
 .select-box {
   position: fixed;

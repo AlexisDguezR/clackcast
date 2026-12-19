@@ -16,9 +16,14 @@ use crate::hub::Hub;
 use crate::server::{self, user_layouts_dir};
 
 const WINDOW: &str = "settings";
+const DESKTOP_WINDOW: &str = "desktop-overlay";
 static TRAY_NOTIFIED: AtomicBool = AtomicBool::new(false);
+static DESKTOP_OPEN: AtomicBool = AtomicBool::new(false);
+static DESKTOP_LOCKED: AtomicBool = AtomicBool::new(false);
+static DESKTOP_OVERLAY_ID: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
 
 pub fn run(listener: std::net::TcpListener, hub: Arc<Hub>, port: u16, url: String, quiet: bool) {
+    let desktop_hub = hub.clone();
     let app = tauri::Builder::default()
         .setup(move |app| {
             // No Dock icon on macOS while only the tray is showing.
@@ -35,10 +40,22 @@ pub fn run(listener: std::net::TcpListener, hub: Arc<Hub>, port: u16, url: Strin
                 Arc::new(move || show_settings(&handle, &url))
             };
 
-            let on_lang = build_tray(&handle, show.clone(), updater.clone())?;
+            let desktop: Arc<dyn Fn(&str, Option<&str>, f64, f64) -> serde_json::Value + Send + Sync> = {
+                let (handle, hub) = (handle.clone(), hub.clone());
+                Arc::new(move |action, ov_id, dx, dy| {
+                    desktop_overlay_action(&handle, &hub, port, action, ov_id, dx, dy)
+                })
+            };
+
+            let on_lang = build_tray(&handle, show.clone(), desktop.clone(), updater.clone())?;
             {
-                let (hub, show, on_lang, updater) =
-                    (hub.clone(), show.clone(), on_lang.clone(), updater.clone());
+                let (hub, show, on_lang, desktop, updater) = (
+                    hub.clone(),
+                    show.clone(),
+                    on_lang.clone(),
+                    desktop.clone(),
+                    updater.clone(),
+                );
                 std::thread::Builder::new()
                     .name("server".into())
                     .spawn(move || {
@@ -51,7 +68,9 @@ pub fn run(listener: std::net::TcpListener, hub: Arc<Hub>, port: u16, url: Strin
                             tokio::time::sleep(std::time::Duration::from_secs(5)).await;
                             let _ = bg_updater.check().await;
                         });
-                        rt.block_on(server::serve(listener, hub, port, show, on_lang, updater));
+                        rt.block_on(server::serve(
+                            listener, hub, port, show, on_lang, desktop, updater,
+                        ));
                     })
                     .expect("server thread");
             }
@@ -66,10 +85,19 @@ pub fn run(listener: std::net::TcpListener, hub: Arc<Hub>, port: u16, url: Strin
         .build(tauri::generate_context!())
         .expect("could not start Clackcast");
 
-    app.run(|app, event| match event {
+    app.run(move |app, event| match event {
         // Closing the settings window must not quit: Clackcast lives in the tray.
         // Quit from the tray menu passes an exit code, so it goes through.
         RunEvent::ExitRequested { code: None, api, .. } => api.prevent_exit(),
+        RunEvent::WindowEvent {
+            label,
+            event: tauri::WindowEvent::Destroyed,
+            ..
+        } if label == DESKTOP_WINDOW => {
+            DESKTOP_OPEN.store(false, Ordering::Relaxed);
+            DESKTOP_LOCKED.store(false, Ordering::Relaxed);
+            desktop_hub.send(serde_json::json!({ "t": "desktop", "open": false, "locked": false }));
+        }
         RunEvent::WindowEvent {
             label,
             event: tauri::WindowEvent::Destroyed,
@@ -145,10 +173,134 @@ fn show_settings(app: &AppHandle, url: &str) {
     });
 }
 
-fn tray_strings(lang: &str) -> (&'static str, &'static str, &'static str, &'static str, &'static str) {
+/// Controls the transparent, always-on-top desktop overlay window.
+fn desktop_overlay_action(
+    app: &AppHandle,
+    hub: &Arc<Hub>,
+    port: u16,
+    action: &str,
+    overlay_id: Option<&str>,
+    dx: f64,
+    dy: f64,
+) -> serde_json::Value {
+    if let Some(id) = overlay_id {
+        *DESKTOP_OVERLAY_ID.lock().unwrap() = Some(id.to_string());
+    }
+    let current_id = DESKTOP_OVERLAY_ID.lock().unwrap().clone();
+
+    match action {
+        "open" | "toggle" => {
+            if let Some(w) = app.get_webview_window(DESKTOP_WINDOW) {
+                if action == "toggle" {
+                    let _ = w.close();
+                    DESKTOP_OPEN.store(false, Ordering::Relaxed);
+                    DESKTOP_LOCKED.store(false, Ordering::Relaxed);
+                    hub.send(serde_json::json!({ "t": "desktop", "open": false, "locked": false }));
+                    return serde_json::json!({ "open": false, "locked": false, "overlayId": current_id });
+                }
+                if let Some(id) = overlay_id {
+                    let target = format!("http://127.0.0.1:{port}/overlay?o={id}&fit=1&nobadge=1&desktop=1");
+                    if let Ok(parsed) = target.parse() {
+                        let _ = w.navigate(parsed);
+                    }
+                }
+                let _ = w.show();
+                DESKTOP_OPEN.store(true, Ordering::Relaxed);
+            } else {
+                let query = current_id
+                    .as_deref()
+                    .map(|id| format!("o={id}&fit=1&nobadge=1&desktop=1"))
+                    .unwrap_or_else(|| "fit=1&nobadge=1&desktop=1".to_string());
+                let target = format!("http://127.0.0.1:{port}/overlay?{query}");
+                if let Ok(parsed) = target.parse() {
+                    let built = WebviewWindowBuilder::new(app, DESKTOP_WINDOW, WebviewUrl::External(parsed))
+                        .title("Clackcast Overlay")
+                        .inner_size(460.0, 260.0)
+                        .min_inner_size(140.0, 90.0)
+                        .transparent(true)
+                        .decorations(false)
+                        .always_on_top(true)
+                        .shadow(false)
+                        .skip_taskbar(true)
+                        .resizable(true)
+                        .focused(false)
+                        .build();
+                    match built {
+                        Ok(_) => {
+                            DESKTOP_OPEN.store(true, Ordering::Relaxed);
+                            DESKTOP_LOCKED.store(false, Ordering::Relaxed);
+                        }
+                        Err(e) => log::error!("could not open desktop overlay: {e}"),
+                    }
+                }
+            }
+        }
+        "lock" | "unlock" | "toggle-lock" => {
+            if let Some(w) = app.get_webview_window(DESKTOP_WINDOW) {
+                let locked = match action {
+                    "lock" => true,
+                    "unlock" => false,
+                    _ => !DESKTOP_LOCKED.load(Ordering::Relaxed),
+                };
+                if let Err(e) = w.set_ignore_cursor_events(locked) {
+                    log::warn!("set_ignore_cursor_events failed: {e}");
+                } else {
+                    DESKTOP_LOCKED.store(locked, Ordering::Relaxed);
+                    let js = if locked {
+                        "document.body.classList.add('locked')"
+                    } else {
+                        "document.body.classList.remove('locked')"
+                    };
+                    let _ = w.eval(js);
+                }
+            }
+        }
+        "settings" => {
+            show_settings(app, &format!("http://127.0.0.1:{port}/"));
+        }
+        "move" => {
+            let handle = app.clone();
+            let _ = app.run_on_main_thread(move || {
+                if let Some(w) = handle.get_webview_window(DESKTOP_WINDOW)
+                    && let (Ok(pos), Ok(scale)) = (w.outer_position(), w.scale_factor())
+                {
+                    let lx = pos.x as f64 / scale + dx;
+                    let ly = pos.y as f64 / scale + dy;
+                    let _ = w.set_position(tauri::LogicalPosition::new(lx, ly));
+                }
+            });
+        }
+        "close" => {
+            if let Some(w) = app.get_webview_window(DESKTOP_WINDOW) {
+                let _ = w.close();
+            }
+            DESKTOP_OPEN.store(false, Ordering::Relaxed);
+            DESKTOP_LOCKED.store(false, Ordering::Relaxed);
+        }
+        _ => {}
+    }
+
+    let state = serde_json::json!({
+        "open": app.get_webview_window(DESKTOP_WINDOW).is_some(),
+        "locked": DESKTOP_LOCKED.load(Ordering::Relaxed),
+        "overlayId": DESKTOP_OVERLAY_ID.lock().unwrap().clone(),
+    });
+    if matches!(action, "open" | "toggle" | "lock" | "unlock" | "toggle-lock" | "close") {
+        hub.send(serde_json::json!({
+            "t": "desktop",
+            "open": state["open"],
+            "locked": state["locked"],
+        }));
+    }
+    state
+}
+
+fn tray_strings(lang: &str) -> (&'static str, &'static str, &'static str, &'static str, &'static str, &'static str, &'static str) {
     if lang == "es" {
         (
             "Abrir Clackcast",
+            "Mostrar / ocultar overlay en pantalla",
+            "Bloquear / desbloquear overlay",
             "Abrir carpeta de diseños",
             "Buscar actualizaciones",
             "Cerrar Clackcast",
@@ -157,6 +309,8 @@ fn tray_strings(lang: &str) -> (&'static str, &'static str, &'static str, &'stat
     } else {
         (
             "Open Clackcast",
+            "Toggle desktop overlay",
+            "Lock / unlock desktop overlay",
             "Open custom layouts folder",
             "Check for updates",
             "Quit Clackcast",
@@ -168,10 +322,11 @@ fn tray_strings(lang: &str) -> (&'static str, &'static str, &'static str, &'stat
 fn build_tray(
     app: &AppHandle,
     show: Arc<dyn Fn() + Send + Sync>,
+    desktop: Arc<dyn Fn(&str, Option<&str>, f64, f64) -> serde_json::Value + Send + Sync>,
     updater: Arc<crate::updater::Updater>,
 ) -> tauri::Result<Arc<dyn Fn(&str) + Send + Sync>> {
     let lang = server::current_lang();
-    let (s_open, s_layouts, s_update, s_quit, s_tip) = tray_strings(&lang);
+    let (s_open, s_desk, s_lock, s_layouts, s_update, s_quit, s_tip) = tray_strings(&lang);
 
     let title = MenuItem::with_id(
         app,
@@ -181,6 +336,8 @@ fn build_tray(
         None::<&str>,
     )?;
     let open_settings = MenuItem::with_id(app, "settings", s_open, true, None::<&str>)?;
+    let toggle_desktop = MenuItem::with_id(app, "desktop-toggle", s_desk, true, None::<&str>)?;
+    let lock_desktop = MenuItem::with_id(app, "desktop-lock", s_lock, true, None::<&str>)?;
     let open_layouts = MenuItem::with_id(app, "layouts", s_layouts, true, None::<&str>)?;
     let check_update = MenuItem::with_id(app, "update", s_update, true, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", s_quit, true, None::<&str>)?;
@@ -190,6 +347,8 @@ fn build_tray(
             &title,
             &PredefinedMenuItem::separator(app)?,
             &open_settings,
+            &toggle_desktop,
+            &lock_desktop,
             &open_layouts,
             &check_update,
             &PredefinedMenuItem::separator(app)?,
@@ -208,6 +367,12 @@ fn build_tray(
         .show_menu_on_left_click(cfg!(target_os = "macos"))
         .on_menu_event(move |app, e| match e.id.as_ref() {
             "settings" => on_menu(),
+            "desktop-toggle" => {
+                desktop("toggle", None, 0.0, 0.0);
+            }
+            "desktop-lock" => {
+                desktop("toggle-lock", None, 0.0, 0.0);
+            }
             "layouts" => {
                 if let Some(dir) = user_layouts_dir() {
                     let _ = std::fs::create_dir_all(&dir);
@@ -238,8 +403,10 @@ fn build_tray(
         .build(app)?;
 
     Ok(Arc::new(move |new_lang: &str| {
-        let (o, l, u, q, tip) = tray_strings(new_lang);
+        let (o, d, dk, l, u, q, tip) = tray_strings(new_lang);
         let _ = open_settings.set_text(o);
+        let _ = toggle_desktop.set_text(d);
+        let _ = lock_desktop.set_text(dk);
         let _ = open_layouts.set_text(l);
         let _ = check_update.set_text(u);
         let _ = quit.set_text(q);

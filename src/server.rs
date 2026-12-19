@@ -35,6 +35,8 @@ struct AppState {
     show: Arc<dyn Fn() + Send + Sync>,
     /// Updates the tray menu language when the user switches EN/ES.
     on_lang: Arc<dyn Fn(&str) + Send + Sync>,
+    /// Controls the transparent always-on-top desktop overlay window.
+    desktop: Arc<dyn Fn(&str, Option<&str>, f64, f64) -> Value + Send + Sync>,
     updater: Arc<Updater>,
     overlays: Arc<Store>,
     mappings: Arc<mappings::Store>,
@@ -46,6 +48,7 @@ pub async fn serve(
     port: u16,
     show: Arc<dyn Fn() + Send + Sync>,
     on_lang: Arc<dyn Fn(&str) + Send + Sync>,
+    desktop: Arc<dyn Fn(&str, Option<&str>, f64, f64) -> Value + Send + Sync>,
     updater: Arc<Updater>,
 ) {
     listener.set_nonblocking(true).expect("nonblocking listener");
@@ -61,6 +64,7 @@ pub async fn serve(
         port,
         show,
         on_lang,
+        desktop,
         updater,
         overlays: Arc::new(Store::load()),
         mappings: Arc::new(mappings::Store::load()),
@@ -75,6 +79,7 @@ pub async fn serve(
         .route("/api/update", get(get_update))
         .route("/api/update/check", post(check_update))
         .route("/api/update/install", post(install_update))
+        .route("/api/desktop-overlay", get(get_desktop_overlay).post(post_desktop_overlay))
         .route("/api/layouts", get(list_layouts).post(import_layout))
         .route("/api/layouts/export", post(export_layout))
         .route("/api/layouts/{id}", get(get_layout).delete(delete_layout))
@@ -366,6 +371,21 @@ async fn install_update(State(state): State<AppState>) -> Response {
         Ok(()) => StatusCode::NO_CONTENT.into_response(),
         Err(e) => (StatusCode::BAD_REQUEST, e).into_response(),
     }
+}
+
+async fn get_desktop_overlay(State(state): State<AppState>) -> impl IntoResponse {
+    Json((state.desktop)("status", None, 0.0, 0.0))
+}
+
+async fn post_desktop_overlay(
+    State(state): State<AppState>,
+    Json(body): Json<Value>,
+) -> impl IntoResponse {
+    let action = body.get("action").and_then(|v| v.as_str()).unwrap_or("toggle");
+    let overlay_id = body.get("overlayId").and_then(|v| v.as_str());
+    let dx = body.get("dx").and_then(|v| v.as_f64()).unwrap_or(0.0);
+    let dy = body.get("dy").and_then(|v| v.as_f64()).unwrap_or(0.0);
+    Json((state.desktop)(action, overlay_id, dx, dy))
 }
 
 use overlays::valid_id;

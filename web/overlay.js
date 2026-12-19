@@ -17,10 +17,69 @@
   const params = new URLSearchParams(location.search);
   const overlayId = params.get("o");
   const editing = params.get("edit") === "1";
+  const desktop = params.get("desktop") === "1";
   const fit = !!overlayId || params.has("fit");
   let layoutId = params.get("layout") || "osu";
   const scale = parseFloat(params.get("scale") || "1") || 1;
   const board = document.getElementById("board");
+  if (desktop) {
+    document.body.classList.add("desktop");
+    const bar = document.createElement("div");
+    bar.className = "desktop-bar";
+    const mkBtn = (label, title, action) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.textContent = label;
+      b.title = title;
+      b.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        fetch("/api/desktop-overlay", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ action }),
+        }).catch(() => {});
+      });
+      return b;
+    };
+    bar.append(
+      mkBtn("Lock", "Lock position & click-through (unlock from Tray or Settings)", "lock"),
+      mkBtn("⚙", "Open Clackcast settings", "settings"),
+      mkBtn("✕", "Close desktop overlay", "close"),
+    );
+    document.body.appendChild(bar);
+
+    let dragging = false, lx = 0, ly = 0, pdx = 0, pdy = 0, raf = 0;
+    const flushMove = () => {
+      raf = 0;
+      if (!pdx && !pdy) return;
+      const dx = pdx, dy = pdy;
+      pdx = pdy = 0;
+      fetch("/api/desktop-overlay", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ action: "move", dx, dy }),
+      }).catch(() => {});
+    };
+    document.addEventListener("pointerdown", (ev) => {
+      if (ev.button !== 0 || ev.target.closest(".desktop-bar")) return;
+      ev.preventDefault();
+      dragging = true;
+      lx = ev.screenX;
+      ly = ev.screenY;
+      document.body.setPointerCapture?.(ev.pointerId);
+    });
+    document.addEventListener("pointermove", (ev) => {
+      if (!dragging) return;
+      pdx += ev.screenX - lx;
+      pdy += ev.screenY - ly;
+      lx = ev.screenX;
+      ly = ev.screenY;
+      if (!raf) raf = requestAnimationFrame(flushMove);
+    });
+    const stopDrag = () => { dragging = false; };
+    document.addEventListener("pointerup", stopDrag);
+    document.addEventListener("pointercancel", stopDrag);
+  }
   let config = null;            // the user's overlay (?o=), null for plain layouts
   let selected = -1;            // item picked in the settings preview
   let selection = new Set();     // all picked items (drag-to-select, shift-click)
@@ -262,6 +321,8 @@
       const item = { ...base };
       if (typeof ed.label === "string") item.label = ed.label;
       if (ed.bind != null) item.bind = ed.bind;
+      if (typeof ed.axis === "string") item.axis = ed.axis;
+      if (Array.isArray(ed.range)) item.range = ed.range;
       if (typeof ed.color === "string") { item.color = ed.color; item._ownColor = ed.color; }
       if (typeof ed.face === "string") item.face = ed.face;
       if (typeof ed.fontScale === "number") item.fontScale = ed.fontScale;
@@ -1021,7 +1082,9 @@
   function update(view) {
     if (view.type === "bar") {
       const [lo, hi] = view.range;
-      const v = axes.get(view.axis) ?? lo;
+      const v = view.axis && !/^(axis|jaxis):/.test(view.axis)
+        ? ((held.get(view.axis)?.size || 0) > 0 ? hi : lo)
+        : (axes.get(view.axis) ?? lo);
       const t = Math.min(1, Math.max(0, (v - lo) / (hi - lo)));
       view.t = t;
       view.fill.style.transform = view.item.vertical ? `scaleY(${t})` : `scaleX(${t})`;

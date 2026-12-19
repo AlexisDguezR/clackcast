@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Transparent desktop overlay**: Added a frameless, always-on-top desktop overlay window (**Desktop overlay**) with drag-to-move, edge resize, and **Lock / Unlock** click-through mode (controlled from the overlay hover bar, Settings, or the system tray).
+- **Remappable whammy & triggers**: Bar/whammy items now have a **Change…** button so you can bind the whammy bar to any analog axis, keyboard key, mouse button, or controller button.
+
 - **Editor & UI polish**: Fixed isometric key dragging and 3D selection bounding boxes, added group sizing/color/shape/trail controls with automatic non-overlapping key spacing, converted settings into single-row collapsible sections, and added a searchable Google Fonts dropdown with a separate custom font override.
 - **Linux permissions fix**: Fixed the Linux `keyboard` status indicator (`ok`) and updated the permission banner to show `sudo usermod -aG input $USER` instructions on Linux.
 
