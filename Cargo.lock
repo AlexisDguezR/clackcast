@@ -601,7 +601,7 @@ dependencies = [
 
 [[package]]
 name = "clackcast"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "axum",
  "core-foundation",
