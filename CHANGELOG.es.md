@@ -1,5 +1,15 @@
 # Historial de cambios
 
+## v0.1.8 · 2026-12-20
+
+- **Hoja de skin**: Look → **Hoja de skin** descarga un PNG con el cuerpo del control y cada pieza en su casilla (botones, sticks, gatillos, bumpers, cruceta). Píntala, súbela y cada pieza recibe su parte; las casillas vacías se quedan como estaban. Funciona con todos los controles con dibujo.
+- **Lista para IAs de imágenes**: la hoja es 3:2, trae instrucciones escritas, marca dónde van las piezas sobre el cuerpo y tiene cuadros verdes en las esquinas para que una hoja que regresa con otro tamaño o movida se acomode sola. **Copiar prompt para IA** te da un prompt listo para Gemini, ChatGPT y otras.
+- **Cruceta del Xbox en una sola pieza**: como la real, se inclina sobre su centro: el lado presionado se hunde y el contrario se levanta. Sube una sola **Imagen de la cruceta** redonda para toda la cruceta (clic en cualquier flecha).
+- **Bumpers del Xbox**: LB y RB ahora son piezas curvas aparte sobre el borde del cuerpo, con la forma del control real.
+- **Botón Compartir del Xbox**, gatillos y bumpers de PlayStation más grandes y touchpad del PS5 rediseñado.
+- **Dibujo de mouse** en los layouts osu! y WASD: clic izquierdo, derecho, rueda y botones laterales.
+- **Recorte de skins**: gira la imagen (deslizador, 0° y +90°). Las plantillas se guardan en tu carpeta de Descargas con un botón **Mostrar en Finder / Explorador**.
+
 ## Unreleased
 
 - **Recorte con silueta para skins y PNGs en botones del control**: Se añadió un modal interactivo con el cutout del control o botón (mover, hacer zoom y recortar a la silueta) al subir skins personalizadas, y soporte de PNGs personalizados en botones, sticks y gatillos de los controles.

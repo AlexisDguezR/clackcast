@@ -8,9 +8,13 @@
   "items": [
     { "label": "Z",  "bind": "key:KeyZ",    "x": 0, "y": 0 },
     { "label": "X",  "bind": "key:KeyX",    "x": 1, "y": 0 },
-    { "label": "M1", "bind": "mouse:left",  "x": 2, "y": 0, "color": "#8b7bff" },
-    { "label": "M2", "bind": "mouse:right", "x": 3, "y": 0, "color": "#8b7bff" },
+    { "label": "", "bind": "mouse:left",  "x": 2.5,  "y": 0,    "w": 0.86, "h": 1.25, "shape": "mouse-left",  "color": "#8b7bff" },
+    { "label": "", "bind": "mouse:right", "x": 3.78, "y": 0,    "w": 0.86, "h": 1.25, "shape": "mouse-right", "color": "#8b7bff" },
     { "type": "kps",   "x": 0, "y": 1.1, "w": 2, "h": 0.6 },
-    { "type": "total", "x": 2, "y": 1.1, "w": 2, "h": 0.6 }
+    { "type": "total", "x": 0, "y": 1.8, "w": 2, "h": 0.6 },
+    { "label": "", "bind": ["mouse:middle", "mouse:wheelup", "mouse:wheeldown"], "x": 3.36, "y": 0.25, "w": 0.42, "h": 0.85, "shape": "mouse-wheel", "small": true },
+    { "label": "", "bind": "",            "x": 2.5,  "y": 1.28, "w": 2.14, "h": 1.85, "shape": "mouse-palm",  "stat": false, "trail": false },
+    { "label": "", "bind": "mouse:forward", "x": 2.28, "y": 1.45, "w": 0.28, "h": 0.56, "shape": "mouse-side", "small": true },
+    { "label": "", "bind": "mouse:back",    "x": 2.28, "y": 2.06, "w": 0.28, "h": 0.56, "shape": "mouse-side", "small": true }
   ]
 }

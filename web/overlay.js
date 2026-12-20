@@ -83,6 +83,7 @@
   let config = null;            // the user's overlay (?o=), null for plain layouts
   let selected = -1;            // item picked in the settings preview
   let selection = new Set();     // all picked items (drag-to-select, shift-click)
+  const testPressed = new Set(); // items held via "Test press" in settings
   let boardW = 0, boardH = 0;
   let themeKeys = [];            // CSS variables the current theme set
 
@@ -96,6 +97,7 @@
   let brandForced = false;
   let showCounts = false;
   let flip = false;              // left-handed: the picture is mirrored
+  let dpad = null;               // the Xbox D-pad joined into one rocking piece
 
   // Key trails (rhythm games): each press sends a bar up out of the key; a
   // held key keeps growing its bar until it's let go. Drawn on one canvas
@@ -126,6 +128,7 @@
   }
 
   function isActive(view) {
+    if (testPressed.has(view.index)) return true;
     // A whammy arm lights up once it's pushed past half-way.
     if (view.item.shape === "whammy" && view.t > 0.5) return true;
     return view.binds.some(bindActive);
@@ -1013,6 +1016,7 @@
       }
     }
 
+    joinDpad(st);
     applyBrand();
     boardW = (maxX - minX) * unit + PAD * 2;
     boardH = (maxY - minY) * unit + PAD * 2;
@@ -1052,6 +1056,101 @@
     if (editing && typeof updateGroupBox === "function") updateGroupBox();
   }
 
+  // The Xbox D-pad is one piece on a pivot in its center, like the real one.
+  // Its four arms stay separate keys (binds, counts, edits) but sit on one
+  // cross that rocks toward the pressed direction: that arm sinks, the
+  // opposite one rises. style.dpadFace = one picture for the whole round piece.
+  function joinDpad(st) {
+    dpad = null;
+    const arms = {};
+    for (const v of views) {
+      const m = /^xbox-dpad-(up|down|left|right)$/.exec(v.item.shape || "");
+      if (m && !v.el.classList.contains("ghost")) arms[m[1]] = v;
+    }
+    if (!arms.up || !arms.down || !arms.left || !arms.right) return;
+    const box = (v) => {
+      const l = parseFloat(v.el.style.left), t = parseFloat(v.el.style.top);
+      return { l, t, r: l + parseFloat(v.el.style.width), b: t + parseFloat(v.el.style.height) };
+    };
+    const U = box(arms.up), D = box(arms.down), L = box(arms.left), R = box(arms.right);
+    const cx = (U.l + U.r) / 2, cy = (L.t + L.b) / 2;
+    const reach = Math.max(cy - U.t, D.b - cy, cx - L.l, R.r - cx);
+    const rad = reach * 1.035;
+    const wrap = document.createElement("div");
+    wrap.className = "dpad-whole";
+    Object.assign(wrap.style, { left: cx - rad + "px", top: cy - rad + "px", width: rad * 2 + "px", height: rad * 2 + "px" });
+    const face = typeof st.dpadFace === "string" && /^\/art\/[\w.-]+$/.test(st.dpadFace) ? st.dpadFace : null;
+    if (face) {
+      const img = document.createElement("img");
+      img.className = "face-img";
+      img.src = face;
+      img.draggable = false;
+      wrap.appendChild(img);
+      wrap.classList.add("has-face");
+    }
+    // The cross as one shape (rounded ends, small fillets inside), in the
+    // piece's own pixels.
+    const o = (x, y) => `${(x - cx + rad).toFixed(1)} ${(y - cy + rad).toFixed(1)}`;
+    const [x0, x1, x2, x3] = [L.l, U.l, U.r, R.r], [y0, y1, y2, y3] = [U.t, L.t, L.b, D.b];
+    const r = Math.min(x2 - x1, y2 - y1) * 0.16, f = r * 0.6;
+    const cross = `M${o(x1 + r, y0)} L${o(x2 - r, y0)} Q${o(x2, y0)} ${o(x2, y0 + r)} L${o(x2, y1 - f)} Q${o(x2, y1)} ${o(x2 + f, y1)}`
+      + ` L${o(x3 - r, y1)} Q${o(x3, y1)} ${o(x3, y1 + r)} L${o(x3, y2 - r)} Q${o(x3, y2)} ${o(x3 - r, y2)} L${o(x2 + f, y2)} Q${o(x2, y2)} ${o(x2, y2 + f)}`
+      + ` L${o(x2, y3 - r)} Q${o(x2, y3)} ${o(x2 - r, y3)} L${o(x1 + r, y3)} Q${o(x1, y3)} ${o(x1, y3 - r)} L${o(x1, y2 + f)} Q${o(x1, y2)} ${o(x1 - f, y2)}`
+      + ` L${o(x0 + r, y2)} Q${o(x0, y2)} ${o(x0, y2 - r)} L${o(x0, y1 + r)} Q${o(x0, y1)} ${o(x0 + r, y1)} L${o(x1 - f, y1)} Q${o(x1, y1)} ${o(x1, y1 - f)}`
+      + ` L${o(x1, y0 + r)} Q${o(x1, y0)} ${o(x1 + r, y0)} Z`;
+    if (!face) {
+      const c = document.createElement("div");
+      c.className = "dpad-cross";
+      c.style.clipPath = `path("${cross}")`;
+      wrap.appendChild(c);
+    }
+    const shade = document.createElement("div");
+    shade.className = "dpad-shade";
+    if (!face) shade.style.clipPath = `path("${cross}")`;
+    wrap.appendChild(shade);
+    // With a picture the arms are not painted: the pressed side of the picture
+    // itself glows in the press color, tilting with it.
+    let glow = null;
+    if (face) {
+      glow = document.createElement("div");
+      glow.className = "dpad-glow";
+      wrap.appendChild(glow);
+    }
+    board.insertBefore(wrap, arms.up.el);
+    for (const [dir, v] of Object.entries(arms)) {
+      const b = box(v);
+      v.dpadDir = dir;
+      v.el.classList.add("dpad-arm");
+      if (face) v.el.classList.add("dpad-arm-face");
+      v.el.style.transformOrigin = `${cx - b.l}px ${cy - b.t}px`;
+    }
+    board.classList.add("dpad-joined");
+    dpad = { wrap, shade, glow, arms, rad };
+    tiltDpad();
+  }
+
+  function tiltDpad() {
+    if (!dpad) return;
+    const on = (d) => (dpad.arms[d].lit ? 1 : 0);
+    const dx = on("right") - on("left"), dy = on("down") - on("up");
+    const deg = 14;
+    // rotateX > 0 sends the top edge away from the viewer: pressing up sinks the top.
+    const tilt = dx || dy
+      ? `perspective(${Math.round(dpad.rad * 4)}px) rotateX(${-dy * deg}deg) rotateY(${dx * deg}deg)`
+      : "none";
+    board.style.setProperty("--dpad-tilt", tilt);
+    // Shadow on the side that sinks, light on the side that rises.
+    const ang = Math.atan2(dy, dx) * 180 / Math.PI + 90;
+    dpad.shade.style.background = dx || dy
+      ? `linear-gradient(${ang}deg, rgba(255,255,255,0.22), rgba(255,255,255,0) 42%, rgba(0,0,0,0) 52%, rgba(0,0,0,0.5))`
+      : "none";
+    if (dpad.glow) {
+      const mask = `linear-gradient(${ang + 180}deg, #000 0%, rgba(0,0,0,0.55) 22%, transparent 48%)`;
+      dpad.glow.style.webkitMaskImage = dpad.glow.style.maskImage = mask;
+      dpad.glow.style.opacity = dx || dy ? "0.75" : "0";
+    }
+  }
+
   // Plain layouts use ?scale. User overlays fill the OBS source's box,
   // keeping their shape, centered.
   function place() {
@@ -1077,7 +1176,18 @@
       let label = pick(item.label);
       if (v.type === "kps") label = item.label ?? "KPS";
       if (v.type === "total") label = item.label ?? "TOTAL";
-      v.label.textContent = label;
+      const psGlyphs = {
+        "△": '<polygon points="12,4.5 20.5,19 3.5,19"/>',
+        "□": '<rect x="5" y="5" width="14" height="14" rx="1"/>',
+        "○": '<circle cx="12" cy="12" r="7.5"/>',
+        "✕": '<path d="M5.5 5.5 L18.5 18.5 M18.5 5.5 L5.5 18.5"/>',
+        "╳": '<path d="M5.5 5.5 L18.5 18.5 M18.5 5.5 L5.5 18.5"/>',
+      };
+      if (!item.face && v.type === "button" && psGlyphs[label]) {
+        v.label.innerHTML = `<svg class="ps-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.35" stroke-linecap="round" stroke-linejoin="round">${psGlyphs[label]}</svg>`;
+      } else {
+        v.label.textContent = label;
+      }
       const color = pick(item.color);
       if (color) {
         v.el.style.setProperty("--c", color);
@@ -1092,7 +1202,9 @@
   function update(view) {
     if (view.type === "bar") {
       const [lo, hi] = view.range;
-      const v = view.axis && !/^(axis|jaxis):/.test(view.axis)
+      const v = testPressed.has(view.index)
+        ? hi
+        : view.axis && !/^(axis|jaxis):/.test(view.axis)
         ? ((held.get(view.axis)?.size || 0) > 0 ? hi : lo)
         : (axes.get(view.axis) ?? lo);
       const t = Math.min(1, Math.max(0, (v - lo) / (hi - lo)));
@@ -1102,8 +1214,8 @@
       if (view.item.swing) view.el.style.rotate = (flip ? -1 : 1) * ((view.item.angle || 0) + t * view.item.swing) + "deg";
     }
     if (view.type === "stick") {
-      const x = axes.get(view.axisX) ?? 0;
-      const y = axes.get(view.axisY) ?? 0;
+      const x = testPressed.has(view.index) ? 0.65 : (axes.get(view.axisX) ?? 0);
+      const y = testPressed.has(view.index) ? -0.45 : (axes.get(view.axisY) ?? 0);
       // How far the cap moves, in % of its own size (set in overlay.css).
       view.travel ??= parseFloat(getComputedStyle(view.dot).getPropertyValue("--travel")) || 70;
       view.dot.style.transform = `translate(${x * view.travel}%, ${y * view.travel}%)`;
@@ -1132,6 +1244,7 @@
       view.lit = true;
       view.litAt = performance.now();
       view.el.classList.add("on");
+      if (view.dpadDir) tiltDpad();
       if (view._iso) kickIsoAnim();
       if (view.counter) {
         view.count++;
@@ -1143,6 +1256,7 @@
         if (!isActive(view)) {
           view.lit = false;
           view.el.classList.remove("on", "rock-up", "rock-down");
+          if (view.dpadDir) tiltDpad();
           if (view._iso) kickIsoAnim();
           if (view.item.rock) view.el.style.translate = "";
         }
@@ -1528,6 +1642,15 @@
         selection = new Set(ev.data.indices || (selected >= 0 ? [selected] : []));
         for (const v of views) v.el.classList.toggle("selected", selection.has(v.index));
         updateGroupBox();
+      }
+      if (kind === "testPress") {
+        const list = Array.isArray(ev.data.indices) ? ev.data.indices : [ev.data.index];
+        for (const idx of list) {
+          if (ev.data.down) testPressed.add(idx);
+          else testPressed.delete(idx);
+          const v = views.find((x) => x.index === idx);
+          if (v) update(v);
+        }
       }
     });
 

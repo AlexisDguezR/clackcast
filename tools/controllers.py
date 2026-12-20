@@ -101,13 +101,59 @@ def trigger(side, label, cx, cy, w, h, shape="trigger"):
 # Outline and parts measured from a detailed reference drawing of an Xbox One
 # controller (left half, mirrored), drawn as our own curves.
 XBOX_TOP = 110  # room above the body for LT/RT
-XBOX_BODY_LEFT = [(500, 131), (374, 132), (351, 130), (313, 111), (292, 110), (242, 121), (210, 131),
-                  (176, 147), (155, 161), (143, 175), (133, 198), (113, 222), (93, 263), (70, 325),
-                  (44, 416), (17, 532), (5, 601), (0, 651), (3, 702), (14, 732), (31, 751), (58, 766),
+# Front view of the real pad: each bumper (LB/RB) peeks out above the body's top
+# edge as a black crescent: tall at its inner end (a rounded step next to the
+# center), thinning as it follows the shoulder until it disappears into the
+# side. XBOX_SHOULDER is the body's top edge under it (inner end out and down);
+# XBOX_BUMPER_TOP the bumper's top edge (the old one-piece outline's shoulder).
+XBOX_SHOULDER = [(372, 144), (340, 149), (300, 150), (260, 154), (222, 161), (190, 172), (165, 186), (146, 202), (131, 220)]
+XBOX_BUMPER_TOP = [(375, 139), (371, 125), (359, 114), (338, 108), (312, 107), (284, 111), (254, 118), (226, 127),
+                   (200, 138), (177, 151), (158, 165), (143, 181), (132, 199), (123, 218), (117, 237)]
+XBOX_BODY_LEFT = [(500, 131), (440, 132), (400, 137), *XBOX_SHOULDER, (112, 250), (96, 292),
+                  (70, 340), (44, 416), (17, 532), (5, 601), (0, 651), (3, 702), (14, 732), (31, 751), (58, 766),
                   (88, 772), (116, 772), (145, 765), (169, 753), (194, 736), (284, 654), (321, 628),
                   (361, 614), (435, 607), (500, 607)]
+
+
+def catmull(pts, n=6):
+    """Points along an open Catmull-Rom curve through pts."""
+    out = []
+    for i in range(len(pts) - 1):
+        p0, p1, p2 = pts[max(i - 1, 0)], pts[i], pts[i + 1]
+        p3 = pts[min(i + 2, len(pts) - 1)]
+        for k in range(n):
+            t = k / n
+            out.append(tuple(0.5 * (2 * p1[j] + (p2[j] - p0[j]) * t + (2 * p0[j] - 5 * p1[j] + 4 * p2[j] - p3[j]) * t * t
+                                    + (3 * p1[j] - p0[j] - 3 * p2[j] + p3[j]) * t ** 3) for j in (0, 1)))
+    return out + [pts[-1]]
+
+
+def bumper_shape(top, edge, gap=4):
+    """The bumper's outline: its top edge, then back along the body edge
+    lifted by `gap` (a thin seam so it reads as its own piece). Returns
+    (cx, cy, w, h) and the outline as % of that box, for the CSS clip-path of
+    .shape-xbox-bumper-l (the right one is its mirror)."""
+    import math
+    lower = []
+    c = catmull(edge)
+    for i, (x, y) in enumerate(c):
+        a, b = c[max(i - 1, 0)], c[min(i + 1, len(c) - 1)]
+        dx, dy = b[0] - a[0], b[1] - a[1]
+        ln = math.hypot(dx, dy)
+        nx, ny = dy / ln, -dx / ln
+        if ny > 0:
+            nx, ny = -nx, -ny
+        lower.append((x + nx * gap, y + ny * gap))
+    poly = catmull(top) + lower[::-1]
+    xs, ys = [p[0] for p in poly], [p[1] for p in poly]
+    x0, y0, x1, y1 = min(xs), min(ys), max(xs), max(ys)
+    pct = [(round((x - x0) / (x1 - x0) * 100, 1), round((y - y0) / (y1 - y0) * 100, 1)) for x, y in poly]
+    return ((x0 + x1) / 2, (y0 + y1) / 2, x1 - x0, y1 - y0), pct
+
+
+XBOX_LB, XBOX_LB_PCT = bumper_shape(XBOX_BUMPER_TOP, XBOX_SHOULDER)
 # The recessed top panel around the home button, as a line.
-XBOX_PANEL = "M150 172 C220 150 300 142 352 160 C380 172 392 232 430 244 L570 244 C608 232 620 172 648 160 C700 142 780 150 850 172"
+XBOX_PANEL = "M170 210 C230 184 300 170 352 178 C382 188 392 232 430 244 L570 244 C608 232 618 188 648 178 C700 170 770 184 830 210"
 
 xbox = {
     "id": "pad-xbox", "name": "Xbox controller", "order": 7, "brand": "xbox",
@@ -116,14 +162,14 @@ xbox = {
     "art": f"""
   <path class="body" d="{mirror_path(XBOX_BODY_LEFT)}"/>
   <path class="seam" d="{XBOX_PANEL}"/>
-  <rect class="detail dim" x="364" y="138" width="272" height="10" rx="5"/>
+  <rect class="detail dim" x="400" y="150" width="200" height="9" rx="4.5"/>
   <circle class="well" cx="371" cy="483" r="80"/>
   <rect class="dpad-center" x="342" y="454" width="58" height="58"/>""",
     "items": [
-        trigger("left", "LT", 250, 58, 118, 92, shape="xbox-trigger-l"),
-        trigger("right", "RT", 750, 58, 118, 92, shape="xbox-trigger-r"),
-        item("pad:leftshoulder", 268, 138, 172, 32, "LB", shape="xbox-bumper-l", small=True),
-        item("pad:rightshoulder", 732, 138, 172, 32, "RB", shape="xbox-bumper-r", small=True),
+        trigger("left", "LT", 250, 50, 118, 92, shape="xbox-trigger-l"),
+        trigger("right", "RT", 750, 50, 118, 92, shape="xbox-trigger-r"),
+        item("pad:leftshoulder", *XBOX_LB, "LB", shape="xbox-bumper-l", small=True),
+        item("pad:rightshoulder", 1000 - XBOX_LB[0], *XBOX_LB[1:], "RB", shape="xbox-bumper-r", small=True),
         item("pad:guide", 499, 210, 64, label="", shape="round", glyph="guide"),
         item("pad:back", 426, 315, 46, label="⧉", shape="round", small=True),
         item("pad:start", 573, 315, 46, label="≡", shape="round", small=True),
@@ -131,6 +177,8 @@ xbox = {
         *xbox_dpad(371, 483, 57, 49),
         stick("right", 628, 471, 160, thumb=0.54),
         *face(772, 316, 71, 70, ["Y", "X", "B", "A"], FACE_XBOX),
+        # Added after 0.1.7: new items go last, users' edits are keyed by index.
+        item("pad:misc1", 500, 370, 52, 30, "↑", shape="pill", small=True),
     ],
 }
 
@@ -463,6 +511,15 @@ def build(c):
         f.write(svg)
 
 
-for c in (xbox, ps5, ps4, guitar, guitar_lp, drums):
-    build(c)
-print("ok")
+if __name__ == "__main__":
+    import sys
+    only = set(sys.argv[1:])  # e.g. `python3 tools/controllers.py pad-xbox` rebuilds just that one
+    for c in (xbox, ps5, ps4, guitar, guitar_lp, drums):
+        if not only or c["id"] in only:
+            build(c)
+    if "--css" in only or not only or "pad-xbox" in only:
+        L = ", ".join(f"{x}% {y}%" for x, y in XBOX_LB_PCT)
+        R = ", ".join(f"{round(100 - x, 1)}% {y}%" for x, y in XBOX_LB_PCT)
+        print("overlay.css .shape-xbox-bumper-l clip-path: polygon(" + L + ")")
+        print("overlay.css .shape-xbox-bumper-r clip-path: polygon(" + R + ")")
+    print("ok")

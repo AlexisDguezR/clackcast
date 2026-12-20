@@ -8,6 +8,10 @@
   applyDom();
   const $ = (id) => document.getElementById(id);
   const PAD = 8; // keep in sync with overlay.js
+  // Xbox bumper outlines (% of the item box), same as overlay.css .shape-xbox-bumper-l/-r
+  // (printed by tools/controllers.py).
+  const XBOX_BUMPER_L = [[100, 24.7], [99.9, 23.5], [99.7, 21.9], [99.5, 19.9], [99.3, 17.8], [98.9, 15.8], [98.4, 14], [97.9, 12.4], [97.3, 10.9], [96.5, 9.4], [95.7, 8], [94.8, 6.7], [93.8, 5.5], [92.7, 4.5], [91.4, 3.6], [90.1, 2.8], [88.6, 2], [87.2, 1.4], [85.7, 0.9], [84.1, 0.5], [82.5, 0.3], [80.8, 0.1], [79.1, 0], [77.3, 0], [75.6, 0.2], [73.8, 0.4], [72, 0.8], [70.3, 1.3], [68.4, 1.9], [66.6, 2.6], [64.7, 3.2], [62.8, 4], [60.9, 4.8], [58.9, 5.7], [56.9, 6.6], [55, 7.6], [53.1, 8.6], [51.2, 9.7], [49.4, 10.8], [47.6, 11.9], [45.8, 13.1], [44, 14.3], [42.2, 15.5], [40.5, 16.8], [38.8, 18.2], [37.1, 19.6], [35.4, 21], [33.8, 22.5], [32.2, 24], [30.6, 25.5], [29.1, 27.2], [27.5, 28.8], [26.1, 30.5], [24.6, 32.2], [23.3, 34], [21.9, 35.7], [20.6, 37.4], [19.4, 39.2], [18.2, 41], [17, 42.8], [15.9, 44.7], [14.8, 46.7], [13.8, 48.6], [12.8, 50.7], [11.8, 52.7], [10.9, 54.8], [10.1, 57], [9.3, 59.2], [8.5, 61.5], [7.8, 63.8], [7.1, 66.1], [6.5, 68.5], [5.8, 70.8], [5.2, 73.2], [4.6, 75.6], [3.9, 78.1], [3.4, 80.5], [2.8, 83], [2.3, 85.4], [1.8, 88], [1.4, 90.8], [0.9, 93.6], [0.6, 96.2], [0.2, 98.4], [0, 100], [4.2, 85], [4.8, 83.5], [5.7, 81.4], [6.7, 78.9], [7.8, 76.2], [9, 73.4], [10.1, 71], [11.3, 68.7], [12.5, 66.6], [13.7, 64.4], [15, 62.4], [16.3, 60.3], [17.7, 58.3], [19.2, 56.3], [20.8, 54.4], [22.4, 52.5], [24.1, 50.7], [25.8, 49], [27.7, 47.3], [29.6, 45.7], [31.6, 44.1], [33.7, 42.6], [35.8, 41.2], [38, 39.9], [40.3, 38.7], [42.7, 37.5], [45.1, 36.5], [47.6, 35.6], [50.1, 34.7], [52.7, 34], [55.2, 33.2], [57.8, 32.5], [60.4, 31.9], [63, 31.4], [65.6, 30.9], [68.2, 30.5], [70.8, 30.1], [73.5, 29.9], [76.2, 29.8], [78.9, 29.8], [81.5, 29.8], [84, 29.6], [86.3, 29.4], [88.6, 28.9], [91, 28.2], [93.3, 27.4], [95.5, 26.7], [97.2, 26], [98.6, 25.6]];
+  const XBOX_BUMPER_R = [[0, 24.7], [0.1, 23.5], [0.3, 21.9], [0.5, 19.9], [0.7, 17.8], [1.1, 15.8], [1.6, 14], [2.1, 12.4], [2.7, 10.9], [3.5, 9.4], [4.3, 8], [5.2, 6.7], [6.2, 5.5], [7.3, 4.5], [8.6, 3.6], [9.9, 2.8], [11.4, 2], [12.8, 1.4], [14.3, 0.9], [15.9, 0.5], [17.5, 0.3], [19.2, 0.1], [20.9, 0], [22.7, 0], [24.4, 0.2], [26.2, 0.4], [28, 0.8], [29.7, 1.3], [31.6, 1.9], [33.4, 2.6], [35.3, 3.2], [37.2, 4], [39.1, 4.8], [41.1, 5.7], [43.1, 6.6], [45, 7.6], [46.9, 8.6], [48.8, 9.7], [50.6, 10.8], [52.4, 11.9], [54.2, 13.1], [56, 14.3], [57.8, 15.5], [59.5, 16.8], [61.2, 18.2], [62.9, 19.6], [64.6, 21], [66.2, 22.5], [67.8, 24], [69.4, 25.5], [70.9, 27.2], [72.5, 28.8], [73.9, 30.5], [75.4, 32.2], [76.7, 34], [78.1, 35.7], [79.4, 37.4], [80.6, 39.2], [81.8, 41], [83, 42.8], [84.1, 44.7], [85.2, 46.7], [86.2, 48.6], [87.2, 50.7], [88.2, 52.7], [89.1, 54.8], [89.9, 57], [90.7, 59.2], [91.5, 61.5], [92.2, 63.8], [92.9, 66.1], [93.5, 68.5], [94.2, 70.8], [94.8, 73.2], [95.4, 75.6], [96.1, 78.1], [96.6, 80.5], [97.2, 83], [97.7, 85.4], [98.2, 88], [98.6, 90.8], [99.1, 93.6], [99.4, 96.2], [99.8, 98.4], [100, 100], [95.8, 85], [95.2, 83.5], [94.3, 81.4], [93.3, 78.9], [92.2, 76.2], [91, 73.4], [89.9, 71], [88.7, 68.7], [87.5, 66.6], [86.3, 64.4], [85, 62.4], [83.7, 60.3], [82.3, 58.3], [80.8, 56.3], [79.2, 54.4], [77.6, 52.5], [75.9, 50.7], [74.2, 49], [72.3, 47.3], [70.4, 45.7], [68.4, 44.1], [66.3, 42.6], [64.2, 41.2], [62, 39.9], [59.7, 38.7], [57.3, 37.5], [54.9, 36.5], [52.4, 35.6], [49.9, 34.7], [47.3, 34], [44.8, 33.2], [42.2, 32.5], [39.6, 31.9], [37, 31.4], [34.4, 30.9], [31.8, 30.5], [29.2, 30.1], [26.5, 29.9], [23.8, 29.8], [21.1, 29.8], [18.5, 29.8], [16, 29.6], [13.7, 29.4], [11.4, 28.9], [9, 28.2], [6.7, 27.4], [4.5, 26.7], [2.8, 26], [1.4, 25.6]];
   const DEFAULTS = { accent: "#b04cff", cap: "#14121c", capAlpha: 0.78, text: "#f6f3ff", bg: "#000000", body: "#141418" };
 
   function updateLangPill() {
@@ -96,6 +100,21 @@
     const it = allItems()[i] || {};
     const ed = editOf(i);
     return { ...it, ...(typeof ed.x === "number" ? { x: ed.x } : {}), ...(typeof ed.y === "number" ? { y: ed.y } : {}) };
+  }
+
+  // The round Xbox D-pad around this arm (size in layout units), or null.
+  function dpadDisc(item) {
+    if (!/^xbox-dpad-/.test(item?.shape || "")) return null;
+    const arms = {};
+    allItems().forEach((it, i) => {
+      const m = /^xbox-dpad-(up|down|left|right)$/.exec(it.shape || "");
+      if (m) arms[m[1]] = { ...placed(i), w: editOf(i).w ?? it.w ?? 1, h: editOf(i).h ?? it.h ?? 1 };
+    });
+    const { up, down, left, right } = arms;
+    if (!up || !down || !left || !right) return null;
+    const cx = up.x + up.w / 2, cy = left.y + left.h / 2;
+    const reach = Math.max(cy - up.y, down.y + down.h - cy, cx - left.x, right.x + right.w - cx);
+    return { d: Math.round(reach * 2.07 * 100) / 100, cx, cy };
   }
 
   // Short label for a new key: "A", "Space", "LMB", "LB", "↑"...
@@ -407,6 +426,246 @@
       });
       bar.append(b);
     }
+    bar.append(el("span", { className: "tb-sep" }));
+
+    const tbColor = el("input", { type: "color", id: "tb-color", className: "tb-color", title: t("item.keyColor") });
+    tbColor.addEventListener("input", () => {
+      const all = allItems();
+      const picked = selection.filter((i) => all[i]);
+      if (!picked.length) return;
+      for (const i of picked) edit(i).color = tbColor.value;
+      changed({ redraw: false });
+      renderItemPanel();
+    });
+
+    const tbSize = el("select", { id: "tb-size", className: "tb-sel", title: t("item.size") },
+      el("option", { value: "", textContent: t("item.size") }),
+      el("option", { value: "0.75", textContent: "S" }),
+      el("option", { value: "1", textContent: "M" }),
+      el("option", { value: "1.35", textContent: "L" }),
+      el("option", { value: "1.75", textContent: "XL" }));
+    tbSize.addEventListener("change", () => {
+      const mult = parseFloat(tbSize.value);
+      if (!mult) return;
+      const all = allItems();
+      const picked = selection.filter((i) => all[i]);
+      if (!picked.length) return;
+      const round20 = (n) => Math.round(n * 20) / 20;
+      const round50 = (n) => Math.round(n * 50) / 50;
+      if (picked.length === 1) {
+        const i = picked[0], base = all[i] || {};
+        setEdit(i, mult === 1 ? { w: null, h: null } : { w: round20((base.w || 1) * mult), h: round20((base.h || 1) * mult) });
+      } else {
+        const placedNow = picked.map((i) => {
+          const base = all[i] || {}, ed = editOf(i);
+          const cw = typeof ed.w === "number" ? ed.w : (base.w || 1);
+          const ch = typeof ed.h === "number" ? ed.h : (base.h || 1);
+          const cx = typeof ed.x === "number" ? ed.x : (base.x || 0);
+          const cy = typeof ed.y === "number" ? ed.y : (base.y || 0);
+          const nw = mult === 1 ? (base.w || 1) : round20((base.w || 1) * mult);
+          const nh = mult === 1 ? (base.h || 1) : round20((base.h || 1) * mult);
+          return { i, base, cx, cy, cw, ch, nw, nh };
+        });
+        const gx0 = Math.min(...placedNow.map((p) => p.cx));
+        const gy0 = Math.min(...placedNow.map((p) => p.cy));
+        const avgKx = placedNow.reduce((s, p) => s + p.nw / p.cw, 0) / placedNow.length;
+        const avgKy = placedNow.reduce((s, p) => s + p.nh / p.ch, 0) / placedNow.length;
+        for (const p of placedNow) {
+          const ed = edit(p.i);
+          if (mult === 1) { delete ed.w; delete ed.h; }
+          else { ed.w = p.nw; ed.h = p.nh; }
+          const nx = round50(gx0 + (p.cx - gx0) * avgKx);
+          const ny = round50(gy0 + (p.cy - gy0) * avgKy);
+          if (Math.abs(nx - (p.base.x || 0)) < 0.01) delete ed.x; else ed.x = nx;
+          if (Math.abs(ny - (p.base.y || 0)) < 0.01) delete ed.y; else ed.y = ny;
+          if (!Object.keys(ed).length) delete edits()[p.i];
+        }
+        changed();
+      }
+    });
+
+    const tbShape = el("select", { id: "tb-shape", className: "tb-sel", title: t("item.shape") },
+      el("option", { value: "", textContent: t("item.shapeDefault") }),
+      el("option", { value: "square", textContent: t("item.shapeSquare") }),
+      el("option", { value: "round", textContent: t("item.shapeRound") }));
+    tbShape.addEventListener("change", () => {
+      const all = allItems();
+      const picked = selection.filter((i) => all[i]);
+      if (!picked.length) return;
+      for (const i of picked) {
+        const ed = edit(i);
+        if (!tbShape.value) delete ed.shape;
+        else ed.shape = tbShape.value;
+        if (!Object.keys(ed).length) delete edits()[i];
+      }
+      changed();
+    });
+
+    const tbFont = el("select", { id: "tb-font-size", className: "tb-sel", title: t("look.fontSize") },
+      ...[0.75, 1, 1.25, 1.5, 1.75, 2].map((s) => el("option", { value: String(s), textContent: `${Math.round(s * 100)}%` })));
+    tbFont.addEventListener("change", () => {
+      const v = parseFloat(tbFont.value) || 1;
+      const all = allItems();
+      const picked = selection.filter((i) => all[i]);
+      if (!picked.length) return;
+      for (const i of picked) {
+        const ed = edit(i);
+        if (Math.abs(v - 1) < 0.01) delete ed.fontScale;
+        else ed.fontScale = v;
+        if (!Object.keys(ed).length) delete edits()[i];
+      }
+      changed();
+    });
+
+    const tbTrail = el("button", { type: "button", id: "tb-trail", className: "tb-btn tb-pill", textContent: t("ctx.trail"), title: t("item.showTrail") });
+    tbTrail.addEventListener("click", () => {
+      const all = allItems();
+      const picked = selection.filter((i) => all[i]);
+      if (!picked.length) return;
+      const allOn = picked.every((i) => (typeof editOf(i).trail === "boolean" ? editOf(i).trail : all[i]?.trail !== false));
+      for (const i of picked) {
+        const ed = edit(i);
+        if (allOn) ed.trail = false;
+        else delete ed.trail;
+        if (!Object.keys(ed).length) delete edits()[i];
+      }
+      changed();
+    });
+
+    let tbPop = null;
+    const closeTbPop = () => {
+      if (!tbPop) return;
+      tbPop.remove();
+      tbPop = null;
+      document.removeEventListener("pointerdown", onPopDoc, true);
+      document.removeEventListener("keydown", onPopKey, true);
+    };
+    const onPopDoc = (ev) => {
+      if (tbPop && !tbPop.contains(ev.target) && !ev.target.closest("#tb-look, #tb-trails-menu")) closeTbPop();
+    };
+    const onPopKey = (ev) => { if (ev.key === "Escape") closeTbPop(); };
+    const openTbPop = (anchorBtn, buildFn) => {
+      const wasSame = tbPop && tbPop._anchor === anchorBtn;
+      closeTbPop();
+      if (wasSame) return;
+      tbPop = el("div", { className: "tb-pop rows" });
+      tbPop._anchor = anchorBtn;
+      buildFn(tbPop);
+      document.body.append(tbPop);
+      const r = anchorBtn.getBoundingClientRect();
+      tbPop.style.top = Math.min(r.bottom + 6, innerHeight - 180) + "px";
+      tbPop.style.left = Math.min(r.left, Math.max(8, innerWidth - 400)) + "px";
+      document.addEventListener("pointerdown", onPopDoc, true);
+      document.addEventListener("keydown", onPopKey, true);
+    };
+
+    const tbLookBtn = el("button", { type: "button", id: "tb-look", className: "tb-btn tb-pill", textContent: t("tb.look") });
+    tbLookBtn.addEventListener("click", () => openTbPop(tbLookBtn, (box) => {
+      const st = style(), theme = layout?.theme || {};
+      if (layout?.art) box.append(colorRow(t("look.controllerColor"), "body", theme.body || DEFAULTS.body));
+      box.append(colorRow(t("look.pressedColor"), "accent", theme.accent || DEFAULTS.accent));
+      if (!layout?.art) {
+        box.append(colorRow(t("look.keyColor"), "cap", DEFAULTS.cap));
+        const angleSel = el("select", {},
+          el("option", { value: "flat", textContent: t("look.keyAngleStraight") }),
+          el("option", { value: "keycap", textContent: t("look.keyStyleKeycap") }),
+          el("option", { value: "iso-l", textContent: t("look.keyStyleIsoL") }),
+          el("option", { value: "iso-r", textContent: t("look.keyStyleIsoR") }));
+        const curAngle = st.keyAngle || (["keycap", "iso-l", "iso-r"].includes(st.keyStyle) ? st.keyStyle : "flat");
+        angleSel.value = ["keycap", "iso-l", "iso-r"].includes(curAngle) ? curAngle : "flat";
+        angleSel.addEventListener("change", () => {
+          st.keyAngle = angleSel.value === "flat" ? undefined : angleSel.value;
+          if (["keycap", "iso-l", "iso-r"].includes(st.keyStyle)) delete st.keyStyle;
+          changed();
+        });
+        box.append(el("label", { className: "row" }, el("span", { textContent: t("look.keyAngle") }), angleSel));
+
+        const styleSel = el("select", {},
+          el("option", { value: "flat", textContent: t("look.keyStyleFlat") }),
+          el("option", { value: "pudding", textContent: t("look.keyStylePudding") }),
+          el("option", { value: "glass", textContent: t("look.keyStyleGlass") }),
+          el("option", { value: "neon", textContent: t("look.keyStyleNeon") }),
+          el("option", { value: "pixel", textContent: t("look.keyStylePixel") }));
+        styleSel.value = ["pudding", "glass", "neon", "pixel"].includes(st.keyStyle) ? st.keyStyle : "flat";
+        styleSel.addEventListener("change", () => {
+          st.keyStyle = styleSel.value === "flat" ? undefined : styleSel.value;
+          changed();
+        });
+        box.append(el("label", { className: "row" }, el("span", { textContent: t("look.keyStyle") }), styleSel));
+        box.append(toggle(t("look.moldedLegend"), !!st.moldedLegend, (on) => {
+          st.moldedLegend = on || undefined;
+          changed();
+        }));
+        box.append(toggle(t("look.tapRipple"), !!st.tapRipple, (on) => {
+          st.tapRipple = on || undefined;
+          changed();
+        }));
+      }
+      box.append(colorRow(t("look.textColor"), "text", DEFAULTS.text));
+      box.append(fontSizeRow(st.fontScale ?? 1, (v) => {
+        st.fontScale = Math.abs(v - 1) < 0.01 ? undefined : v;
+        changed();
+      }));
+    }));
+
+    const tbTrailsMenu = el("button", { type: "button", id: "tb-trails-menu", className: "tb-btn tb-pill", textContent: t("tb.trailsMenu") });
+    tbTrailsMenu.addEventListener("click", () => openTbPop(tbTrailsMenu, (box) => {
+      const st = style();
+      const on = typeof st.trails === "boolean" ? st.trails : !!layout?.trails;
+      box.append(toggle(t("trails.toggle"), on, (v) => {
+        st.trails = v;
+        changed();
+        closeTbPop();
+      }));
+      if (on) {
+        const slider = (name, key, min, max, step, fallback) => {
+          const input = el("input", { type: "range", min, max, step, value: st[key] ?? fallback });
+          input.addEventListener("input", () => { st[key] = parseFloat(input.value); changed(); });
+          return el("label", { className: "row sub" }, el("span", { textContent: name }), input);
+        };
+        box.append(
+          slider(t("trails.length"), "trailLength", 1, 10, 0.5, layout?.trailLength ?? 4),
+          slider(t("trails.speed"), "trailSpeed", 1, 15, 0.5, 5),
+        );
+        const tDir = el("select", {},
+          el("option", { value: "up", textContent: t("trails.dirUp") }),
+          el("option", { value: "down", textContent: t("trails.dirDown") }),
+          el("option", { value: "left", textContent: t("trails.dirLeft") }),
+          el("option", { value: "right", textContent: t("trails.dirRight") }));
+        tDir.value = st.trailDir || layout?.trailDir || "up";
+        tDir.addEventListener("change", () => { st.trailDir = tDir.value; changed(); });
+        box.append(el("label", { className: "row sub" }, el("span", { textContent: t("trails.dir") }), tDir));
+      }
+    }));
+
+    bar.append(tbColor, tbSize, tbShape, tbFont, tbTrail, el("span", { className: "tb-sep" }), tbLookBtn, tbTrailsMenu);
+
+    const testBtn = el("button", { type: "button", className: "tb-btn tb-test", textContent: t("item.testPress"), title: t("item.testPress") });
+    testBtn.dataset.min = "1";
+    let testingIndices = [];
+    const sendTest = (down) => {
+      testBtn.classList.toggle("on", down);
+      if (!testingIndices.length) return;
+      $("preview").contentWindow?.postMessage({ clackcast: "testPress", indices: testingIndices, down }, location.origin);
+    };
+    testBtn.addEventListener("pointerdown", (ev) => {
+      if (ev.button !== 0 || testBtn.disabled) return;
+      ev.preventDefault();
+      const all = allItems();
+      testingIndices = selection.filter((i) => all[i]);
+      if (!testingIndices.length) return;
+      testBtn.setPointerCapture?.(ev.pointerId);
+      sendTest(true);
+    });
+    const stopTest = () => {
+      if (!testingIndices.length) return;
+      sendTest(false);
+      testingIndices = [];
+    };
+    testBtn.addEventListener("pointerup", stopTest);
+    testBtn.addEventListener("pointercancel", stopTest);
+    bar.append(testBtn);
+
     const addBtn = el("button", { type: "button", className: "tb-btn tb-add", textContent: t("tb.addKey"), title: t("tb.addKeyTitle") });
     addBtn.addEventListener("click", () => addKey().catch(console.error));
     bar.append(addBtn);
@@ -416,11 +675,55 @@
   function updateEditorBar() {
     const bar = $("editor-bar");
     if (!bar) return;
-    const count = current ? selection.filter((i) => allItems()[i]).length : 0;
+    const all = current ? allItems() : [];
+    const picked = current ? selection.filter((i) => all[i]) : [];
+    const count = picked.length;
     for (const b of bar.querySelectorAll(".tb-btn[data-min]")) {
       const min = Number(b.dataset.min);
       const needsArt = b.dataset.mode === "boardX" && !layout?.art && !current?.style?.art;
       b.disabled = count < min || needsArt;
+    }
+    const tbColor = $("tb-color"), tbSize = $("tb-size"), tbShape = $("tb-shape"), tbFont = $("tb-font-size"), tbTrail = $("tb-trail");
+    if (tbColor) {
+      tbColor.disabled = !count;
+      const c = picked.map((i) => editOf(i).color || (typeof all[i]?.color === "string" ? all[i].color : "")).find(Boolean);
+      tbColor.value = /^#[0-9a-f]{6}$/i.test(c || "") ? c : ((current && style().accent) || layout?.theme?.accent || DEFAULTS.accent);
+    }
+    if (tbSize) {
+      tbSize.disabled = !count;
+      const round20 = (n) => Math.round(n * 20) / 20;
+      const match = [0.75, 1, 1.35, 1.75].find((m) => count && picked.every((i) => {
+        const b = all[i] || {}, ed = editOf(i);
+        const cw = typeof ed.w === "number" ? ed.w : (b.w || 1);
+        const ch = typeof ed.h === "number" ? ed.h : (b.h || 1);
+        return Math.abs(cw - round20((b.w || 1) * m)) < 0.03 && Math.abs(ch - round20((b.h || 1) * m)) < 0.03;
+      }));
+      tbSize.value = match ? String(match) : "";
+    }
+    if (tbShape) {
+      tbShape.hidden = !!(layout?.art || (current && style().art));
+      tbShape.disabled = !count;
+      const shapes = new Set(picked.map((i) => editOf(i).shape || ""));
+      tbShape.value = count && shapes.size === 1 ? [...shapes][0] : "";
+    }
+    if (tbFont) {
+      tbFont.disabled = !count;
+      const fs = picked.length ? (editOf(picked[0]).fontScale ?? 1) : 1;
+      const opt = [0.75, 1, 1.25, 1.5, 1.75, 2].find((v) => Math.abs(v - fs) < 0.03);
+      tbFont.value = opt ? String(opt) : "1";
+    }
+    if (tbTrail) {
+      const trailsOn = current && (!layout?.art || typeof layout?.trails === "boolean") && !style().art &&
+        (typeof style().trails === "boolean" ? style().trails : !!layout?.trails);
+      tbTrail.hidden = !trailsOn;
+      tbTrail.disabled = !count;
+      const allOn = count && picked.every((i) => (typeof editOf(i).trail === "boolean" ? editOf(i).trail : all[i]?.trail !== false));
+      tbTrail.classList.toggle("on", !!allOn);
+    }
+    const tbTrailsMenu = $("tb-trails-menu");
+    if (tbTrailsMenu) {
+      const canTrails = current && (!layout?.art || typeof layout?.trails === "boolean") && !style().art;
+      tbTrailsMenu.hidden = !canTrails;
     }
   }
   initEditorBar();
@@ -921,14 +1224,9 @@
     label.addEventListener("change", renderItemPanel);
     panel.append(field(t("item.label"), label, brandLabel ? t("item.labelBrandHint") : null));
     if (type === "button") {
-      const kFontScale = el("input", { type: "range", min: 0.5, max: 2, step: 0.05, value: ed.fontScale ?? 1 });
-      const kFontVal = el("span", { className: "tag", textContent: Math.round((ed.fontScale ?? 1) * 100) + "%" });
-      kFontScale.addEventListener("input", () => {
-        const v = parseFloat(kFontScale.value);
-        kFontVal.textContent = Math.round(v * 100) + "%";
+      panel.append(fontSizeRow(ed.fontScale ?? 1, (v) => {
         setEdit(selected, { fontScale: Math.abs(v - 1) < 0.01 ? null : v }, { redraw: false });
-      });
-      panel.append(el("label", { className: "row" }, el("span", { textContent: t("look.fontSize") }), el("span", { style: "display:flex;gap:8px;align-items:center" }, kFontScale, kFontVal)));
+      }));
     }
 
     // What it listens to
@@ -986,7 +1284,7 @@
         el("option", { value: "round", textContent: t("item.shapeRound") }));
       shapeSel.value = ed.shape ?? "";
       shapeSel.addEventListener("change", () => setEdit(selected, { shape: shapeSel.value || null }));
-      panel.append(field(t("item.shape"), shapeSel));
+      if (!layout?.art) panel.append(field(t("item.shape"), shapeSel));
       const trailsOn = (!layout?.art || typeof layout?.trails === "boolean") && !style().art &&
         (typeof style().trails === "boolean" ? style().trails : !!layout?.trails);
       if (trailsOn) {
@@ -1011,19 +1309,63 @@
         change)));
     }
 
-    if (type === "button" || type === "stick" || type === "bar") {
+    // Xbox D-pad arms are one piece in the overlay: their picture covers the
+    // whole round D-pad (style.dpadFace), cropped as a circle.
+    const dpadBox = dpadDisc(base);
+    if (dpadBox) {
+      const target = { type: "button", shape: "round", label: "", w: dpadBox.d, h: dpadBox.d };
+      const cur = style().dpadFace;
+      const input = el("input", { type: "file", accept: ".png,.webp,.jpg,.jpeg,.svg", hidden: true });
+      input.addEventListener("change", async () => {
+        const file = input.files?.[0];
+        input.value = "";
+        if (!file) return;
+        const isSvg = file.type === "image/svg+xml" || /\.svg$/i.test(file.name);
+        const body = isSvg ? file : await openSkinCropper(file, target);
+        if (!body) return;
+        const outName = isSvg ? file.name : ((file.name.replace(/\.[^.]+$/, "") || "dpad") + ".png");
+        const res = await fetch("/api/art", { method: "POST", headers: { "x-filename": outName }, body });
+        if (!res.ok) return;
+        const data = await res.json();
+        const prev = style().dpadFace;
+        style().dpadFace = data.src;
+        changed();
+        if (prev && prev !== data.src && prev.startsWith("/art/")) {
+          fetch("/api/art/" + encodeURIComponent(prev.slice(5)), { method: "DELETE" }).catch(() => {});
+        }
+      });
+      const up = el("button", { type: "button", className: "quiet", textContent: cur ? t("skin.change") : t("skin.upload") });
+      up.addEventListener("click", () => input.click());
+      const tpl = el("button", { type: "button", className: "quiet", textContent: t("skin.template"), title: t("skin.templateTitle") });
+      tpl.addEventListener("click", () => downloadSkinTemplate(target).catch(console.error));
+      const wrap = el("span", { style: "display:flex;gap:6px;align-items:center;flex-wrap:wrap" }, input, up, tpl);
+      if (cur) {
+        const clear = el("button", { type: "button", className: "link", textContent: t("skin.clear") });
+        clear.addEventListener("click", () => {
+          const prev = style().dpadFace;
+          delete style().dpadFace;
+          changed();
+          if (prev && prev.startsWith("/art/")) {
+            fetch("/api/art/" + encodeURIComponent(prev.slice(5)), { method: "DELETE" }).catch(() => {});
+          }
+        });
+        wrap.append(clear);
+      }
+      panel.append(field(t("item.dpadFace"), wrap));
+    } else if (type === "button" || type === "stick" || type === "bar") {
       const faceInput = el("input", { type: "file", accept: ".png,.webp,.jpg,.jpeg,.svg", hidden: true });
       faceInput.addEventListener("change", async () => {
         const file = faceInput.files?.[0];
         faceInput.value = "";
         if (!file) return;
-        const cropped = await openSkinCropper(file, item);
-        if (!cropped) return;
-        const outName = (file.name.replace(/\.[^.]+$/, "") || "button") + ".png";
+        const isSvg = file.type === "image/svg+xml" || /\.svg$/i.test(file.name);
+        const body = isSvg ? file : await openSkinCropper(file, item);
+        if (!body) return;
+        const outName = isSvg ? file.name : ((file.name.replace(/\.[^.]+$/, "") || "button") + ".png");
         const res = await fetch("/api/art", {
           method: "POST",
           headers: { "x-filename": outName },
-          body: cropped,
+          body,
         });
         if (res.ok) {
           const data = await res.json();
@@ -1036,7 +1378,14 @@
       });
       const faceBtn = el("button", { type: "button", className: "quiet", textContent: ed.face ? t("skin.change") : t("skin.upload") });
       faceBtn.addEventListener("click", () => faceInput.click());
-      const faceWrap = el("span", { style: "display:flex;gap:8px;align-items:center" }, faceInput, faceBtn);
+      const faceTpl = el("button", {
+        type: "button",
+        className: "quiet",
+        textContent: t("skin.template"),
+        title: t("skin.templateTitle"),
+      });
+      faceTpl.addEventListener("click", () => downloadSkinTemplate(item).catch(console.error));
+      const faceWrap = el("span", { style: "display:flex;gap:6px;align-items:center;flex-wrap:wrap" }, faceInput, faceBtn, faceTpl);
       if (ed.face) {
         const faceClear = el("button", { type: "button", className: "link", textContent: t("skin.clear") });
         faceClear.addEventListener("click", () => {
@@ -1756,6 +2105,32 @@
     return el("label", { className: "row" }, el("span", { textContent: name }), ctrl);
   }
 
+  function fontSizeRow(initial, onScale) {
+    const slider = el("input", { type: "range", min: 0.5, max: 2, step: 0.05, value: initial });
+    const num = el("input", {
+      type: "number",
+      min: 50,
+      max: 200,
+      step: 5,
+      value: Math.round(initial * 100),
+      style: "width:54px;padding:3px 6px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--text);font:12.5px var(--font);text-align:center",
+    });
+    const reset = el("button", { type: "button", className: "quiet", textContent: "100%", style: "padding:3px 8px;font-size:12px" });
+    const apply = (pct) => {
+      const clamped = Math.min(200, Math.max(50, Math.round(pct || 100)));
+      const v = clamped / 100;
+      slider.value = String(v);
+      num.value = String(clamped);
+      onScale(v);
+    };
+    slider.addEventListener("input", () => apply(parseFloat(slider.value) * 100));
+    num.addEventListener("input", () => apply(parseFloat(num.value)));
+    reset.addEventListener("click", (ev) => { ev.preventDefault(); apply(100); });
+    return el("div", { className: "row" },
+      el("span", { textContent: t("look.fontSize") }),
+      el("span", { style: "display:flex;gap:6px;align-items:center" }, slider, num, el("span", { className: "tag", textContent: "%" }), reset));
+  }
+
   function renderLook() {
     const look = $("look");
     look.innerHTML = "";
@@ -1874,15 +2249,10 @@
       }));
     }
 
-    const gFontScale = el("input", { type: "range", min: 0.5, max: 2, step: 0.05, value: st.fontScale ?? 1 });
-    const gFontVal = el("span", { className: "tag", textContent: Math.round((st.fontScale ?? 1) * 100) + "%" });
-    gFontScale.addEventListener("input", () => {
-      const v = parseFloat(gFontScale.value);
-      gFontVal.textContent = Math.round(v * 100) + "%";
+    ksBox.append(fontSizeRow(st.fontScale ?? 1, (v) => {
       st.fontScale = Math.abs(v - 1) < 0.01 ? undefined : v;
       changed({ redraw: false });
-    });
-    ksBox.append(el("label", { className: "row" }, el("span", { textContent: t("look.fontSize") }), el("span", { style: "display:flex;gap:8px;align-items:center" }, gFontScale, gFontVal)));
+    }));
 
     const GOOGLE_FONTS = [
       "Inter", "Space Grotesk", "Outfit", "Plus Jakarta Sans", "Poppins", "Montserrat", "Roboto",
@@ -2082,13 +2452,14 @@
       const file = fileInput.files?.[0];
       fileInput.value = "";
       if (!file) return;
-      const cropped = await openSkinCropper(file);
-      if (!cropped) return;
-      const outName = (file.name.replace(/\.[^.]+$/, "") || "skin") + ".png";
+      const isSvg = file.type === "image/svg+xml" || /\.svg$/i.test(file.name);
+      const body = isSvg ? file : await openSkinCropper(file);
+      if (!body) return;
+      const outName = isSvg ? file.name : ((file.name.replace(/\.[^.]+$/, "") || "skin") + ".png");
       const res = await fetch("/api/art", {
         method: "POST",
         headers: { "x-filename": outName },
-        body: cropped,
+        body,
       });
       if (res.ok) {
         const data = await res.json();
@@ -2100,7 +2471,14 @@
     });
     const pickImg = el("button", { type: "button", className: "btn", textContent: st.art ? t("skin.change") : t("skin.upload") });
     pickImg.addEventListener("click", () => fileInput.click());
-    const imgControls = el("span", { style: "display:flex;gap:6px;align-items:center" }, fileInput, pickImg);
+    const dlTpl = el("button", {
+      type: "button",
+      className: "quiet",
+      textContent: t("skin.template"),
+      title: t("skin.templateTitle"),
+    });
+    dlTpl.addEventListener("click", () => downloadSkinTemplate().catch(console.error));
+    const imgControls = el("span", { style: "display:flex;gap:6px;align-items:center;flex-wrap:wrap" }, fileInput, pickImg, dlTpl);
     if (st.art) {
       const clearImg = el("button", { type: "button", className: "link", textContent: t("skin.clear") });
       clearImg.addEventListener("click", () => {
@@ -2112,6 +2490,35 @@
       imgControls.append(clearImg);
     }
     skinBox.append(el("div", { className: "row" }, el("span", { textContent: t("skin.image") }), imgControls));
+
+    // One sheet for the whole controller: body + every piece.
+    if (layout?.art?.src) {
+      const sheetInput = el("input", { type: "file", accept: ".png,.webp,.jpg,.jpeg", hidden: true });
+      const upSheet = el("button", { type: "button", className: "btn", textContent: t("sheet.upload") });
+      const dlSheet = el("button", { type: "button", className: "quiet", textContent: t("sheet.download"), title: t("sheet.downloadTitle") });
+      const busy = async (fn) => {
+        upSheet.disabled = dlSheet.disabled = true;
+        try { await fn(); } catch (e) { console.error(e); } finally { upSheet.disabled = dlSheet.disabled = false; }
+      };
+      sheetInput.addEventListener("change", () => {
+        const file = sheetInput.files?.[0];
+        sheetInput.value = "";
+        if (file) busy(() => applySkinSheet(file));
+      });
+      upSheet.addEventListener("click", () => sheetInput.click());
+      dlSheet.addEventListener("click", () => busy(downloadSkinSheet));
+      const aiPrompt = el("button", { type: "button", className: "quiet", textContent: t("sheet.aiPrompt"), title: t("sheet.aiPromptTitle") });
+      aiPrompt.addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(sheetPrompt());
+          showNotice(t("sheet.aiCopied"));
+        } catch {
+          window.prompt(t("sheet.aiPrompt"), sheetPrompt());
+        }
+      });
+      skinBox.append(el("div", { className: "row" }, el("span", { textContent: t("sheet.title") }),
+        el("span", { style: "display:flex;gap:6px;align-items:center;flex-wrap:wrap" }, sheetInput, upSheet, dlSheet, aiPrompt)));
+    }
 
     const hideRest = el("input", { type: "checkbox", checked: !!st.hideRest });
     hideRest.addEventListener("change", () => {
@@ -2133,6 +2540,634 @@
     }
   }
 
+  // The SVG outline of a piece (button, stick, trigger...) in a vbW x vbH box:
+  // shapeOf(item, vbW, vbH)(fill, stroke). Used by the templates, the cropper
+  // and the skin sheet.
+  function shapeOf(item, vbW, vbH) {
+    const shp = item.shape || "";
+    const isCircle = item.type === "stick" || shp === "round" || shp === "drum-pad" || shp === "cymbal";
+    const bumperL = [[94, 18], [68, 20], [44, 28], [24, 43], [12, 65], [6, 92], [14, 91], [42, 77], [66, 74], [83, 75], [86, 68], [93, 26]];
+    const bumperR = [[6, 18], [32, 20], [56, 28], [76, 43], [88, 65], [94, 92], [86, 91], [58, 77], [34, 74], [17, 75], [14, 68], [7, 26]];
+    const triggerPts = [[6, 12], [28, 16], [50, 17], [72, 16], [94, 12], [93, 24], [83, 64], [73, 80], [62, 89], [50, 92], [38, 89], [27, 80], [17, 64], [7, 24]];
+    const ps5Touchpad = [[1, 22], [3, 12], [10, 7], [30, 3], [50, 2], [70, 3], [90, 7], [97, 12], [99, 22], [89, 88], [85, 96], [78, 99], [22, 99], [15, 96], [11, 88]];
+    const polyMap = {
+      "ps-dpad-up": [[16, 0], [84, 0], [96, 16], [96, 54], [50, 100], [4, 54], [4, 16]],
+      "ps-dpad-down": [[50, 0], [96, 46], [96, 84], [84, 100], [16, 100], [4, 84], [4, 46]],
+      "ps-dpad-left": [[0, 16], [16, 4], [54, 4], [100, 50], [54, 96], [16, 96], [0, 84]],
+      "ps-dpad-right": [[0, 50], [46, 4], [84, 4], [100, 16], [100, 84], [84, 96], [46, 96]],
+      "ps5-touchpad": ps5Touchpad,
+      "pedal": [[12, 0], [88, 0], [100, 88], [88, 100], [12, 100], [0, 88]],
+      "ps-bumper-l": bumperL,
+      "ps-bumper-r": bumperR,
+      "xbox-bumper-l": XBOX_BUMPER_L,
+      "xbox-bumper-r": XBOX_BUMPER_R,
+      "trigger": triggerPts,
+      "ps-trigger-l": triggerPts,
+      "ps-trigger-r": triggerPts,
+      "xbox-trigger-l": triggerPts,
+      "xbox-trigger-r": triggerPts,
+    };
+    const roundCornersPath = (tl, tr, br, bl) => {
+      const w = vbW, h = vbH;
+      const c = (v) => Math.min(w / 2, h / 2, Math.max(0, v));
+      const [rTL, rTR, rBR, rBL] = [c(tl), c(tr), c(br), c(bl)];
+      return `M ${rTL} 0 H ${w - rTR} Q ${w} 0 ${w} ${rTR} V ${h - rBR} Q ${w} ${h} ${w - rBR} ${h} H ${rBL} Q 0 ${h} 0 ${h - rBL} V ${rTL} Q 0 0 ${rTL} 0 Z`;
+    };
+    const cornerMap = {
+      "dpad-up": [28, 28, 12, 12],
+      "dpad-down": [12, 12, 28, 28],
+      "dpad-left": [28, 12, 12, 28],
+      "dpad-right": [12, 28, 28, 12],
+      "xbox-dpad-up": [28, 28, 0, 0],
+      "xbox-dpad-down": [0, 0, 28, 28],
+      "xbox-dpad-left": [28, 0, 0, 28],
+      "xbox-dpad-right": [0, 28, 28, 0],
+      "mouse-left": [vbW * 0.46, 20, 12, 12],
+      "mouse-right": [20, vbW * 0.46, 12, 12],
+      "mouse-wheel": [vbW / 2, vbW / 2, vbW / 2, vbW / 2],
+      "mouse-side": [24, 12, 12, 24],
+      "mouse-palm": [16, 16, vbW * 0.44, vbW * 0.44],
+      "bumper": [24, 24, 12, 12],
+      "ps-bumper-l": [34, 16, 16, 56],
+      "ps-bumper-r": [16, 34, 56, 16],
+      "xbox-bumper-l": [vbW * 0.35, 16, 14, 34],
+      "xbox-bumper-r": [16, vbW * 0.35, 34, 14],
+      "trigger": [16, 16, vbW * 0.48, vbW * 0.48],
+      "ps-trigger-l": [16, 16, vbW * 0.48, vbW * 0.48],
+      "ps-trigger-r": [16, 16, vbW * 0.48, vbW * 0.48],
+      "xbox-trigger-l": [16, 16, vbW * 0.46, vbW * 0.52],
+      "xbox-trigger-r": [16, 16, vbW * 0.52, vbW * 0.46],
+    };
+    return (fill, stroke) => {
+      const attrs = stroke
+        ? `fill="none" stroke="${stroke}" stroke-width="3" vector-effect="non-scaling-stroke"`
+        : `fill="${fill}"`;
+      if (isCircle) {
+        const rx = (vbW / 2).toFixed(1), ry = (vbH / 2).toFixed(1);
+        return `<ellipse cx="${rx}" cy="${ry}" rx="${rx}" ry="${ry}" ${attrs}/>`;
+      }
+      if (polyMap[shp]) {
+        const pts = polyMap[shp].map(([px, py]) => `${((px / 100) * vbW).toFixed(1)},${((py / 100) * vbH).toFixed(1)}`).join(" ");
+        return `<polygon points="${pts}" ${attrs}/>`;
+      }
+      if (cornerMap[shp]) {
+        return `<path d="${roundCornersPath(...cornerMap[shp])}" ${attrs}/>`;
+      }
+      const r = shp === "pill" || shp.includes("bumper") || shp.includes("trigger")
+        ? Math.min(vbW, vbH) * 0.45
+        : Math.min(vbW, vbH) * 0.16;
+      return `<rect x="0" y="0" width="${vbW}" height="${vbH}" rx="${r.toFixed(1)}" ${attrs}/>`;
+    };
+  }
+
+  // Save a PNG the user downloads: a save dialog when the web view has one,
+  // otherwise the app writes it to the templates folder and offers to show it.
+  async function savePng(blob, filename) {
+    const revealLabel = () => {
+      const ua = navigator.platform || navigator.userAgent || "";
+      if (/Mac/i.test(ua)) return t("skin.showFinder");
+      if (/Win/i.test(ua)) return t("skin.showExplorer");
+      return t("skin.showFiles");
+    };
+    const revealBtn = (filePath) => ({
+      label: revealLabel(),
+      onClick: () => fetch("/api/reveal", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ path: filePath }),
+      }).catch(() => {}),
+    });
+    if (window.showSaveFilePicker) {
+      try {
+        const handle = await window.showSaveFilePicker({
+          suggestedName: filename,
+          types: [{ description: "PNG template", accept: { "image/png": [".png"] } }],
+        });
+        const w = await handle.createWritable();
+        await w.write(blob);
+        await w.close();
+        showNotice(t("skin.templateSaved", { path: handle.name || filename }));
+        return;
+      } catch (e) {
+        if (e?.name === "AbortError") return;
+      }
+    }
+    const res = await fetch("/api/templates", {
+      method: "POST",
+      headers: { "x-filename": filename },
+      body: blob,
+    });
+    if (res.ok) {
+      const { path } = await res.json();
+      showNotice(t("skin.templateSaved", { path }), revealBtn(path));
+    }
+  }
+
+  // ---------- skin sheet ----------
+  // One PNG with the controller's body and every piece (buttons, sticks,
+  // triggers, bumpers, the Xbox D-pad as one) in its own box. The user paints
+  // it and uploads it back: each box becomes that piece's picture. The boxes
+  // come from the layout, so the same layout always gives the same sheet.
+  const SHEET = { bodyPx: 160, piecePx: 240, pad: 48, gap: 40, labelH: 40, colW: 980, headH: 370, mark: 64, markInset: 20 };
+  // Instructions printed on the sheet for AI image tools (English: what they read best).
+  const SHEET_AI_LINES = [
+    "FOR AI IMAGE TOOLS: paint a design inside every light gray shape (body, buttons, sticks, triggers, bumpers, D-pad).",
+    "Keep every shape exactly where it is, same size and outline. Paint only inside the shapes; leave the dark background dark.",
+    "The darker spots inside the body are where the separate pieces sit on top: do NOT draw buttons, sticks or rings there, just continue the body design.",
+    "Keep the 4 green corner squares, the labels and the 3:2 sheet as they are. Do not crop, zoom, rotate or add text or new shapes.",
+  ];
+
+  function sheetLabel(base, ed) {
+    const label = typeof ed.label === "string" ? ed.label : base.label;
+    const text = label && typeof label === "object"
+      ? (label[current.brand] ?? label.default ?? label.xbox ?? "")
+      : (label ?? "");
+    // Buttons drawn with a symbol (⧉ ≡ ↑) or nothing get their name.
+    const b0 = typeof ed.bind === "string" ? ed.bind : Array.isArray(base.bind) ? base.bind[0] : base.bind;
+    const names = (layout?.brand === "ps" || current.brand === "ps")
+      ? { back: "Create", start: "Options", misc1: "Mute", guide: "PS", touchpad: "Touchpad" }
+      : { back: "View", start: "Menu", misc1: "Share", guide: "Home" };
+    Object.assign(names, { dpup: "D-pad ↑", dpdown: "D-pad ↓", dpleft: "D-pad ←", dpright: "D-pad →" });
+    const named = names[/^pad:(\w+)$/.exec(b0 || "")?.[1]];
+    if (named && !/[\p{L}\p{N}]/u.test(text)) return text ? `${text} ${named}` : named;
+    if (text) return text;
+    if ((base.type || "button") === "stick") return /right/.test(base.bind || "") ? "R stick" : "L stick";
+    const b = typeof ed.bind === "string" ? ed.bind : Array.isArray(base.bind) ? base.bind[0] : base.bind;
+    return b ? prettyBind(b) : "";
+  }
+
+  function sheetPieces() {
+    const out = [];
+    const items = allItems();
+    const dpad = dpadDisc(items.find((it) => /^xbox-dpad-/.test(it.shape || "")));
+    let dpadDone = false;
+    items.forEach((base, i) => {
+      const ed = editOf(i);
+      if (ed.hidden) return;
+      const type = base.type || "button";
+      if (!["button", "stick", "bar"].includes(type)) return;
+      if (dpad && /^xbox-dpad-/.test(base.shape || "")) {
+        if (!dpadDone) out.push({ key: "dpad", name: t("sheet.dpad"), item: { type: "button", shape: "round", w: dpad.d, h: dpad.d } });
+        dpadDone = true;
+        return;
+      }
+      const it = { ...base };
+      if (typeof ed.w === "number") it.w = ed.w;
+      if (typeof ed.h === "number") it.h = ed.h;
+      if (typeof ed.shape === "string") it.shape = ed.shape;
+      let w = it.w || 1, h = it.h || 1;
+      // A stick's picture goes on its thumb cap.
+      if (type === "stick" && it.thumb > 0 && it.thumb < 1) { w *= it.thumb; h *= it.thumb; }
+      out.push({ key: "i" + i, index: i, name: sheetLabel(base, ed), item: { ...it, w, h } });
+    });
+    return out;
+  }
+
+  // The layout's art as SVG shapes: shapes(fill) for the silhouette, outline for the guide line.
+  async function artShapes() {
+    const res = await fetch(layout.art.src);
+    if (!res.ok) throw new Error("art");
+    const doc = new DOMParser().parseFromString(await res.text(), "image/svg+xml");
+    const root = doc.documentElement;
+    const vb = (root.getAttribute("viewBox") || "").trim().split(/[\s,]+/).map(Number);
+    const w = layout.art.w || 10, h = layout.art.h || 7.4;
+    const vbW = vb.length === 4 && vb[2] > 0 ? vb[2] : Math.round(w * 100);
+    const vbH = vb.length === 4 && vb[3] > 0 ? vb[3] : Math.round(h * 100);
+    const tags = new Set(["path", "circle", "rect", "ellipse", "polygon", "polyline", "line"]);
+    const collect = (node, color, outline) => {
+      let out = "";
+      for (const ch of node.children) {
+        const tag = ch.tagName.toLowerCase();
+        if (tag === "defs") continue;
+        const cls = ch.getAttribute("class") || "";
+        if (cls.includes("detail") || cls.includes("lightbar-line") || cls.includes("seam")) continue;
+        if (tag === "g") {
+          const inner = collect(ch, color, outline);
+          const tr = ch.getAttribute("transform");
+          out += tr && inner ? `<g transform="${tr.replace(/"/g, "&quot;")}">${inner}</g>` : inner;
+          continue;
+        }
+        if (!tags.has(tag)) continue;
+        const c = ch.cloneNode(true);
+        c.removeAttribute("class");
+        c.removeAttribute("style");
+        c.removeAttribute("clip-path");
+        const none = ch.getAttribute("fill") === "none";
+        if (outline) {
+          const isBody = cls.includes("body") || cls.includes("neck") || cls.includes("guard");
+          if (!isBody && !(none && ch.getAttribute("stroke"))) continue;
+          c.setAttribute("fill", "none");
+          c.setAttribute("stroke", "#c26bff");
+          c.setAttribute("stroke-width", none ? ch.getAttribute("stroke-width") || "4" : "3");
+          c.setAttribute("vector-effect", "non-scaling-stroke");
+        } else if (none) {
+          c.setAttribute("fill", "none");
+          c.setAttribute("stroke", color);
+        } else {
+          c.setAttribute("fill", color);
+          if (cls.includes("binding")) c.setAttribute("stroke", color);
+          else c.removeAttribute("stroke");
+        }
+        out += c.outerHTML;
+      }
+      return out;
+    };
+    return { w, h, vbW, vbH, shapes: (color) => collect(root, color, false), outline: collect(root, null, true) };
+  }
+
+  async function sheetPlan() {
+    const art = await artShapes();
+    const { pad, gap, labelH, headH, bodyPx, piecePx } = SHEET;
+    const bw = Math.round(art.w * bodyPx), bh = Math.round(art.h * bodyPx);
+    const slots = [{ key: "body", name: t("sheet.body"), x: pad, y: headH, w: bw, h: bh }];
+    const pieces = sheetPieces();
+    const sizes = pieces.map((p) => [Math.max(24, Math.round(p.item.w * piecePx)), Math.max(24, Math.round(p.item.h * piecePx))]);
+    const colW = Math.max(SHEET.colW, ...sizes.map(([w]) => w));
+    const x0 = pad + bw + gap * 2;
+    let x = x0, y = headH, rowH = 0;
+    pieces.forEach((p, n) => {
+      const [w, h] = sizes[n];
+      if (x > x0 && x + w > x0 + colW) {
+        x = x0;
+        y += rowH + labelH + gap;
+        rowH = 0;
+      }
+      slots.push({ ...p, x, y, w, h });
+      x += w + gap;
+      rowH = Math.max(rowH, h);
+    });
+    let W = x0 + colW + pad;
+    let H = Math.max(headH + bh + labelH, y + rowH + labelH) + pad;
+    // 3:2 like AI image tools make (1536x1024...), content centered below the header.
+    if (W / H < 1.5) {
+      const nw = Math.ceil(H * 1.5), dx = Math.round((nw - W) / 2);
+      for (const sl of slots) sl.x += dx;
+      W = nw;
+    } else {
+      const nh = Math.ceil(W / 1.5), dy = Math.round((nh - H) / 2);
+      for (const sl of slots) sl.y += dy;
+      H = nh;
+    }
+    // Corner marks: on upload they show where the sheet went if a tool resized it.
+    const m = SHEET.markInset, M = SHEET.mark;
+    const marks = [[m, m], [W - m - M, m], [m, H - m - M], [W - m - M, H - m - M]].map(([mx, my]) => ({ x: mx, y: my, cx: mx + M / 2, cy: my + M / 2 }));
+    return { W, H, art, slots, marks };
+  }
+
+  // Where each piece sits on the body, drawn as darker spots in the body box
+  // (so a painter or an AI tool knows not to draw buttons there).
+  function sheetFootprints(slot, art) {
+    const ax = layout.art.x || 0, ay = layout.art.y || 0;
+    const kx = slot.w / art.w, ky = slot.h / art.h;
+    let out = "";
+    const items = allItems();
+    // The joined Xbox D-pad sits as one round piece.
+    const dpad = dpadDisc(items.find((it) => /^xbox-dpad-/.test(it.shape || "")));
+    if (dpad) {
+      const r = (dpad.d / 2) * kx;
+      out += `<ellipse cx="${(slot.x + (dpad.cx - ax) * kx).toFixed(1)}" cy="${(slot.y + (dpad.cy - ay) * ky).toFixed(1)}" rx="${r.toFixed(1)}" ry="${((dpad.d / 2) * ky).toFixed(1)}" fill="#8d8999" stroke="rgba(20,19,25,0.55)" stroke-width="3"/>`;
+    }
+    items.forEach((base, i) => {
+      const ed = editOf(i);
+      const type = base.type || "button";
+      if (ed.hidden || !["button", "stick", "bar"].includes(type)) return;
+      if (dpad && /^xbox-dpad-/.test(base.shape || "")) return;
+      const it = { ...base, ...placed(i) };
+      if (typeof ed.w === "number") it.w = ed.w;
+      if (typeof ed.h === "number") it.h = ed.h;
+      if (typeof ed.shape === "string") it.shape = ed.shape;
+      const w = (it.w || 1) * kx, h = (it.h || 1) * ky;
+      // Pieces outside the body (triggers, bumpers) still show where they go.
+      const x = slot.x + ((it.x || 0) - ax) * kx, y = slot.y + ((it.y || 0) - ay) * ky;
+      out += `<svg x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" viewBox="0 0 ${w.toFixed(1)} ${h.toFixed(1)}" overflow="visible">`
+        + shapeOf(it, w, h)("#8d8999", null)
+        + shapeOf(it, w, h)(null, "rgba(20,19,25,0.55)")
+        + `</svg>`;
+    });
+    return out;
+  }
+
+  const xmlText = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+  function loadImage(src) {
+    return new Promise((resolve) => {
+      const im = new Image();
+      im.onload = () => resolve(im);
+      im.onerror = () => resolve(null);
+      im.src = src;
+    });
+  }
+  const svgImage = (svg) => loadImage("data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg));
+
+  // The empty sheet, drawn on a canvas (also used to see which boxes the user painted).
+  async function renderSheet(plan) {
+    const { W, H, art, slots } = plan;
+    const font = `font-family="system-ui, -apple-system, Segoe UI, sans-serif"`;
+    const tx = SHEET.markInset + SHEET.mark + 28;
+    let body = `<rect width="${W}" height="${H}" fill="#141319"/>`
+      + plan.marks.map((k) => `<rect x="${k.x}" y="${k.y}" width="${SHEET.mark}" height="${SHEET.mark}" fill="#00ff00"/>`).join("")
+      + `<text x="${tx}" y="66" ${font} font-size="38" font-weight="700" fill="#f2eefc">${xmlText(layout.name || current.layout)} · ${xmlText(t("sheet.title"))}</text>`
+      + `<text x="${tx}" y="108" ${font} font-size="22" fill="#a59fbb">${xmlText(t("sheet.hint"))}</text>`
+      + SHEET_AI_LINES.map((line, n) => `<text x="${tx}" y="${168 + n * 40}" ${font} font-size="26" font-weight="${n ? 500 : 700}" fill="#e9e4f7">${xmlText(line)}</text>`).join("");
+    for (const s of slots) {
+      const inner = s.key === "body"
+        ? `<svg x="${s.x}" y="${s.y}" width="${s.w}" height="${s.h}" viewBox="0 0 ${art.vbW} ${art.vbH}" preserveAspectRatio="none">${art.shapes("#c9c6d3")}${art.outline}</svg>`
+          + sheetFootprints(s, art)
+        : `<svg x="${s.x}" y="${s.y}" width="${s.w}" height="${s.h}" viewBox="0 0 ${s.w} ${s.h}">${shapeOf(s.item, s.w, s.h)("#c9c6d3", null)}${shapeOf(s.item, s.w, s.h)(null, "#c26bff")}</svg>`;
+      body += `<rect x="${s.x - 0.5}" y="${s.y - 0.5}" width="${s.w + 1}" height="${s.h + 1}" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="1" stroke-dasharray="6 5"/>`
+        + inner
+        + `<text x="${s.x + s.w / 2}" y="${s.y + s.h + 28}" text-anchor="middle" ${font} font-size="20" font-weight="600" fill="#cfc8e6">${xmlText(s.name)}</text>`;
+    }
+    const img = await svgImage(`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${body}</svg>`);
+    const c = document.createElement("canvas");
+    c.width = W;
+    c.height = H;
+    if (img) c.getContext("2d").drawImage(img, 0, 0, W, H);
+    return c;
+  }
+
+  async function downloadSkinSheet() {
+    const plan = await sheetPlan();
+    const c = await renderSheet(plan);
+    const blob = await new Promise((res) => c.toBlob(res, "image/png"));
+    if (blob) await savePng(blob, `${current.layout}-skin-sheet-${plan.W}x${plan.H}.png`);
+  }
+
+  // The green corner marks in an uploaded sheet -> the part of the picture
+  // that is the sheet ({x, y, w, h} in picture pixels), or null.
+  function findSheetMarks(img, plan) {
+    const iw = img.naturalWidth, ih = img.naturalHeight;
+    const k = Math.min(1, 1400 / Math.max(iw, ih));
+    const w = Math.round(iw * k), h = Math.round(ih * k);
+    const c = document.createElement("canvas");
+    c.width = w;
+    c.height = h;
+    const ctx = c.getContext("2d", { willReadFrequently: true });
+    ctx.drawImage(img, 0, 0, w, h);
+    const rw = Math.round(w * 0.2), rh = Math.round(h * 0.2);
+    const found = [[0, 0], [w - rw, 0], [0, h - rh], [w - rw, h - rh]].map(([x0, y0]) => {
+      const d = ctx.getImageData(x0, y0, rw, rh).data;
+      let sx = 0, sy = 0, n = 0;
+      for (let i = 0; i < d.length; i += 4) {
+        const r = d[i], g = d[i + 1], b = d[i + 2];
+        if (g > 150 && g - r > 90 && g - b > 90) {
+          const p = i / 4;
+          sx += p % rw;
+          sy += Math.floor(p / rw);
+          n++;
+        }
+      }
+      return n > 12 ? { x: (x0 + sx / n) / k, y: (y0 + sy / n) / k } : null;
+    });
+    if (found.some((f) => !f)) return null;
+    const [tl, tr, bl, br] = found, [etl, etr, ebl] = plan.marks;
+    const sx = ((tr.x - tl.x) + (br.x - bl.x)) / 2 / (etr.cx - etl.cx);
+    const sy = ((bl.y - tl.y) + (br.y - tr.y)) / 2 / (ebl.cy - etl.cy);
+    if (!(sx > 0 && sy > 0)) return null;
+    const ox = (tl.x + bl.x) / 2 - sx * etl.cx;
+    const oy = (tl.y + tr.y) / 2 - sy * etl.cy;
+    return { x: ox, y: oy, w: sx * plan.W, h: sy * plan.H };
+  }
+
+  // A prompt to paste into an AI image tool together with the sheet.
+  function sheetPrompt() {
+    return [
+      `This image is a skin sheet for a ${layout?.name || "game controller"} picture used in a stream overlay.`,
+      "Make a skin with this theme: [describe your design here].",
+      "Paint the design inside every light gray shape: the big controller body and each separate piece (buttons, sticks, triggers, bumpers, D-pad).",
+      "The darker spots inside the body show where the separate pieces sit on top: don't draw buttons, sticks or rings there, just continue the body design under them.",
+      "Rules: keep the exact same image size and 3:2 layout; keep every shape exactly where it is with the same outline; paint only inside the shapes;",
+      "leave the dark background, the 4 green corner squares and the labels unchanged; do not crop, zoom, rotate, add text or add new shapes.",
+      "Small pieces can be simple: a color, a gradient or a texture that matches the body.",
+    ].join("\n");
+  }
+
+  // Read a painted sheet back: every box that differs from the empty sheet
+  // becomes that piece's picture (cut to the piece's shape).
+  async function applySkinSheet(file) {
+    const plan = await sheetPlan();
+    const url = URL.createObjectURL(file);
+    const img = await loadImage(url);
+    URL.revokeObjectURL(url);
+    if (!img) return;
+    // Where the sheet is in the picture: from the green corner marks (an AI
+    // tool may have resized or reframed it), else the whole picture if its
+    // shape matches.
+    const fit = findSheetMarks(img, plan)
+      || (Math.abs(img.naturalWidth / img.naturalHeight - plan.W / plan.H) < 0.03
+        ? { x: 0, y: 0, w: img.naturalWidth, h: img.naturalHeight } : null);
+    if (!fit) {
+      showNotice(t("sheet.wrongSize", { w: plan.W, h: plan.H }));
+      return;
+    }
+    const sheet = document.createElement("canvas");
+    sheet.width = plan.W;
+    sheet.height = plan.H;
+    const sctx = sheet.getContext("2d", { willReadFrequently: true });
+    sctx.drawImage(img, fit.x, fit.y, fit.w, fit.h, 0, 0, plan.W, plan.H);
+    const blank = (await renderSheet(plan)).getContext("2d", { willReadFrequently: true });
+
+    const painted = (s) => {
+      const a = sctx.getImageData(s.x, s.y, s.w, s.h).data;
+      const b = blank.getImageData(s.x, s.y, s.w, s.h).data;
+      let diff = 0, n = 0;
+      for (let i = 0; i < a.length; i += 16) {
+        diff += Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]);
+        n += 3;
+      }
+      return n && diff / n > 6;
+    };
+
+    const results = [];
+    for (const s of plan.slots) {
+      if (!painted(s)) continue;
+      const out = document.createElement("canvas");
+      // Body at its picture size; pieces at their box size.
+      const ow = s.key === "body" ? plan.art.vbW * 2 : s.w;
+      const oh = s.key === "body" ? plan.art.vbH * 2 : s.h;
+      out.width = ow;
+      out.height = oh;
+      const octx = out.getContext("2d");
+      octx.drawImage(sheet, s.x, s.y, s.w, s.h, 0, 0, ow, oh);
+      const mask = s.key === "body"
+        ? `<svg xmlns="http://www.w3.org/2000/svg" width="${ow}" height="${oh}" viewBox="0 0 ${plan.art.vbW} ${plan.art.vbH}" preserveAspectRatio="none">${plan.art.shapes("white")}</svg>`
+        : `<svg xmlns="http://www.w3.org/2000/svg" width="${ow}" height="${oh}" viewBox="0 0 ${s.w} ${s.h}">${shapeOf(s.item, s.w, s.h)("white", null)}</svg>`;
+      const m = await svgImage(mask);
+      if (m) {
+        octx.globalCompositeOperation = "destination-in";
+        octx.drawImage(m, 0, 0, ow, oh);
+      }
+      const blob = await new Promise((res) => out.toBlob(res, "image/png"));
+      if (!blob) continue;
+      const res = await fetch("/api/art", { method: "POST", headers: { "x-filename": `${current.layout}-${s.key}.png` }, body: blob });
+      if (res.ok) results.push({ slot: s, src: (await res.json()).src });
+    }
+    if (!results.length) {
+      showNotice(t("sheet.nothing"));
+      return;
+    }
+    const old = [];
+    const st = style();
+    const all = edits();
+    for (const { slot, src } of results) {
+      if (slot.key === "body") {
+        old.push(st.art);
+        st.art = src;
+      } else if (slot.key === "dpad") {
+        old.push(st.dpadFace);
+        st.dpadFace = src;
+      } else {
+        old.push(all[slot.index]?.face);
+        all[slot.index] = { ...(all[slot.index] || {}), face: src };
+      }
+    }
+    changed();
+    for (const src of old) {
+      if (!src || !src.startsWith("/art/")) continue;
+      const used = overlays.some((o) => o.id !== current.id && JSON.stringify(o).includes(src));
+      if (!used) fetch("/api/art/" + encodeURIComponent(src.slice(5)), { method: "DELETE" }).catch(() => {});
+    }
+    showNotice(t("sheet.applied", { n: results.length }));
+  }
+
+  async function downloadSkinTemplate(targetItem = null) {
+    let artW = 10, artH = 7.4, artX = 0, artY = 0;
+    let vbW = 1000, vbH = 740;
+    let bodyFill = `<rect x="0" y="0" width="${vbW}" height="${vbH}" fill="rgba(255,255,255,0.08)"/>`;
+    let outlineShapes = "";
+
+    if (targetItem) {
+      artW = targetItem.w || 1;
+      artH = targetItem.h || 1;
+      const pxScale = 320 / Math.max(artW, artH);
+      vbW = Math.max(64, Math.round(artW * pxScale));
+      vbH = Math.max(64, Math.round(artH * pxScale));
+      const shp = targetItem.shape || "";
+      const isCircle = targetItem.type === "stick" || shp === "round" || shp === "drum-pad" || shp === "cymbal";
+      const shapeEl = shapeOf(targetItem, vbW, vbH);
+      bodyFill = shapeEl("rgba(255,255,255,0.12)", null);
+      outlineShapes = shapeEl(null, "#c26bff");
+    } else if (layout?.art?.src) {
+      artW = layout.art.w || 10;
+      artH = layout.art.h || 7.4;
+      artX = layout.art.x || 0;
+      artY = layout.art.y || 0;
+      try {
+        const res = await fetch(layout.art.src);
+        if (res.ok) {
+          const svgText = await res.text();
+          const doc = new DOMParser().parseFromString(svgText, "image/svg+xml");
+          const root = doc.documentElement;
+          const vb = (root.getAttribute("viewBox") || "").trim().split(/[\s,]+/).map(Number);
+          if (vb.length === 4 && vb[2] > 0 && vb[3] > 0) {
+            vbW = vb[2];
+            vbH = vb[3];
+          } else {
+            vbW = Math.round(artW * 100);
+            vbH = Math.round(artH * 100);
+          }
+          const shapeTags = new Set(["path", "circle", "rect", "ellipse", "polygon", "polyline", "line"]);
+          const collect = (node, forOutline) => {
+            let out = "";
+            for (const ch of node.children) {
+              const tag = ch.tagName.toLowerCase();
+              if (tag === "defs") continue;
+              const cls = ch.getAttribute("class") || "";
+              if (cls.includes("detail") || cls.includes("lightbar-line") || cls.includes("seam")) continue;
+              if (tag === "g") {
+                const inner = collect(ch, forOutline);
+                const tr = ch.getAttribute("transform");
+                out += tr && inner ? `<g transform="${tr.replace(/"/g, "&quot;")}">${inner}</g>` : inner;
+                continue;
+              }
+              if (!shapeTags.has(tag)) continue;
+              const clone = ch.cloneNode(true);
+              clone.removeAttribute("style");
+              clone.removeAttribute("clip-path");
+              if (forOutline) {
+                const isBody = cls.includes("body") || cls.includes("neck") || cls.includes("guard");
+                const isRack = ch.getAttribute("fill") === "none" && ch.getAttribute("stroke");
+                if (!isBody && !isRack) continue;
+                clone.setAttribute("fill", "none");
+                clone.setAttribute("stroke", "#c26bff");
+                clone.setAttribute("stroke-width", isRack ? ch.getAttribute("stroke-width") || "4" : "3");
+                clone.setAttribute("vector-effect", "non-scaling-stroke");
+              } else {
+                const isNone = ch.getAttribute("fill") === "none";
+                if (isNone) {
+                  clone.setAttribute("fill", "none");
+                  clone.setAttribute("stroke", "rgba(255,255,255,0.22)");
+                } else {
+                  clone.setAttribute("fill", "rgba(255,255,255,0.12)");
+                  clone.removeAttribute("stroke");
+                }
+              }
+              out += clone.outerHTML;
+            }
+            return out;
+          };
+          const collected = collect(root, false);
+          if (collected) bodyFill = collected;
+          outlineShapes = collect(root, true);
+        }
+      } catch {}
+    } else {
+      const items = allItems();
+      let minX = Infinity, minY = Infinity, maxX = 0, maxY = 0;
+      for (const it of items) {
+        const x = it.x || 0, y = it.y || 0;
+        minX = Math.min(minX, x);
+        minY = Math.min(minY, y);
+        maxX = Math.max(maxX, x + (it.w || 1));
+        maxY = Math.max(maxY, y + (it.h || 1));
+      }
+      if (minX !== Infinity) {
+        artW = Math.max(4, maxX - minX);
+        artH = Math.max(2, maxY - minY);
+        artX = minX;
+        artY = minY;
+      }
+      vbW = Math.round(artW * 100);
+      vbH = Math.round(artH * 100);
+      bodyFill = `<rect x="0" y="0" width="${vbW}" height="${vbH}" fill="rgba(255,255,255,0.08)" stroke="#c26bff" stroke-width="3"/>`;
+    }
+
+    let guidesHtml = "";
+    if (!targetItem) {
+      for (const it of allItems()) {
+        const ix = (((it.x || 0) - artX) / artW) * vbW;
+        const iy = (((it.y || 0) - artY) / artH) * vbH;
+        const iw = ((it.w || 1) / artW) * vbW;
+        const ih = ((it.h || 1) / artH) * vbH;
+        const isCircle = it.shape === "round" || it.type === "stick" || it.shape === "drum-pad" || it.shape === "cymbal";
+        if (isCircle) {
+          guidesHtml += `<circle cx="${(ix + iw / 2).toFixed(1)}" cy="${(iy + ih / 2).toFixed(1)}" r="${(Math.min(iw, ih) / 2).toFixed(1)}" fill="none" stroke="rgba(255,255,255,0.4)" stroke-width="2" stroke-dasharray="6 4" vector-effect="non-scaling-stroke"/>`;
+        } else {
+          guidesHtml += `<rect x="${ix.toFixed(1)}" y="${iy.toFixed(1)}" width="${iw.toFixed(1)}" height="${ih.toFixed(1)}" rx="6" fill="none" stroke="rgba(255,255,255,0.4)" stroke-width="2" stroke-dasharray="6 4" vector-effect="non-scaling-stroke"/>`;
+        }
+      }
+    }
+
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${vbW} ${vbH}" width="${vbW}" height="${vbH}">${bodyFill}${outlineShapes}${guidesHtml}</svg>`;
+    const img = await new Promise((resolve) => {
+      const im = new Image();
+      im.onload = () => resolve(im);
+      im.onerror = () => resolve(null);
+      im.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+    });
+    if (!img) return;
+    const c = document.createElement("canvas");
+    c.width = vbW;
+    c.height = vbH;
+    c.getContext("2d").drawImage(img, 0, 0, vbW, vbH);
+    const blob = await new Promise((res) => c.toBlob(res, "image/png"));
+    if (!blob) return;
+    const slug = (targetItem ? (targetItem.label || targetItem.shape || targetItem.type || "button") : (current?.layout || "skin"))
+      .toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^-|-$/g, "") || "skin";
+    const filename = `${slug}-template-${vbW}x${vbH}.png`;
+    await savePng(blob, filename);
+  }
+
   async function openSkinCropper(file, targetItem = null) {
     const modal = $("skin-crop-modal");
     const stage = $("skin-crop-stage");
@@ -2140,6 +3175,10 @@
     const overlaySvg = $("skin-crop-overlay");
     const zoomInput = $("skin-crop-zoom");
     const zoomVal = $("skin-crop-zoom-val");
+    const rotInput = $("skin-crop-rotate");
+    const rotNum = $("skin-crop-rotate-num");
+    const rot0Btn = $("skin-crop-rot0");
+    const rot90Btn = $("skin-crop-rot90");
     const cutoutRow = $("skin-crop-cutout-row");
     const cutoutCheck = $("skin-crop-cutout");
     const resetBtn = $("skin-crop-reset");
@@ -2174,31 +3213,7 @@
       vbH = Math.max(64, Math.round(artH * pxScale));
       const shp = targetItem.shape || "";
       const isCircle = targetItem.type === "stick" || shp === "round" || shp === "drum-pad" || shp === "cymbal";
-      const polyMap = {
-        "ps-dpad-up": [[16, 0], [84, 0], [96, 16], [96, 54], [50, 100], [4, 54], [4, 16]],
-        "ps-dpad-down": [[50, 0], [96, 46], [96, 84], [84, 100], [16, 100], [4, 84], [4, 46]],
-        "ps-dpad-left": [[0, 16], [16, 4], [54, 4], [100, 50], [54, 96], [16, 96], [0, 84]],
-        "ps-dpad-right": [[0, 50], [46, 4], [84, 4], [100, 16], [100, 84], [84, 96], [46, 96]],
-        "ps5-touchpad": [[0, 0], [100, 0], [86.7, 100], [13.3, 100]],
-        "pedal": [[12, 0], [88, 0], [100, 88], [88, 100], [12, 100], [0, 88]],
-      };
-      const shapeEl = (fill, stroke) => {
-        const attrs = stroke
-          ? `fill="none" stroke="${stroke}" stroke-width="3" vector-effect="non-scaling-stroke"`
-          : `fill="${fill}"`;
-        if (isCircle) {
-          const rx = (vbW / 2).toFixed(1), ry = (vbH / 2).toFixed(1);
-          return `<ellipse cx="${rx}" cy="${ry}" rx="${rx}" ry="${ry}" ${attrs}/>`;
-        }
-        if (polyMap[shp]) {
-          const pts = polyMap[shp].map(([px, py]) => `${((px / 100) * vbW).toFixed(1)},${((py / 100) * vbH).toFixed(1)}`).join(" ");
-          return `<polygon points="${pts}" ${attrs}/>`;
-        }
-        const r = shp === "pill" || shp.includes("bumper") || shp.includes("trigger")
-          ? Math.min(vbW, vbH) * 0.45
-          : Math.min(vbW, vbH) * 0.16;
-        return `<rect x="0" y="0" width="${vbW}" height="${vbH}" rx="${r.toFixed(1)}" ${attrs}/>`;
-      };
+      const shapeEl = shapeOf(targetItem, vbW, vbH);
       maskShapesWhite = shapeEl("white", null);
       maskShapesBlack = shapeEl("black", null);
       outlineShapes = shapeEl(null, "#c26bff");
@@ -2231,7 +3246,9 @@
               const cls = ch.getAttribute("class") || "";
               if (cls.includes("detail") || cls.includes("lightbar-line") || cls.includes("seam")) continue;
               if (tag === "g") {
-                out += collect(ch, color, forOutline);
+                const inner = collect(ch, color, forOutline);
+                const tr = ch.getAttribute("transform");
+                out += tr && inner ? `<g transform="${tr.replace(/"/g, "&quot;")}">${inner}</g>` : inner;
                 continue;
               }
               if (!shapeTags.has(tag)) continue;
@@ -2308,6 +3325,8 @@
 
     cutoutRow.hidden = !hasCutout;
     cutoutCheck.checked = hasCutout;
+    const cutoutLabel = cutoutRow.querySelector("span");
+    if (cutoutLabel) cutoutLabel.textContent = t(targetItem ? "skinCrop.cutoutItem" : "skinCrop.cutout");
 
     let guidesHtml = "";
     if (!targetItem && layout?.art && Array.isArray(layout.items)) {
@@ -2332,8 +3351,10 @@
         + `<g>${outlineShapes}</g>${guidesHtml}`
       : `<rect width="${vbW}" height="${vbH}" fill="none" stroke="#c26bff" stroke-width="3" vector-effect="non-scaling-stroke"/>${guidesHtml}`;
 
-    const baseScale = Math.max(stageW / img.naturalWidth, stageH / img.naturalHeight);
-    let zoom = 1, panX = 0, panY = 0;
+    const baseScale = targetItem
+      ? Math.min(stageW / img.naturalWidth, stageH / img.naturalHeight)
+      : Math.max(stageW / img.naturalWidth, stageH / img.naturalHeight);
+    let zoom = 1, panX = 0, panY = 0, rot = 0;
 
     const ctx = canvas.getContext("2d");
     const draw = () => {
@@ -2341,10 +3362,21 @@
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, stageW, stageH);
       ctx.translate(stageW / 2 + panX, stageH / 2 + panY);
+      if (rot) ctx.rotate((rot * Math.PI) / 180);
       const s = baseScale * zoom;
       ctx.scale(s, s);
       ctx.drawImage(img, -img.naturalWidth / 2, -img.naturalHeight / 2);
       ctx.restore();
+    };
+
+    const setRotate = (deg) => {
+      let d = Math.round(deg);
+      while (d > 180) d -= 360;
+      while (d <= -180) d += 360;
+      rot = d;
+      if (rotInput) rotInput.value = String(rot);
+      if (rotNum) rotNum.value = String(rot);
+      draw();
     };
 
     const setZoom = (nextZoom, anchorX = stageW / 2, anchorY = stageH / 2) => {
@@ -2362,8 +3394,11 @@
       zoom = 1;
       panX = 0;
       panY = 0;
+      rot = 0;
       zoomInput.value = "1";
       zoomVal.textContent = "100%";
+      if (rotInput) rotInput.value = "0";
+      if (rotNum) rotNum.value = "0";
       draw();
     };
 
@@ -2405,6 +3440,10 @@
         setZoom(zoom * (ev.deltaY < 0 ? 1.08 : 1 / 1.08), ax, ay);
       };
       const onZoomInput = () => setZoom(parseFloat(zoomInput.value) || 1);
+      const onRotInput = () => setRotate(parseFloat(rotInput?.value) || 0);
+      const onRotNum = () => setRotate(parseFloat(rotNum?.value) || 0);
+      const onRot0 = (ev) => { ev.preventDefault(); setRotate(0); };
+      const onRot90 = (ev) => { ev.preventDefault(); setRotate(rot + 90); };
       const onCutoutChange = () => {
         const dim = $("skin-crop-dim");
         if (dim) dim.style.display = cutoutCheck.checked ? "" : "none";
@@ -2420,6 +3459,10 @@
         stage.removeEventListener("pointercancel", onUp);
         stage.removeEventListener("wheel", onWheel);
         zoomInput.removeEventListener("input", onZoomInput);
+        rotInput?.removeEventListener("input", onRotInput);
+        rotNum?.removeEventListener("input", onRotNum);
+        rot0Btn?.removeEventListener("click", onRot0);
+        rot90Btn?.removeEventListener("click", onRot90);
         cutoutCheck.removeEventListener("change", onCutoutChange);
         resetBtn.removeEventListener("click", resetTransform);
         cancelBtn.removeEventListener("click", onCancel);
@@ -2445,6 +3488,7 @@
         const scaleRatio = vbW / stageW;
         ectx.save();
         ectx.translate(vbW / 2 + panX * scaleRatio, vbH / 2 + panY * scaleRatio);
+        if (rot) ectx.rotate((rot * Math.PI) / 180);
         const s = baseScale * zoom * scaleRatio;
         ectx.scale(s, s);
         ectx.drawImage(img, -img.naturalWidth / 2, -img.naturalHeight / 2);
@@ -2472,6 +3516,10 @@
       stage.addEventListener("pointercancel", onUp);
       stage.addEventListener("wheel", onWheel, { passive: false });
       zoomInput.addEventListener("input", onZoomInput);
+      rotInput?.addEventListener("input", onRotInput);
+      rotNum?.addEventListener("input", onRotNum);
+      rot0Btn?.addEventListener("click", onRot0);
+      rot90Btn?.addEventListener("click", onRot90);
       cutoutCheck.addEventListener("change", onCutoutChange);
       resetBtn.addEventListener("click", resetTransform);
       cancelBtn.addEventListener("click", onCancel);
@@ -2987,7 +4035,7 @@
     }
   }
 
-  function showNotice(text) {
+  function showNotice(text, action = null) {
     if (!text) return;
     let el = document.getElementById("notice-toast");
     if (!el) {
@@ -2996,10 +4044,26 @@
       el.className = "notice-toast";
       document.body.appendChild(el);
     }
-    el.textContent = text;
+    el.innerHTML = "";
+    const span = document.createElement("span");
+    span.textContent = text;
+    span.style.wordBreak = "break-all";
+    el.appendChild(span);
+    if (action?.label && action?.onClick) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "quiet";
+      btn.textContent = action.label;
+      btn.style.flexShrink = "0";
+      btn.addEventListener("click", () => {
+        action.onClick();
+        el.classList.remove("show");
+      });
+      el.appendChild(btn);
+    }
     el.classList.add("show");
     clearTimeout(el._timer);
-    el._timer = setTimeout(() => el.classList.remove("show"), 3000);
+    el._timer = setTimeout(() => el.classList.remove("show"), action ? 6500 : 3000);
   }
 
   let connectedOnce = false;

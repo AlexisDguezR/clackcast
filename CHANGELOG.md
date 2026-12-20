@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.1.8 · 2026-12-20
+
+- **Skin sheet**: Look → **Skin sheet** downloads one PNG with the controller body and every piece in its own box (buttons, sticks, triggers, bumpers, D-pad). Paint it, upload it back, and each piece gets its part; boxes you leave empty keep their look. Works for every controller picture.
+- **Made for AI image tools**: the sheet is 3:2, has instructions printed on it, marks where the pieces sit on the body, and has green corner squares so a sheet that came back resized or shifted still lines up. **Copy AI prompt** gives you a ready prompt for Gemini, ChatGPT and others.
+- **Xbox D-pad in one piece**: like the real one, it rocks on its center: the pressed side sinks and the opposite side rises. Upload one round **D-pad picture** for the whole D-pad (click any arrow).
+- **Xbox bumpers**: LB and RB are now their own curved pieces on top of the body's edge, shaped like the real controller.
+- **Xbox Share button**, bigger PlayStation triggers and bumpers, and a reshaped PS5 touchpad.
+- **Mouse picture** in the osu! and WASD layouts: left, right, wheel and side buttons.
+- **Skin cropper**: rotate the picture (slider, 0° and +90°). Templates save to your Downloads folder with a **Show in Finder / Explorer** button.
+
 ## Unreleased
 
 - **Controller skin cutout cropper & button PNGs**: Added an interactive cutout cropper modal (pan, zoom, and silhouette clip) when uploading custom controller skins or button/stick/trigger PNGs, and enabled custom PNG faces on controller buttons, analog sticks, and triggers.

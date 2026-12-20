@@ -39,7 +39,9 @@ tauri.conf.json, build.rs, icons/   Tauri config at the repo root (no src-tauri/
                        rounded plate; regenerate sizes with `npx @tauri-apps/cli@2 icon icons/source.png -o icons` (then delete android/ ios/ Square*).
                        icons/tray-64.png = Windows tray (color logo); macOS tray = WASD template glyph drawn in app.rs.
 tools/controllers.py   Generates the picture layouts web/layouts/pad-{xbox,ps5,ps4,guitar,guitar-lp,drums}.json + web/art/pad-*.svg from one
-                       description (art units, 100 = 1 layout unit). Edit there, never the generated files, and rerun it.
+                       description (art units, 100 = 1 layout unit). Edit there, never the generated files, and rerun it
+                       (`python3 tools/controllers.py pad-xbox` rebuilds only that one). Xbox LB/RB = items shaped like the crescent that peeks above
+                       the body (bumper_shape: XBOX_BUMPER_TOP over XBOX_SHOULDER); it prints their clip-path for overlay.css and settings.js XBOX_BUMPER_L/R.
 src/input/controllers.rs  SDL3 via raw sdl3-sys FFI (statically built from source, needs CMake). Own thread, polls 1 ms with devices, 250 ms without.
                        Mapped gamepads emit pad/axis; unmapped devices emit jbtn/jaxis/jhat. Detects kind (guitar/drums/...) and brand (xbox/ps/switch).
 src/input/keyboard_macos.rs    CGEventTap, listen-only. Needs Input Monitoring permission (asks, then waits for it).
@@ -73,6 +75,16 @@ moves up/down with whichever bind is held (the guitar pictures' strum bar; class
 Layout `flippable: true` (the guitars) = "Flip (left-handed)" in Look (style.flip): the art gets scaleX(-1) and each item
 moves to its mirrored x; kps/total move as one block (keep their order, item.flipShift); items with `mirror:false` stay
 put; angled items turn around their other end. Dragging while flipped saves unflipped positions.
+Xbox D-pad (items with shape `xbox-dpad-*`, only Xbox: PlayStation's arrows stay separate): overlay.js joinDpad draws
+one cross (or the user's round picture, `style.dpadFace`, set from any arm's "D-pad picture") that rocks on its center
+toward the pressed direction (`--dpad-tilt`); the four arms stay normal keys on top.
+Skin sheet (Look → "Skin sheet", picture layouts only; settings.js sheetPlan/renderSheet/applySkinSheet): one PNG with the
+body and each piece in its own box (stick = its cap, Xbox D-pad = one round box). The boxes come from the layout + edits,
+so a sheet only fits the layout/sizes it was downloaded for. Upload compares each box with the empty sheet; painted
+boxes are cut to the piece's shape (shapeOf) and saved as style.art / style.dpadFace / edits[i].face.
+Made for AI image tools too: 3:2 sheet, English instructions printed on it (SHEET_AI_LINES), darker footprints in the
+body where pieces sit (so the AI doesn't draw its own buttons there), 4 #00ff00 corner marks that findSheetMarks uses to
+undo resizing/reframing, and a "Copy AI prompt" button (sheetPrompt).
 Picture layouts get trails only if they set `trails` (the guitars: above the frets). Layouts with the same `group`
 (+ `groupName`, `variant`) show as one entry in Shows, with a "<groupName> style" select in Look (settings.js
 useLayout; last style per group in localStorage). The two guitars are group "guitar" with the same item order. Item: `type` button(default)/bar/stick/kps/total,
@@ -96,7 +108,7 @@ diagonally, straightened by the neck's angle before tracing), a stock vector Str
 window, centered, live), `edit`, or the old `layout, scale, accent, counts, brand, nobadge`.
 
 ### Overlay config (overlays.json)
-`{id, name, layout, brand:"auto"|xbox|ps|switch, counts:bool, style:{accent, cap, capAlpha, text, body, bg|null, hideRest, trails, trailLength, trailSpeed},
+`{id, name, layout, brand:"auto"|xbox|ps|switch, counts:bool, style:{accent, cap, capAlpha, text, body, bg|null, hideRest, trails, trailLength, trailSpeed, dpadFace},
 edits:{<layoutId>:{<item index>:{hidden,label,bind,x,y}}}, added:{<layoutId>:[{label,bind,x,y}]}}`.
 `added` = keys the user added with "+ Add key" (any layout; the "Custom keys" layout starts with only counters). They come
 after the layout's items, so their index = layout.items.length + n; removing one shifts later edits down (settings.js removeKey).

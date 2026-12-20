@@ -82,6 +82,8 @@ pub async fn serve(
         .route("/api/desktop-overlay", get(get_desktop_overlay).post(post_desktop_overlay))
         .route("/api/layouts", get(list_layouts).post(import_layout))
         .route("/api/layouts/export", post(export_layout))
+        .route("/api/templates", post(save_template))
+        .route("/api/reveal", post(reveal_path))
         .route("/api/layouts/{id}", get(get_layout).delete(delete_layout))
         .route("/api/overlays", get(list_overlays).post(create_overlay))
         .route(
@@ -620,4 +622,59 @@ async fn export_layout(headers: HeaderMap, body: Bytes) -> Response {
         return (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()).into_response();
     }
     (StatusCode::CREATED, Json(json!({ "path": dst }))).into_response()
+}
+
+async fn save_template(headers: HeaderMap, body: Bytes) -> Response {
+    if body.is_empty() || body.len() > 8 * 1024 * 1024 {
+        return (StatusCode::BAD_REQUEST, "empty or too large").into_response();
+    }
+    let raw_name = headers
+        .get("x-filename")
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("template.png");
+    let stem = raw_name.strip_suffix(".png").unwrap_or(raw_name);
+    let clean: String = stem
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() || c == '-' || c == '_' { c } else { '-' })
+        .take(64)
+        .collect();
+    let id = clean.trim_matches('-');
+    let id = if id.is_empty() { "template" } else { id };
+    let Some(dir) = dirs::download_dir().or_else(user_layouts_dir) else {
+        return (StatusCode::INTERNAL_SERVER_ERROR, "no downloads folder").into_response();
+    };
+    if let Err(e) = std::fs::create_dir_all(&dir) {
+        return (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()).into_response();
+    }
+    let mut dst = dir.join(format!("{id}.png"));
+    let mut n = 1;
+    while dst.exists() && n < 100 {
+        dst = dir.join(format!("{id}-{n}.png"));
+        n += 1;
+    }
+    if let Err(e) = std::fs::write(&dst, &body) {
+        return (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()).into_response();
+    }
+    (StatusCode::CREATED, Json(json!({ "path": dst }))).into_response()
+}
+
+async fn reveal_path(Json(body): Json<Value>) -> Response {
+    let Some(raw) = body.get("path").and_then(|v| v.as_str()) else {
+        return StatusCode::BAD_REQUEST.into_response();
+    };
+    let p = PathBuf::from(raw);
+    if !p.exists() {
+        return StatusCode::NOT_FOUND.into_response();
+    }
+    #[cfg(target_os = "macos")]
+    let _ = std::process::Command::new("open").arg("-R").arg(&p).spawn();
+    #[cfg(windows)]
+    let _ = std::process::Command::new("explorer")
+        .arg(format!("/select,{}", p.display()))
+        .spawn();
+    #[cfg(not(any(target_os = "macos", windows)))]
+    if let Some(dir) = p.parent() {
+        let _ = open::that(dir);
+    }
+    StatusCode::NO_CONTENT.into_response()
 }
