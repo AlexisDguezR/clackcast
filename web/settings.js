@@ -987,40 +987,6 @@
       shapeSel.value = ed.shape ?? "";
       shapeSel.addEventListener("change", () => setEdit(selected, { shape: shapeSel.value || null }));
       panel.append(field(t("item.shape"), shapeSel));
-      const faceInput = el("input", { type: "file", accept: ".png,.webp,.jpg,.jpeg,.svg", hidden: true });
-      faceInput.addEventListener("change", async () => {
-        const file = faceInput.files?.[0];
-        if (!file) return;
-        const res = await fetch("/api/art", {
-          method: "POST",
-          headers: { "x-filename": file.name },
-          body: file,
-        });
-        if (res.ok) {
-          const data = await res.json();
-          const prev = ed.face;
-          setEdit(selected, { face: data.src });
-          if (prev && prev !== data.src && prev.startsWith("/art/")) {
-            fetch("/api/art/" + encodeURIComponent(prev.slice(5)), { method: "DELETE" }).catch(() => {});
-          }
-        }
-        faceInput.value = "";
-      });
-      const faceBtn = el("button", { type: "button", className: "quiet", textContent: ed.face ? t("skin.change") : t("skin.upload") });
-      faceBtn.addEventListener("click", () => faceInput.click());
-      const faceWrap = el("span", { style: "display:flex;gap:8px;align-items:center" }, faceInput, faceBtn);
-      if (ed.face) {
-        const faceClear = el("button", { type: "button", className: "link", textContent: t("skin.clear") });
-        faceClear.addEventListener("click", () => {
-          const prev = ed.face;
-          setEdit(selected, { face: null });
-          if (prev && prev.startsWith("/art/")) {
-            fetch("/api/art/" + encodeURIComponent(prev.slice(5)), { method: "DELETE" }).catch(() => {});
-          }
-        });
-        faceWrap.append(faceClear);
-      }
-      panel.append(field(t("item.face"), faceWrap));
       const trailsOn = (!layout?.art || typeof layout?.trails === "boolean") && !style().art &&
         (typeof style().trails === "boolean" ? style().trails : !!layout?.trails);
       if (trailsOn) {
@@ -1043,6 +1009,46 @@
       panel.append(field(t("item.follows"), el("div", { className: "bind-row" },
         el("span", { className: "chip", textContent: prettyBind(curAxis) }),
         change)));
+    }
+
+    if (type === "button" || type === "stick" || type === "bar") {
+      const faceInput = el("input", { type: "file", accept: ".png,.webp,.jpg,.jpeg,.svg", hidden: true });
+      faceInput.addEventListener("change", async () => {
+        const file = faceInput.files?.[0];
+        faceInput.value = "";
+        if (!file) return;
+        const cropped = await openSkinCropper(file, item);
+        if (!cropped) return;
+        const outName = (file.name.replace(/\.[^.]+$/, "") || "button") + ".png";
+        const res = await fetch("/api/art", {
+          method: "POST",
+          headers: { "x-filename": outName },
+          body: cropped,
+        });
+        if (res.ok) {
+          const data = await res.json();
+          const prev = ed.face;
+          setEdit(selected, { face: data.src });
+          if (prev && prev !== data.src && prev.startsWith("/art/")) {
+            fetch("/api/art/" + encodeURIComponent(prev.slice(5)), { method: "DELETE" }).catch(() => {});
+          }
+        }
+      });
+      const faceBtn = el("button", { type: "button", className: "quiet", textContent: ed.face ? t("skin.change") : t("skin.upload") });
+      faceBtn.addEventListener("click", () => faceInput.click());
+      const faceWrap = el("span", { style: "display:flex;gap:8px;align-items:center" }, faceInput, faceBtn);
+      if (ed.face) {
+        const faceClear = el("button", { type: "button", className: "link", textContent: t("skin.clear") });
+        faceClear.addEventListener("click", () => {
+          const prev = ed.face;
+          setEdit(selected, { face: null });
+          if (prev && prev.startsWith("/art/")) {
+            fetch("/api/art/" + encodeURIComponent(prev.slice(5)), { method: "DELETE" }).catch(() => {});
+          }
+        });
+        faceWrap.append(faceClear);
+      }
+      panel.append(field(t("item.face"), faceWrap));
     }
 
     const bw = base.w || 1, bh = base.h || 1;
@@ -2074,11 +2080,15 @@
     const fileInput = el("input", { type: "file", accept: ".png,.webp,.jpg,.jpeg,.svg", hidden: true });
     fileInput.addEventListener("change", async () => {
       const file = fileInput.files?.[0];
+      fileInput.value = "";
       if (!file) return;
+      const cropped = await openSkinCropper(file);
+      if (!cropped) return;
+      const outName = (file.name.replace(/\.[^.]+$/, "") || "skin") + ".png";
       const res = await fetch("/api/art", {
         method: "POST",
-        headers: { "x-filename": file.name },
-        body: file,
+        headers: { "x-filename": outName },
+        body: cropped,
       });
       if (res.ok) {
         const data = await res.json();
@@ -2087,7 +2097,6 @@
         if (prev && prev !== st.art) cleanupArt(prev);
         changed();
       }
-      fileInput.value = "";
     });
     const pickImg = el("button", { type: "button", className: "btn", textContent: st.art ? t("skin.change") : t("skin.upload") });
     pickImg.addEventListener("click", () => fileInput.click());
@@ -2122,6 +2131,355 @@
       });
       look.append(reset);
     }
+  }
+
+  async function openSkinCropper(file, targetItem = null) {
+    const modal = $("skin-crop-modal");
+    const stage = $("skin-crop-stage");
+    const canvas = $("skin-crop-canvas");
+    const overlaySvg = $("skin-crop-overlay");
+    const zoomInput = $("skin-crop-zoom");
+    const zoomVal = $("skin-crop-zoom-val");
+    const cutoutRow = $("skin-crop-cutout-row");
+    const cutoutCheck = $("skin-crop-cutout");
+    const resetBtn = $("skin-crop-reset");
+    const applyBtn = $("skin-crop-apply");
+    const cancelBtn = $("skin-crop-cancel");
+    const closeBtn = $("skin-crop-close");
+
+    const imgUrl = URL.createObjectURL(file);
+    const img = await new Promise((resolve) => {
+      const im = new Image();
+      im.onload = () => resolve(im);
+      im.onerror = () => resolve(null);
+      im.src = imgUrl;
+    });
+    if (!img || !img.naturalWidth || !img.naturalHeight) {
+      URL.revokeObjectURL(imgUrl);
+      return null;
+    }
+
+    let artW = 10, artH = 7.4, artX = 0, artY = 0;
+    let vbW = 1000, vbH = 740;
+    let hasCutout = false;
+    let maskShapesWhite = "";
+    let maskShapesBlack = "";
+    let outlineShapes = "";
+
+    if (targetItem) {
+      artW = targetItem.w || 1;
+      artH = targetItem.h || 1;
+      const pxScale = 320 / Math.max(artW, artH);
+      vbW = Math.max(64, Math.round(artW * pxScale));
+      vbH = Math.max(64, Math.round(artH * pxScale));
+      const shp = targetItem.shape || "";
+      const isCircle = targetItem.type === "stick" || shp === "round" || shp === "drum-pad" || shp === "cymbal";
+      const polyMap = {
+        "ps-dpad-up": [[16, 0], [84, 0], [96, 16], [96, 54], [50, 100], [4, 54], [4, 16]],
+        "ps-dpad-down": [[50, 0], [96, 46], [96, 84], [84, 100], [16, 100], [4, 84], [4, 46]],
+        "ps-dpad-left": [[0, 16], [16, 4], [54, 4], [100, 50], [54, 96], [16, 96], [0, 84]],
+        "ps-dpad-right": [[0, 50], [46, 4], [84, 4], [100, 16], [100, 84], [84, 96], [46, 96]],
+        "ps5-touchpad": [[0, 0], [100, 0], [86.7, 100], [13.3, 100]],
+        "pedal": [[12, 0], [88, 0], [100, 88], [88, 100], [12, 100], [0, 88]],
+      };
+      const shapeEl = (fill, stroke) => {
+        const attrs = stroke
+          ? `fill="none" stroke="${stroke}" stroke-width="3" vector-effect="non-scaling-stroke"`
+          : `fill="${fill}"`;
+        if (isCircle) {
+          const rx = (vbW / 2).toFixed(1), ry = (vbH / 2).toFixed(1);
+          return `<ellipse cx="${rx}" cy="${ry}" rx="${rx}" ry="${ry}" ${attrs}/>`;
+        }
+        if (polyMap[shp]) {
+          const pts = polyMap[shp].map(([px, py]) => `${((px / 100) * vbW).toFixed(1)},${((py / 100) * vbH).toFixed(1)}`).join(" ");
+          return `<polygon points="${pts}" ${attrs}/>`;
+        }
+        const r = shp === "pill" || shp.includes("bumper") || shp.includes("trigger")
+          ? Math.min(vbW, vbH) * 0.45
+          : Math.min(vbW, vbH) * 0.16;
+        return `<rect x="0" y="0" width="${vbW}" height="${vbH}" rx="${r.toFixed(1)}" ${attrs}/>`;
+      };
+      maskShapesWhite = shapeEl("white", null);
+      maskShapesBlack = shapeEl("black", null);
+      outlineShapes = shapeEl(null, "#c26bff");
+      hasCutout = true;
+    } else if (layout?.art?.src) {
+      artW = layout.art.w || 10;
+      artH = layout.art.h || 7.4;
+      artX = layout.art.x || 0;
+      artY = layout.art.y || 0;
+      try {
+        const res = await fetch(layout.art.src);
+        if (res.ok) {
+          const svgText = await res.text();
+          const doc = new DOMParser().parseFromString(svgText, "image/svg+xml");
+          const root = doc.documentElement;
+          const vb = (root.getAttribute("viewBox") || "").trim().split(/[\s,]+/).map(Number);
+          if (vb.length === 4 && vb[2] > 0 && vb[3] > 0) {
+            vbW = vb[2];
+            vbH = vb[3];
+          } else {
+            vbW = Math.round(artW * 100);
+            vbH = Math.round(artH * 100);
+          }
+          const shapeTags = new Set(["path", "circle", "rect", "ellipse", "polygon", "polyline", "line"]);
+          const collect = (node, color, forOutline) => {
+            let out = "";
+            for (const ch of node.children) {
+              const tag = ch.tagName.toLowerCase();
+              if (tag === "defs") continue;
+              const cls = ch.getAttribute("class") || "";
+              if (cls.includes("detail") || cls.includes("lightbar-line") || cls.includes("seam")) continue;
+              if (tag === "g") {
+                out += collect(ch, color, forOutline);
+                continue;
+              }
+              if (!shapeTags.has(tag)) continue;
+              const clone = ch.cloneNode(true);
+              clone.removeAttribute("class");
+              clone.removeAttribute("style");
+              clone.removeAttribute("clip-path");
+              if (forOutline) {
+                const isBody = cls.includes("body") || cls.includes("neck") || cls.includes("guard");
+                const isRack = ch.getAttribute("fill") === "none" && ch.getAttribute("stroke");
+                if (!isBody && !isRack) continue;
+                clone.setAttribute("fill", "none");
+                clone.setAttribute("stroke", "#c26bff");
+                clone.setAttribute("stroke-width", isRack ? ch.getAttribute("stroke-width") || "4" : "3");
+                clone.setAttribute("vector-effect", "non-scaling-stroke");
+              } else {
+                const isNone = ch.getAttribute("fill") === "none";
+                if (isNone) {
+                  clone.setAttribute("fill", "none");
+                  clone.setAttribute("stroke", color);
+                } else {
+                  clone.setAttribute("fill", color);
+                  if (cls.includes("binding")) clone.setAttribute("stroke", color);
+                  else clone.removeAttribute("stroke");
+                }
+              }
+              out += clone.outerHTML;
+            }
+            return out;
+          };
+          maskShapesWhite = collect(root, "white", false);
+          maskShapesBlack = collect(root, "black", false);
+          outlineShapes = collect(root, "#c26bff", true);
+          hasCutout = !!maskShapesWhite;
+        }
+      } catch {
+        hasCutout = false;
+      }
+    } else {
+      const items = allItems();
+      let minX = Infinity, minY = Infinity, maxX = 0, maxY = 0;
+      for (const it of items) {
+        const x = it.x || 0, y = it.y || 0;
+        minX = Math.min(minX, x);
+        minY = Math.min(minY, y);
+        maxX = Math.max(maxX, x + (it.w || 1));
+        maxY = Math.max(maxY, y + (it.h || 1));
+      }
+      if (minX !== Infinity) {
+        artW = Math.max(4, maxX - minX);
+        artH = Math.max(2, maxY - minY);
+      }
+      vbW = Math.round(artW * 100);
+      vbH = Math.round(artH * 100);
+    }
+
+    const maxW = Math.min(620, Math.max(280, window.innerWidth - 84));
+    const maxH = Math.min(380, Math.max(220, window.innerHeight * 0.48));
+    const aspect = artW / artH;
+    let stageW = maxW;
+    let stageH = stageW / aspect;
+    if (stageH > maxH) {
+      stageH = maxH;
+      stageW = stageH * aspect;
+    }
+    stageW = Math.round(stageW);
+    stageH = Math.round(stageH);
+
+    stage.style.width = stageW + "px";
+    stage.style.height = stageH + "px";
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = Math.round(stageW * dpr);
+    canvas.height = Math.round(stageH * dpr);
+
+    cutoutRow.hidden = !hasCutout;
+    cutoutCheck.checked = hasCutout;
+
+    let guidesHtml = "";
+    if (!targetItem && layout?.art && Array.isArray(layout.items)) {
+      for (const it of layout.items) {
+        const ix = (((it.x || 0) - artX) / artW) * vbW;
+        const iy = (((it.y || 0) - artY) / artH) * vbH;
+        const iw = ((it.w || 1) / artW) * vbW;
+        const ih = ((it.h || 1) / artH) * vbH;
+        const isCircle = it.shape === "round" || it.type === "stick" || it.shape === "drum-pad" || it.shape === "cymbal";
+        if (isCircle) {
+          guidesHtml += `<circle cx="${(ix + iw / 2).toFixed(1)}" cy="${(iy + ih / 2).toFixed(1)}" r="${(Math.min(iw, ih) / 2).toFixed(1)}" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="1.5" stroke-dasharray="4 3" vector-effect="non-scaling-stroke"/>`;
+        } else {
+          guidesHtml += `<rect x="${ix.toFixed(1)}" y="${iy.toFixed(1)}" width="${iw.toFixed(1)}" height="${ih.toFixed(1)}" rx="6" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="1.5" stroke-dasharray="4 3" vector-effect="non-scaling-stroke"/>`;
+        }
+      }
+    }
+
+    overlaySvg.setAttribute("viewBox", `0 0 ${vbW} ${vbH}`);
+    overlaySvg.innerHTML = hasCutout
+      ? `<defs><mask id="skin-crop-hole"><rect width="${vbW}" height="${vbH}" fill="white"/>${maskShapesBlack}</mask></defs>`
+        + `<rect id="skin-crop-dim" width="${vbW}" height="${vbH}" fill="rgba(10, 9, 15, 0.72)" mask="url(#skin-crop-hole)"/>`
+        + `<g>${outlineShapes}</g>${guidesHtml}`
+      : `<rect width="${vbW}" height="${vbH}" fill="none" stroke="#c26bff" stroke-width="3" vector-effect="non-scaling-stroke"/>${guidesHtml}`;
+
+    const baseScale = Math.max(stageW / img.naturalWidth, stageH / img.naturalHeight);
+    let zoom = 1, panX = 0, panY = 0;
+
+    const ctx = canvas.getContext("2d");
+    const draw = () => {
+      ctx.save();
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, stageW, stageH);
+      ctx.translate(stageW / 2 + panX, stageH / 2 + panY);
+      const s = baseScale * zoom;
+      ctx.scale(s, s);
+      ctx.drawImage(img, -img.naturalWidth / 2, -img.naturalHeight / 2);
+      ctx.restore();
+    };
+
+    const setZoom = (nextZoom, anchorX = stageW / 2, anchorY = stageH / 2) => {
+      const clamped = Math.min(4, Math.max(0.2, nextZoom));
+      const ratio = clamped / zoom;
+      panX = anchorX - stageW / 2 - (anchorX - stageW / 2 - panX) * ratio;
+      panY = anchorY - stageH / 2 - (anchorY - stageH / 2 - panY) * ratio;
+      zoom = clamped;
+      zoomInput.value = String(zoom);
+      zoomVal.textContent = Math.round(zoom * 100) + "%";
+      draw();
+    };
+
+    const resetTransform = () => {
+      zoom = 1;
+      panX = 0;
+      panY = 0;
+      zoomInput.value = "1";
+      zoomVal.textContent = "100%";
+      draw();
+    };
+
+    resetTransform();
+    modal.hidden = false;
+    applyBtn.disabled = false;
+
+    return await new Promise((resolve) => {
+      let dragging = false;
+      let startX = 0, startY = 0, startPanX = 0, startPanY = 0;
+
+      const onDown = (ev) => {
+        if (ev.button !== 0) return;
+        dragging = true;
+        startX = ev.clientX;
+        startY = ev.clientY;
+        startPanX = panX;
+        startPanY = panY;
+        stage.classList.add("dragging");
+        stage.setPointerCapture(ev.pointerId);
+      };
+      const onMove = (ev) => {
+        if (!dragging) return;
+        panX = startPanX + (ev.clientX - startX);
+        panY = startPanY + (ev.clientY - startY);
+        draw();
+      };
+      const onUp = (ev) => {
+        if (!dragging) return;
+        dragging = false;
+        stage.classList.remove("dragging");
+        if (stage.hasPointerCapture(ev.pointerId)) stage.releasePointerCapture(ev.pointerId);
+      };
+      const onWheel = (ev) => {
+        ev.preventDefault();
+        const rect = stage.getBoundingClientRect();
+        const ax = ev.clientX - rect.left;
+        const ay = ev.clientY - rect.top;
+        setZoom(zoom * (ev.deltaY < 0 ? 1.08 : 1 / 1.08), ax, ay);
+      };
+      const onZoomInput = () => setZoom(parseFloat(zoomInput.value) || 1);
+      const onCutoutChange = () => {
+        const dim = $("skin-crop-dim");
+        if (dim) dim.style.display = cutoutCheck.checked ? "" : "none";
+      };
+      const onBackdrop = (ev) => { if (ev.target === modal) finish(null); };
+      const onKey = (ev) => { if (ev.key === "Escape") finish(null); };
+
+      const cleanup = () => {
+        modal.hidden = true;
+        stage.removeEventListener("pointerdown", onDown);
+        stage.removeEventListener("pointermove", onMove);
+        stage.removeEventListener("pointerup", onUp);
+        stage.removeEventListener("pointercancel", onUp);
+        stage.removeEventListener("wheel", onWheel);
+        zoomInput.removeEventListener("input", onZoomInput);
+        cutoutCheck.removeEventListener("change", onCutoutChange);
+        resetBtn.removeEventListener("click", resetTransform);
+        cancelBtn.removeEventListener("click", onCancel);
+        closeBtn.removeEventListener("click", onCancel);
+        applyBtn.removeEventListener("click", onApply);
+        modal.removeEventListener("click", onBackdrop);
+        window.removeEventListener("keydown", onKey);
+        URL.revokeObjectURL(imgUrl);
+      };
+
+      const finish = (blob) => {
+        cleanup();
+        resolve(blob);
+      };
+      const onCancel = () => finish(null);
+
+      const onApply = async () => {
+        applyBtn.disabled = true;
+        const exportCanvas = document.createElement("canvas");
+        exportCanvas.width = vbW;
+        exportCanvas.height = vbH;
+        const ectx = exportCanvas.getContext("2d");
+        const scaleRatio = vbW / stageW;
+        ectx.save();
+        ectx.translate(vbW / 2 + panX * scaleRatio, vbH / 2 + panY * scaleRatio);
+        const s = baseScale * zoom * scaleRatio;
+        ectx.scale(s, s);
+        ectx.drawImage(img, -img.naturalWidth / 2, -img.naturalHeight / 2);
+        ectx.restore();
+
+        if (hasCutout && cutoutCheck.checked) {
+          const maskSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${vbW} ${vbH}" width="${vbW}" height="${vbH}">${maskShapesWhite}</svg>`;
+          const maskImg = await new Promise((resMask) => {
+            const mi = new Image();
+            mi.onload = () => resMask(mi);
+            mi.onerror = () => resMask(null);
+            mi.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(maskSvg);
+          });
+          if (maskImg) {
+            ectx.globalCompositeOperation = "destination-in";
+            ectx.drawImage(maskImg, 0, 0, vbW, vbH);
+          }
+        }
+        exportCanvas.toBlob((blob) => finish(blob), "image/png");
+      };
+
+      stage.addEventListener("pointerdown", onDown);
+      stage.addEventListener("pointermove", onMove);
+      stage.addEventListener("pointerup", onUp);
+      stage.addEventListener("pointercancel", onUp);
+      stage.addEventListener("wheel", onWheel, { passive: false });
+      zoomInput.addEventListener("input", onZoomInput);
+      cutoutCheck.addEventListener("change", onCutoutChange);
+      resetBtn.addEventListener("click", resetTransform);
+      cancelBtn.addEventListener("click", onCancel);
+      closeBtn.addEventListener("click", onCancel);
+      applyBtn.addEventListener("click", onApply);
+      modal.addEventListener("click", onBackdrop);
+      window.addEventListener("keydown", onKey);
+    });
   }
 
   function renderCounters() {

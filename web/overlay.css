@@ -646,6 +646,36 @@ html, body {
   position: absolute;
 }
 
+.skin-pad .item.has-face {
+  overflow: hidden;
+}
+.skin-pad .item.has-face .face-img {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.skin-pad .item.has-face.glyph-guide::after {
+  display: none;
+}
+.skin-pad .item.has-face.on::after {
+  content: "";
+  display: block;
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  border: 0;
+  width: auto;
+  height: auto;
+  background: color-mix(in srgb, var(--c, var(--accent)) 35%, transparent);
+  pointer-events: none;
+  z-index: 2;
+}
+.skin-pad .item.bar.has-face .fill {
+  z-index: 2;
+  opacity: 0.55;
+}
+
 /* Sticks: a dark ring with a cap that moves with the stick. */
 .skin-pad .item.stick { background: color-mix(in srgb, var(--body) 55%, black); }
 .skin-pad .item.stick .dot {
@@ -655,6 +685,18 @@ html, body {
   background: radial-gradient(circle at 50% 40%, #44444e, #26262d 70%);
   border: 3px solid #50505c;
   --travel: 28; /* reaches the ring's edge at full tilt */
+}
+.skin-pad .item.stick .dot.has-face {
+  overflow: hidden;
+}
+.skin-pad .item.stick .dot.has-face .face-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 50%;
+  pointer-events: none;
 }
 .skin-pad .item.stick.on { transform: none; background: color-mix(in srgb, var(--body) 55%, black); }
 .skin-pad .item.stick.on .dot { border-color: var(--accent); background: radial-gradient(circle at 50% 40%, #55556a, #2c2c36 70%); }

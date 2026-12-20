@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Controller skin cutout cropper & button PNGs**: Added an interactive cutout cropper modal (pan, zoom, and silhouette clip) when uploading custom controller skins or button/stick/trigger PNGs, and enabled custom PNG faces on controller buttons, analog sticks, and triggers.
 - **Transparent desktop overlay**: Added a frameless, always-on-top desktop overlay window (**Desktop overlay**) with drag-to-move, edge resize, and **Lock / Unlock** click-through mode (controlled from the overlay hover bar, Settings, or the system tray).
 - **Remappable whammy & triggers**: Bar/whammy items now have a **Change…** button so you can bind the whammy bar to any analog axis, keyboard key, mouse button, or controller button.
 

@@ -235,6 +235,39 @@
     </div>
   </div>
 
+  <div class="capture" id="skin-crop-modal" hidden>
+    <div class="capture-box skin-crop-box" role="dialog" aria-modal="true" aria-labelledby="skin-crop-title">
+      <div class="picker-head">
+        <h2 id="skin-crop-title" data-i18n="skinCrop.title">Adjust controller skin</h2>
+        <button type="button" class="quiet" id="skin-crop-close" data-i18n="picker.close">Close</button>
+      </div>
+      <p class="hint" style="margin-bottom:10px" data-i18n="skinCrop.hint">Drag to move and scroll or use the slider to zoom.</p>
+      <div class="skin-crop-stage-wrap">
+        <div class="skin-crop-stage" id="skin-crop-stage">
+          <canvas id="skin-crop-canvas"></canvas>
+          <svg id="skin-crop-overlay" class="skin-crop-overlay" preserveAspectRatio="none"></svg>
+        </div>
+      </div>
+      <div class="skin-crop-controls">
+        <label class="skin-crop-zoom-row">
+          <span data-i18n="skinCrop.zoom">Zoom</span>
+          <input type="range" id="skin-crop-zoom" min="0.2" max="4" step="0.02" value="1">
+          <span class="tag" id="skin-crop-zoom-val">100%</span>
+        </label>
+        <label class="skin-crop-cutout-row" id="skin-crop-cutout-row">
+          <input type="checkbox" id="skin-crop-cutout" checked>
+          <span data-i18n="skinCrop.cutout">Crop to controller shape</span>
+        </label>
+      </div>
+      <div class="skin-crop-actions">
+        <button type="button" class="quiet" id="skin-crop-reset" data-i18n="skinCrop.reset">Reset</button>
+        <span style="flex:1"></span>
+        <button type="button" class="quiet" id="skin-crop-cancel" data-i18n="delLayout.cancel">Cancel</button>
+        <button type="button" class="btn" id="skin-crop-apply" data-i18n="skinCrop.apply">Apply</button>
+      </div>
+    </div>
+  </div>
+
   <script src="/i18n.js"></script>
   <script src="/mapping.js"></script>
   <script src="/settings.js"></script>

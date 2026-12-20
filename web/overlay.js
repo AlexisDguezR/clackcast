@@ -861,12 +861,22 @@
           faceGrp.insertBefore(imgEl, view.label);
         }
       } else {
-        if (item.face && type === "button") {
-          const img = document.createElement("img");
-          img.className = "face-img";
-          img.src = item.face;
-          img.draggable = false;
-          el.appendChild(img);
+        if (item.face) {
+          if (type === "stick" && view.dot) {
+            const img = document.createElement("img");
+            img.className = "face-img";
+            img.src = item.face;
+            img.draggable = false;
+            view.dot.classList.add("has-face");
+            view.dot.appendChild(img);
+          } else if (type === "button" || type === "bar") {
+            const img = document.createElement("img");
+            img.className = "face-img";
+            img.src = item.face;
+            img.draggable = false;
+            el.classList.add("has-face");
+            el.appendChild(img);
+          }
         }
         const fScale = (item.fontScale ?? 1) * (st.fontScale ?? 1);
         if (fScale !== 1) el.style.setProperty("--lscale", String(fScale));

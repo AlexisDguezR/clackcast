@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Recorte con silueta para skins y PNGs en botones del control**: Se añadió un modal interactivo con el cutout del control o botón (mover, hacer zoom y recortar a la silueta) al subir skins personalizadas, y soporte de PNGs personalizados en botones, sticks y gatillos de los controles.
 - **Overlay transparente en escritorio**: Se añadió una ventana flotante transparente y siempre visible (**Overlay en pantalla**) con arrastre libre, redimensionado y modo **Bloquear / Desbloquear** (click-through) desde el overlay, Ajustes o la bandeja del sistema.
 - **Whammy y gatillos remapeables**: Los controles tipo barra/whammy ahora incluyen botón **Cambiar…** para asignarlos a un eje analógico o a cualquier tecla, botón del mouse o botón del control.
 
