@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.1.9 · 2026-12-20
+
+- **Skin sheet check**: each sheet now carries a small black-and-white code next to the bottom-left green square. If you upload a sheet made for a different arrangement (pieces resized, hidden or moved by an app update), Clackcast tells you to download a new one instead of putting the pictures on the wrong pieces.
+
 ## v0.1.8 · 2026-12-20
 
 - **Skin sheet**: Look → **Skin sheet** downloads one PNG with the controller body and every piece in its own box (buttons, sticks, triggers, bumpers, D-pad). Paint it, upload it back, and each piece gets its part; boxes you leave empty keep their look. Works for every controller picture.

@@ -1,5 +1,9 @@
 # Historial de cambios
 
+## v0.1.9 · 2026-12-20
+
+- **Verificación de la hoja de skin**: cada hoja trae un pequeño código blanco y negro junto al cuadro verde de abajo a la izquierda. Si subes una hoja hecha para otro acomodo (piezas de otro tamaño, ocultas o movidas por una actualización), Clackcast te pide descargar una nueva en lugar de poner las imágenes en las piezas equivocadas.
+
 ## v0.1.8 · 2026-12-20
 
 - **Hoja de skin**: Look → **Hoja de skin** descarga un PNG con el cuerpo del control y cada pieza en su casilla (botones, sticks, gatillos, bumpers, cruceta). Píntala, súbela y cada pieza recibe su parte; las casillas vacías se quedan como estaban. Funciona con todos los controles con dibujo.

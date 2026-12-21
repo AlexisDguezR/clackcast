@@ -2668,13 +2668,13 @@
   // triggers, bumpers, the Xbox D-pad as one) in its own box. The user paints
   // it and uploads it back: each box becomes that piece's picture. The boxes
   // come from the layout, so the same layout always gives the same sheet.
-  const SHEET = { bodyPx: 160, piecePx: 240, pad: 48, gap: 40, labelH: 40, colW: 980, headH: 370, mark: 64, markInset: 20 };
+  const SHEET = { bodyPx: 160, piecePx: 240, pad: 48, gap: 40, labelH: 40, colW: 980, headH: 370, mark: 64, markInset: 20, codeCell: 26, codeGap: 40 };
   // Instructions printed on the sheet for AI image tools (English: what they read best).
   const SHEET_AI_LINES = [
     "FOR AI IMAGE TOOLS: paint a design inside every light gray shape (body, buttons, sticks, triggers, bumpers, D-pad).",
     "Keep every shape exactly where it is, same size and outline. Paint only inside the shapes; leave the dark background dark.",
     "The darker spots inside the body are where the separate pieces sit on top: do NOT draw buttons, sticks or rings there, just continue the body design.",
-    "Keep the 4 green corner squares, the labels and the 3:2 sheet as they are. Do not crop, zoom, rotate or add text or new shapes.",
+    "Keep the 4 green corner squares, the black-and-white strip at the bottom, the labels and the 3:2 sheet as they are. Do not crop, zoom, rotate or add text or new shapes.",
   ];
 
   function sheetLabel(base, ed) {
@@ -2775,6 +2775,44 @@
     return { w, h, vbW, vbH, shapes: (color) => collect(root, color, false), outline: collect(root, null, true) };
   }
 
+  // Each of the 12 bits as a pair of squares (white-black = 1, black-white = 0),
+  // so a strip that was painted over reads as unreadable, not as another code.
+  function sheetCodeBits(code) {
+    const bits = [];
+    for (let i = 11; i >= 0; i--) {
+      const b = (code >> i) & 1;
+      bits.push(b, 1 - b);
+    }
+    return bits;
+  }
+  // Reads the strip in the uploaded picture, measured from the bottom-left
+  // mark with the mark's own size as the ruler (works even for a sheet made
+  // for another arrangement): the code, or null if unreadable.
+  function readSheetCode(img, fit) {
+    const { mark, codeCell: cell, codeGap: gap } = SHEET;
+    const c = document.createElement("canvas");
+    c.width = img.naturalWidth;
+    c.height = img.naturalHeight;
+    const ctx = c.getContext("2d", { willReadFrequently: true });
+    ctx.drawImage(img, 0, 0);
+    const u = fit.unit, bl = fit.marks[2];
+    const r = Math.max(1, Math.round(cell * u * 0.2));
+    const lum = (i) => {
+      const px = Math.round(bl.x + (mark / 2 + gap + (i + 0.5) * cell) * u), py = Math.round(bl.y);
+      const d = ctx.getImageData(px - r, py - r, r * 2, r * 2).data;
+      let sum = 0;
+      for (let k = 0; k < d.length; k += 4) sum += d[k] * 0.3 + d[k + 1] * 0.59 + d[k + 2] * 0.11;
+      return sum / (d.length / 4);
+    };
+    let code = 0;
+    for (let i = 0; i < 24; i += 2) {
+      const a = lum(i), b = lum(i + 1);
+      if (Math.abs(a - b) < 60) return null;
+      code = (code << 1) | (a > b ? 1 : 0);
+    }
+    return code;
+  }
+
   async function sheetPlan() {
     const art = await artShapes();
     const { pad, gap, labelH, headH, bodyPx, piecePx } = SHEET;
@@ -2811,7 +2849,17 @@
     // Corner marks: on upload they show where the sheet went if a tool resized it.
     const m = SHEET.markInset, M = SHEET.mark;
     const marks = [[m, m], [W - m - M, m], [m, H - m - M], [W - m - M, H - m - M]].map(([mx, my]) => ({ x: mx, y: my, cx: mx + M / 2, cy: my + M / 2 }));
-    return { W, H, art, slots, marks };
+    // A 12-bit fingerprint of where the boxes are, printed as a strip of
+    // squares: on upload a sheet made for another arrangement is refused.
+    let hash = 2166136261;
+    for (const c of JSON.stringify([current.layout, W, H, slots.map((sl) => [sl.key, sl.x, sl.y, sl.w, sl.h])])) {
+      hash = Math.imul(hash ^ c.charCodeAt(0), 16777619) >>> 0;
+    }
+    const code = (hash ^ (hash >>> 12) ^ (hash >>> 24)) & 0xfff;
+    const cell = SHEET.codeCell, bits = sheetCodeBits(code);
+    // Next to the bottom-left mark, so it is found from that mark alone.
+    const strip = { x: m + M + SHEET.codeGap, y: H - m - M / 2 - cell / 2, cell, bits };
+    return { W, H, art, slots, marks, code, strip };
   }
 
   // Where each piece sits on the body, drawn as darker spots in the body box
@@ -2866,6 +2914,8 @@
     const tx = SHEET.markInset + SHEET.mark + 28;
     let body = `<rect width="${W}" height="${H}" fill="#141319"/>`
       + plan.marks.map((k) => `<rect x="${k.x}" y="${k.y}" width="${SHEET.mark}" height="${SHEET.mark}" fill="#00ff00"/>`).join("")
+      + `<rect x="${plan.strip.x - 6}" y="${plan.strip.y - 6}" width="${plan.strip.bits.length * plan.strip.cell + 12}" height="${plan.strip.cell + 12}" fill="#7f7f7f"/>`
+      + plan.strip.bits.map((b, i) => `<rect x="${plan.strip.x + i * plan.strip.cell}" y="${plan.strip.y}" width="${plan.strip.cell}" height="${plan.strip.cell}" fill="${b ? "#ffffff" : "#000000"}"/>`).join("")
       + `<text x="${tx}" y="66" ${font} font-size="38" font-weight="700" fill="#f2eefc">${xmlText(layout.name || current.layout)} · ${xmlText(t("sheet.title"))}</text>`
       + `<text x="${tx}" y="108" ${font} font-size="22" fill="#a59fbb">${xmlText(t("sheet.hint"))}</text>`
       + SHEET_AI_LINES.map((line, n) => `<text x="${tx}" y="${168 + n * 40}" ${font} font-size="26" font-weight="${n ? 500 : 700}" fill="#e9e4f7">${xmlText(line)}</text>`).join("");
@@ -2917,7 +2967,7 @@
           n++;
         }
       }
-      return n > 12 ? { x: (x0 + sx / n) / k, y: (y0 + sy / n) / k } : null;
+      return n > 12 ? { x: (x0 + sx / n) / k, y: (y0 + sy / n) / k, side: Math.sqrt(n) / k } : null;
     });
     if (found.some((f) => !f)) return null;
     const [tl, tr, bl, br] = found, [etl, etr, ebl] = plan.marks;
@@ -2926,7 +2976,8 @@
     if (!(sx > 0 && sy > 0)) return null;
     const ox = (tl.x + bl.x) / 2 - sx * etl.cx;
     const oy = (tl.y + tr.y) / 2 - sy * etl.cy;
-    return { x: ox, y: oy, w: sx * plan.W, h: sy * plan.H };
+    const unit = found.reduce((a, f) => a + f.side, 0) / 4 / SHEET.mark;
+    return { x: ox, y: oy, w: sx * plan.W, h: sy * plan.H, marks: found, unit };
   }
 
   // A prompt to paste into an AI image tool together with the sheet.
@@ -2937,7 +2988,7 @@
       "Paint the design inside every light gray shape: the big controller body and each separate piece (buttons, sticks, triggers, bumpers, D-pad).",
       "The darker spots inside the body show where the separate pieces sit on top: don't draw buttons, sticks or rings there, just continue the body design under them.",
       "Rules: keep the exact same image size and 3:2 layout; keep every shape exactly where it is with the same outline; paint only inside the shapes;",
-      "leave the dark background, the 4 green corner squares and the labels unchanged; do not crop, zoom, rotate, add text or add new shapes.",
+      "leave the dark background, the 4 green corner squares, the black-and-white strip at the bottom and the labels unchanged; do not crop, zoom, rotate, add text or add new shapes.",
       "Small pieces can be simple: a color, a gradient or a texture that matches the body.",
     ].join("\n");
   }
@@ -2965,6 +3016,13 @@
     sheet.height = plan.H;
     const sctx = sheet.getContext("2d", { willReadFrequently: true });
     sctx.drawImage(img, fit.x, fit.y, fit.w, fit.h, 0, 0, plan.W, plan.H);
+    // Made for another arrangement (pieces moved, resized or hidden, or an
+    // app update moved them)? Its boxes would land on the wrong pieces.
+    const code = fit.marks ? readSheetCode(img, fit) : null;
+    if (code != null && code !== plan.code) {
+      showNotice(t("sheet.otherLayout"));
+      return;
+    }
     const blank = (await renderSheet(plan)).getContext("2d", { willReadFrequently: true });
 
     const painted = (s) => {

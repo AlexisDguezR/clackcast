@@ -84,7 +84,9 @@ so a sheet only fits the layout/sizes it was downloaded for. Upload compares eac
 boxes are cut to the piece's shape (shapeOf) and saved as style.art / style.dpadFace / edits[i].face.
 Made for AI image tools too: 3:2 sheet, English instructions printed on it (SHEET_AI_LINES), darker footprints in the
 body where pieces sit (so the AI doesn't draw its own buttons there), 4 #00ff00 corner marks that findSheetMarks uses to
-undo resizing/reframing, and a "Copy AI prompt" button (sheetPrompt).
+undo resizing/reframing, and a "Copy AI prompt" button (sheetPrompt). A strip of 12 bit-pairs next to the bottom-left
+mark carries a fingerprint of the box positions (read with the mark's size as ruler); a sheet made for another
+arrangement is refused (unreadable strip = applied anyway).
 Picture layouts get trails only if they set `trails` (the guitars: above the frets). Layouts with the same `group`
 (+ `groupName`, `variant`) show as one entry in Shows, with a "<groupName> style" select in Look (settings.js
 useLayout; last style per group in localStorage). The two guitars are group "guitar" with the same item order. Item: `type` button(default)/bar/stick/kps/total,
